@@ -104,6 +104,24 @@ already accepted part. Request bodies have a 1,440,000-byte limit and reserve
 memory before parsing. The common reservation, file assembly and video
 preparation contracts apply to both request sizes.
 
+## Updating the isolated media worker
+
+For a release already live on an explicit staging target, use
+`npm run deploy:check -- --media-worker --published-commit <main-sha>` with
+`OXDMME_DEPLOY_TARGET_PROFILE` set to that target. The private target directory
+holds `VPS_MEDIA_WORKER_REVIEW.json` with the reviewed unit, previous drop-in,
+previous bundle and candidate bundle fingerprints.
+
+After an approved check, use `npm run deploy:staging` with the same flags.
+The executor requires passing CI for its checkout and for the published
+commit. It verifies the VPS Git ref, publication receipt and active release
+files under the deployment lock. The executor checks for active media writers
+and refuses the transition while processing is active. It installs
+the reviewed bundle from the published release, restarts the media service
+and verifies its socket, web health and service preservation. The previous
+worker is retained for rollback. The web process and publication receipt
+stay in place.
+
 ## Validation and review boundaries
 
 Regression tests cover the retained feed page/cursor/scroll, session cleanup,

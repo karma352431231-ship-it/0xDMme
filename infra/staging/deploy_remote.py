@@ -1109,6 +1109,18 @@ def activate(config, work):
     return result
 
 
+def published_release_matches(config, work):
+    marker = work / 'result.json'
+    if work.is_symlink() or marker.is_symlink() or not marker.is_file() or marker.stat().st_size > MAX_MANIFEST_BYTES:
+        return False
+    state = json.loads(marker.read_text())
+    if state.get('status') != 'published' or state.get('commit') != config['commit']:
+        return False
+    release = DATA / 'release'
+    return all((release / name).is_file() and digest(release / name) == expected
+               for name, expected in config['files'].items())
+
+
 def main():
     raw = sys.stdin.buffer.read(24 * 1024 * 1024 + 1)
     if len(raw) > 24 * 1024 * 1024:
@@ -1129,24 +1141,17 @@ def main():
     if action == 'check':
         with measured('preflight'):
             preflight(config)
-        marker = work / 'result.json'
-        if marker.is_file() and not marker.is_symlink():
-            state = json.loads(marker.read_text())
-            if state.get('status') == 'published' and state.get('commit') == config['commit']:
-                current = all((DATA / 'release' / name).is_file() and
-                              digest(DATA / 'release' / name) == expected
-                              for name, expected in config['files'].items())
-                if current:
-                    healthy(config['files'])
-                    if 'src/server/worker.ts' in config['files']:
-                        import deploy_background
-                        deploy_background.verify_current(config)
-                        if not deploy_background.ready():
-                            raise RuntimeError('Previously published background workers are not ready.')
-                    return {'preflight_passed': True, 'already_active': True, 'commit': config['commit']}
+        if published_release_matches(config, work):
+            healthy(config['files'])
+            if 'src/server/worker.ts' in config['files']:
+                import deploy_background
+                deploy_background.verify_current(config)
+                if not deploy_background.ready():
+                    raise RuntimeError('Previously published background workers are not ready.')
+            return {'preflight_passed': True, 'already_active': True, 'commit': config['commit']}
         retention_capacity(work)
         return {'preflight_passed': True, 'activated': False}
-    if action not in ['receive', 'activate', 'requests', 'worker-boot']:
+    if action not in ['receive', 'activate', 'requests', 'worker-boot', 'media-worker']:
         raise RuntimeError('Invalid deployment action.')
     fd = os.open(DATA / 'deployment.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, 'w') as lock:
@@ -1157,6 +1162,9 @@ def main():
         if action == 'worker-boot':
             import deploy_worker_boot
             return deploy_worker_boot.published(config, work)
+        if action == 'media-worker':
+            import deploy_media_worker
+            return deploy_media_worker.published(config, work)
         if action == 'requests':
             import deploy_request_limit as request_limits
             if 'request_limit' not in config:

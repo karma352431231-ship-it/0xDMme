@@ -97,6 +97,13 @@ def ci(revision, branch):
     return require_ci(json.loads(raw), revision, branch)
 
 
+def git_file_digests(revision, *paths):
+    exported = run(['git', 'archive', revision, *paths])
+    with tarfile.open(fileobj=io.BytesIO(exported)) as archive:
+        return {entry.name: hashlib.sha256(archive.extractfile(entry).read()).hexdigest()
+                for entry in archive if entry.isfile()}
+
+
 def cached_build(output, revision, branch):
     manifest_path, archive_path = output / 'manifest.json', output / 'build.tar.gz'
     if not manifest_path.exists() and not archive_path.exists():
@@ -111,10 +118,7 @@ def cached_build(output, revision, branch):
             or archive_path.stat().st_size != manifest['archive_bytes']
             or digest(archive_path) != manifest['archive_sha256']):
         raise RuntimeError('Cached build commit/archive mismatch.')
-    exported = run(['git', 'archive', revision, 'src', 'infra', 'package.json', 'package-lock.json', '.nvmrc'])
-    with tarfile.open(fileobj=io.BytesIO(exported)) as archive:
-        authored = {m.name:hashlib.sha256(archive.extractfile(m).read()).hexdigest()
-                    for m in archive.getmembers() if m.isfile()}
+    authored = git_file_digests(revision, 'src', 'infra', 'package.json', 'package-lock.json', '.nvmrc')
     if authored != {n:h for n,h in manifest['files'].items() if not n.startswith('dist/')}:
         raise RuntimeError('Cached build source manifest differs from Git.')
     if digest(ROOT / 'package-lock.json') != authored['package-lock.json']:
@@ -193,7 +197,7 @@ def private_inputs(profile=None):
             deployment_target.preservation_baseline(directory, explicit=profile is not None))
 
 
-def executor_code(config):
+def executor_code(config, *, tooling_files=None):
     modules = []
     names = ['deploy_sources', 'deploy_runtime', 'deploy_archive', 'deploy_reviewed_code', 'deploy_artifacts', 'deploy_remote', 'deploy_backup_io', 'deploy_engagement_backup', 'deploy_blocks45', 'deploy_request_limit', 'deploy_worker_layout', 'deploy_worker_readiness', 'deploy_background', 'deploy_worker_boot', 'deploy_profile_social', 'deploy_profile_description', 'deploy_group_links', 'deploy_post_tags', 'deploy_media_worker', 'deploy_social_controls', 'deploy_social_experience', 'deploy_discussion', 'deploy_mentions', 'deploy_message_changes', 'deploy_community_classification', 'deploy_public_upvotes', 'deploy_social_reactions', 'deploy_ranking_activity', 'deploy_chat_attachments', 'deploy_community_addresses', 'deploy_capacity_proxy', 'deploy_capacity_database', 'deploy_group_media_parts', 'deploy_snapshot_batches', 'deploy_account_rankings', 'deploy_profile_directory']
     names.insert(names.index('deploy_reviewed_code') + 1, 'deploy_database_code_review')
@@ -265,9 +269,10 @@ def executor_code(config):
         names.append('deploy_post_photos')
     if config.get('video_stickers') is True:
         names.append('deploy_video_stickers')
+    reviewed = config['files'] if tooling_files is None else tooling_files
     for name in names:
         path = ROOT / 'infra/staging' / (name + '.py')
-        if digest(path) != config['files'].get('infra/staging/' + name + '.py'):
+        if digest(path) != reviewed.get('infra/staging/' + name + '.py'):
             raise RuntimeError('Deployment executor changed after the reviewed commit.')
         modules.append([name, path.read_text()])
     raw = json.dumps(modules, separators=(',', ':')).encode()
@@ -285,8 +290,10 @@ def executor_code(config):
             'print(json.dumps(sys.modules["deploy_remote"].execute()))')
 
 
-def remote(action, config, target):
-    code = executor_code(config)
+def remote(action, config, target, *, tooling_files=None):
+    if tooling_files is not None and ('media_worker' not in config or action not in {'check', 'media-worker'}):
+        raise RuntimeError('A separate reviewed executor is allowed only for a published media worker update.')
+    code = executor_code(config, tooling_files=tooling_files)
     worker_paths = []
     if action == 'worker-boot' or (action == 'activate' and 'src/server/worker.ts' in config['files']):
         worker_paths = ['-p', 'TemporaryFileSystem=/tmp:rw,nosuid,nodev,noexec,size=16M',
@@ -301,7 +308,8 @@ def remote(action, config, target):
         writable += ' /etc/systemd/system'
     if action == 'activate' and 'src/server/worker.ts' in config['files']:
         writable += ' /etc/systemd/system/0xdmme-test.service.d'
-    if action == 'activate' and 'media_worker' in config:
+    changes_media_worker = action == 'media-worker' or (action == 'activate' and 'media_worker' in config)
+    if changes_media_worker:
         writable += ' ' + str(media_worker.DROPIN.parent)
     if action == 'requests' or (action == 'activate' and 'capacity' in config):
         writable += ' ' + str(request_limits.PROXY)
@@ -315,7 +323,7 @@ def remote(action, config, target):
         '-p', 'ReadWritePaths=' + writable,
         '-p', 'RuntimeMaxSec=240',
         *proxy_properties, *worker_paths, '/usr/bin/python3', '-c', code, action])
-    if action == 'activate' and 'media_worker' in config:
+    if changes_media_worker:
         command = shlex.join(['/usr/bin/python3', '-B', '-c', media_worker.directory_setup()]) + ' && ' + command
     if len(command.encode()) > 64 * 1024:
         raise RuntimeError('Deployment SSH command budget exceeded before connecting.')
@@ -338,6 +346,33 @@ def shared_private_workspace():
     LOCAL = PRIVATE_ROOT / '.local/deployment'
 
 
+def media_worker_review(config, profile):
+    directory = deployment_target.profile_directory(PRIVATE_ROOT, profile)
+    path = directory / 'VPS_MEDIA_WORKER_REVIEW.json'
+    value = deployment_target.private_text(directory, path.name, 4096)
+    run(['git', 'check-ignore', '--', str(path.relative_to(PRIVATE_ROOT))], cwd=PRIVATE_ROOT)
+    config['media_worker'] = json.loads(value)
+    media_worker.review(config)
+
+
+def deploy_published_media_worker(revision, profile, published_commit, check):
+    run(['git', 'merge-base', '--is-ancestor', published_commit, revision])
+    ci(published_commit, 'main')
+    manifest, _archive = prepare(published_commit, 'main')
+    target, baseline = private_inputs(profile)
+    config = dict(manifest, baseline=baseline)
+    media_worker_review(config, profile)
+    tooling = git_file_digests(revision, 'infra/staging')
+    # The normal preflight proves that the remote Git ref and live release are
+    # already at this commit. Keep the VPS ref and web process in place.
+    checked = remote('check', config, target, tooling_files=tooling)
+    print(json.dumps(checked), flush=True)
+    if not checked.get('already_active'):
+        raise RuntimeError('Media worker update requires the exact published release.')
+    if not check:
+        print(json.dumps(remote('media-worker', config, target, tooling_files=tooling)), flush=True)
+
+
 def main():
     shared_private_workspace()
     parser = argparse.ArgumentParser(description=__doc__)
@@ -350,6 +385,8 @@ def main():
                         help='Apply the separately approved 30 r/s site limit after code activation.')
     parser.add_argument('--media-worker', action='store_true',
                         help='Activate the separately reviewed own media bundle with this release.')
+    parser.add_argument('--published-commit', metavar='SHA',
+                        help='With --media-worker, update only the worker of this already published main commit.')
     parser.add_argument('--capacity', action='store_true', help='Activate the reviewed capacity schema and own proxy transition.')
     parser.add_argument('--worker-boot', action='store_true', help='Apply the separately reviewed own worker boot layout after code publication.')
     parser.add_argument('--profile-directory', action='store_true', help='Apply the separately approved 092→093 profile directory migration.')
@@ -388,6 +425,12 @@ def main():
                         help='Apply the reviewed 116→117 video stickers.')
     args = parser.parse_args()
     profile = os.environ.get('OXDMME_DEPLOY_TARGET_PROFILE')
+    if args.published_commit is not None:
+        if (not profile or not args.media_worker or not (args.check or args.activate)
+                or not re.fullmatch(r'[a-f0-9]{40}', args.published_commit)
+                or any(value for name, value in vars(args).items()
+                       if name not in {'activate', 'check', 'media_worker', 'published_commit'})):
+            parser.error('A published commit requires a separate --media-worker --check or --activate and an explicit target.')
     if profile is not None:
         global LOCAL
         LOCAL = deployment_target.profile_directory(PRIVATE_ROOT, profile) / 'deployment'
@@ -404,10 +447,12 @@ def main():
         # The owner approved the 116→117 video stickers migration on
         # 26/11/2026; running it still needs the activation command.
         # Every other transition still needs its own review there.
-        if any(value for name, value in vars(args).items()
-               if name not in ['prepare', 'check', 'activate', 'bootstrap_check', 'account_engagement',
-                               'follow_notices', 'follow_dates', 'visitor_retention', 'view_once', 'group_chat', 'group_pins',
-                               'notification_cursors', 'account_wallets', 'profile_mutes', 'public_stickers', 'post_photos', 'video_stickers']):
+        allowed = {'prepare', 'check', 'activate', 'bootstrap_check', 'account_engagement',
+                   'follow_notices', 'follow_dates', 'visitor_retention', 'view_once', 'group_chat', 'group_pins',
+                   'notification_cursors', 'account_wallets', 'profile_mutes', 'public_stickers', 'post_photos', 'video_stickers'}
+        if args.published_commit:
+            allowed.update({'media_worker', 'published_commit'})
+        if any(value for name, value in vars(args).items() if name not in allowed):
             parser.error('Explicit targets require separately prepared operational transition reviews.')
     if args.group_chat and any(vars(args)[name] for name in vars(args)
                                  if name not in ['group_chat', 'check', 'activate']):
@@ -475,6 +520,9 @@ def main():
         parser.error('Verify the capacity transition before a separate media/request-limit release.')
     revision, branch = repository()
     proof = ci(revision, branch)
+    if args.published_commit is not None:
+        deploy_published_media_worker(revision, profile, args.published_commit, args.check)
+        return
     if args.bootstrap_check:
         target, _baseline = private_inputs(profile)
         print(run(['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10',
@@ -530,12 +578,7 @@ def main():
     if args.profile_directory:
         config['profile_directory'] = True
     if args.media_worker:
-        path = PRIVATE_ROOT / '.local/VPS_MEDIA_WORKER_REVIEW.json'
-        if path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o077 or path.stat().st_size > 4096:
-            raise RuntimeError('Private media worker review missing or unsafe.')
-        run(['git', 'check-ignore', '--', str(path.relative_to(PRIVATE_ROOT))], cwd=PRIVATE_ROOT)
-        config['media_worker'] = json.loads(path.read_text())
-        media_worker.review(config)
+        media_worker_review(config, profile)
     if args.capacity:
         path = PRIVATE_ROOT / '.local/VPS_CAPACITY_REVIEW.json'
         if path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o077 or path.stat().st_size > 2 * capacity_proxy.MAX_CONFIG + 2048:

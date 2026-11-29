@@ -170,7 +170,7 @@ def verify_preservation(config, before):
 
 
 @contextmanager
-def activation(config, work):
+def activation(config, work, *, published_data=None):
     previous = validate_current(config)
     expected = contents(ROOT / review(config)['candidate_worker'])
     if previous == expected:
@@ -183,7 +183,8 @@ def activation(config, work):
         raise RuntimeError('Wait for current media writers before updating their worker.')
     before = base.own_state()
     base.preservation(config['baseline'])
-    install(ROOT / review(config)['candidate_worker'], bundle(config, work))
+    candidate = bundle(config, work) if published_data is None else published_data
+    install(ROOT / review(config)['candidate_worker'], candidate)
     try:
         replace_dropin(expected)
         restart()
@@ -197,6 +198,21 @@ def activation(config, work):
         # The existing web executor first restores its own release/configuration.
         restore(config, work, previous, before)
         raise
+
+
+def published(config, work):
+    expected = review(config)['candidate_worker']
+    if not base.published_release_matches(config, work):
+        raise RuntimeError('Media worker update requires the exact published release.')
+    path = base.DATA / 'release' / BUNDLE
+    if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= MAX_BUNDLE:
+        raise RuntimeError('Invalid published media worker bundle.')
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise RuntimeError('Published media worker differs from review.')
+    with activation(config, work, published_data=data) as proof:
+        base.healthy(config['files'])
+    return {'commit': config['commit'], 'media_worker': proof}
 
 
 def restore(config, work, previous, before):
