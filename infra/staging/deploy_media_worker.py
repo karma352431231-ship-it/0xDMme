@@ -56,7 +56,9 @@ def previous_bundle(content):
     if content is None:
         return LEGACY
     pattern = re.escape(contents(ROOT / 'IDENTITY')).replace(b'IDENTITY', b'([a-f0-9]{64})')
-    match = re.fullmatch(pattern, content)
+    # Existing deployments can have one blank line after the canonical stanza.
+    # The review and rollback still use the original bytes.
+    match = re.fullmatch(pattern + b'\n?', content)
     if not match:
         raise RuntimeError('Unreviewed previous media worker configuration.')
     return ROOT / match[1].decode() / 'worker.mjs'

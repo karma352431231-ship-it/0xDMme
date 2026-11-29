@@ -155,6 +155,24 @@ class MediaReleaseTests(unittest.TestCase):
                 deploy.deploy_published_media_worker(revision, 'staging', published, check)
                 self.assertEqual([entry.args[0] for entry in remote.call_args_list], actions)
 
+    def test_legacy_dropin_keeps_its_reviewed_blank_line_on_rollback(self):
+        with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
+            root = Path(directory)
+            config, dropin, legacy, store = self.fixture(root, stack)
+            previous = store / config['media_worker']['before_worker']
+            media.install(previous, legacy.read_bytes())
+            original = media.contents(previous) + b'\n'
+            dropin.parent.mkdir()
+            dropin.write_bytes(original)
+            config['media_worker']['before_dropin'] = base.digest(dropin)
+            stack.enter_context(patch.object(base, 'run'))
+
+            self.assertEqual(media.validate_current(config), original)
+            with self.assertRaisesRegex(RuntimeError, 'synthetic health failure'):
+                with media.activation(config, root):
+                    raise RuntimeError('synthetic health failure')
+            self.assertEqual(dropin.read_bytes(), original)
+
     def test_only_explicit_media_activation_writes_its_own_dropin(self):
         files={str(p.relative_to(Path(deploy.__file__).parent.parent.parent)):base.digest(p)
                for p in Path(deploy.__file__).parent.glob('deploy*.py')}
