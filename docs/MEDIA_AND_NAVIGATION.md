@@ -104,6 +104,21 @@ already accepted part. Request bodies have a 1,440,000-byte limit and reserve
 memory before parsing. The common reservation, file assembly and video
 preparation contracts apply to both request sizes.
 
+## Community photo processing under mixed load
+
+When the processor has more than one execution slot, videos, GIFs and other
+commands can occupy at most all but one slot. Prepared photos can use every
+available slot. At four slots, a fourth video or GIF waits so a photo can
+complete its probe, decode check and thumbnail while three long commands run.
+With one slot, all commands share the same queue in arrival order when their
+reservation is available.
+
+The processor checks the canonical source's size, static image dimensions and
+metadata before admitting a PNG or JPEG to the protected slot. Eligible
+commands restrict FFmpeg and ffprobe to the corresponding image demuxer.
+The socket request and response formats are unchanged. Measure publication
+and chat delivery separately to assess the effect under mixed uploads.
+
 ## Updating the isolated media worker
 
 For a release already live on an explicit staging target, use

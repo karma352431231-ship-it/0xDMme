@@ -3,10 +3,15 @@ import { isAbsolute, resolve, dirname } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { AccountError } from '../../shared/account/index.ts';
 import { isolatedMediaProcess } from './isolated.ts';
+import type { MediaProcessRequest } from './isolated.ts';
 import { mediaCommandPaths } from './commands.ts';
 import { MediaExecutionQueue } from './execution.ts';
+import { photoCommandFormat } from './photo-scheduling.ts';
 
 const execution = new MediaExecutionQueue();
+type CancellableMediaProcessRequest = MediaProcessRequest & {
+  signal: AbortSignal;
+};
 
 export interface MediaRuntime {
   ffmpeg: string;
@@ -88,33 +93,31 @@ function absoluteBinary(value: string | undefined): value is string {
 }
 /** No shell; file/pipe protocols only. Linux address space is bounded at 8 GiB.
  * Deployment must additionally isolate the worker from the web service and other projects. */
-export function mediaProcess(
+export async function mediaProcess(
   runtime: MediaRuntime,
-  request: {
-    binary: 'ffmpeg' | 'ffprobe';
-    args: string[];
-    signal: AbortSignal;
-    maximumBytes: number;
-  },
+  request: CancellableMediaProcessRequest,
 ): Promise<string> {
   if (runtime.socket)
     return isolatedMediaProcess(runtime.socket, request, request.signal);
-  const key = dirname(mediaCommandPaths(request)[0]!);
+  request.signal.throwIfAborted();
+  const [source, output] = mediaCommandPaths(request);
+  const photoFormat = execution.protectsPhotos
+    ? await photoCommandFormat(source!, output)
+    : null;
+  const args = photoFormat ? [...request.args] : request.args;
+  // A different demuxer must not use time reserved for a verified still image.
+  if (photoFormat) args[args.indexOf('-format_whitelist') + 1] = photoFormat;
   return execution.run({
-    key,
+    key: dirname(source!),
+    photo: photoFormat !== null,
     signal: request.signal,
-    work: () => runLocalMediaProcess(runtime, request),
+    work: () => runLocalMediaProcess(runtime, { ...request, args }),
   });
 }
 
 function runLocalMediaProcess(
   runtime: MediaRuntime,
-  request: {
-    binary: 'ffmpeg' | 'ffprobe';
-    args: string[];
-    signal: AbortSignal;
-    maximumBytes: number;
-  },
+  request: CancellableMediaProcessRequest,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const binary = runtime[request.binary];

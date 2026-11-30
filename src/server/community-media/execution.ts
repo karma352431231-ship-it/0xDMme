@@ -4,6 +4,7 @@ import { reserveOperationMemory } from '../memory-admission/index.ts';
 
 interface Job {
   key: string;
+  photo: boolean;
   signal: AbortSignal;
   work: () => Promise<string>;
   resolve: (value: string) => void;
@@ -16,6 +17,7 @@ interface Job {
 export class MediaExecutionQueue {
   private readonly pending = new Set<Job>();
   private readonly active = new Set<string>();
+  private activeOther = 0;
   private readonly capacity = Math.max(
     1,
     Math.min(
@@ -27,8 +29,13 @@ export class MediaExecutionQueue {
     ),
   );
 
+  get protectsPhotos(): boolean {
+    return this.capacity > 1;
+  }
+
   run(input: {
     key: string;
+    photo: boolean;
     signal: AbortSignal;
     work: () => Promise<string>;
   }): Promise<string> {
@@ -71,12 +78,17 @@ export class MediaExecutionQueue {
       this.pending.delete(job);
       job.signal.removeEventListener('abort', job.abort);
       this.active.add(job.key);
+      if (!job.photo) this.activeOther++;
       void this.execute(job);
     }
   }
 
   private nextReady(): Job | undefined {
-    for (const job of this.pending) if (!this.active.has(job.key)) return job;
+    const otherCapacity = Math.max(1, this.capacity - 1);
+    for (const job of this.pending) {
+      if (this.active.has(job.key)) continue;
+      if (job.photo || this.activeOther < otherCapacity) return job;
+    }
     return undefined;
   }
 
@@ -88,6 +100,7 @@ export class MediaExecutionQueue {
       job.reject(error);
     } finally {
       this.active.delete(job.key);
+      if (!job.photo) this.activeOther--;
       job.release();
       this.drain();
     }

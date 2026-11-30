@@ -16,6 +16,7 @@ await test('media execution fills CPU/memory slots while serializing each media 
   const jobs = ['a', 'a', 'b', 'c', 'd'].map((key, index) =>
     queue.run({
       key,
+      photo: true,
       signal,
       work: () => {
         started.push(index);
@@ -37,6 +38,41 @@ await test('media execution fills CPU/memory slots while serializing each media 
   }
 });
 
+await test('a photo starts while three long jobs hold their slots and a fourth waits', async (t) => {
+  t.mock.method(os, 'availableParallelism', () => 16);
+  t.mock.method(os, 'totalmem', () => 64 * 1024 ** 3);
+  t.mock.method(process, 'constrainedMemory', () => 32 * 1024 ** 3);
+  t.mock.method(process, 'availableMemory', () => 128 * 1024 ** 2);
+  const queue = new MediaExecutionQueue();
+  const keys = ['video-1', 'video-2', 'gif', 'video-3', 'photo'];
+  const gates = keys.map(() => deferred<string>());
+  const started: string[] = [];
+  const signal = new AbortController().signal;
+  const jobs = keys.map((key, index) =>
+    queue.run({
+      key,
+      photo: key === 'photo',
+      signal,
+      work: () => {
+        started.push(key);
+        return gates[index]!.promise;
+      },
+    }),
+  );
+  try {
+    assert.deepEqual(started, ['video-1', 'video-2', 'gif', 'photo']);
+    gates[4]!.resolve('photo ready');
+    assert.equal(await jobs[4], 'photo ready');
+    assert.equal(started.length, 4);
+    gates[0]!.resolve('first video ready');
+    await jobs[0];
+    assert.equal(started.at(-1), 'video-3');
+  } finally {
+    for (const gate of gates) gate.resolve('done');
+    await Promise.all(jobs);
+  }
+});
+
 await test('queued media cancellation frees its reservation; failures and resource pressure recover', async (t) => {
   t.mock.method(os, 'availableParallelism', () => 12);
   t.mock.method(os, 'totalmem', () => 64 * 1024 ** 3);
@@ -48,12 +84,14 @@ await test('queued media cancellation frees its reservation; failures and resour
     gate = deferred<string>();
   const first = queue.run({
     key: 'first',
+    photo: false,
     signal: new AbortController().signal,
     work: () => gate.promise,
   });
   const abort = new AbortController();
   const second = queue.run({
     key: 'second',
+    photo: true,
     signal: abort.signal,
     work: () => {
       ran++;
@@ -68,6 +106,7 @@ await test('queued media cancellation frees its reservation; failures and resour
   await assert.rejects(
     queue.run({
       key: 'pressure',
+      photo: false,
       signal: new AbortController().signal,
       work: () => Promise.resolve('unexpected'),
     }),
@@ -77,6 +116,7 @@ await test('queued media cancellation frees its reservation; failures and resour
   const failure = new Error('Synthetic encoder failure.');
   const failed = queue.run({
     key: 'failure',
+    photo: false,
     signal: new AbortController().signal,
     work: () => Promise.reject(failure),
   });
@@ -88,6 +128,7 @@ await test('queued media cancellation frees its reservation; failures and resour
   assert.equal(
     await queue.run({
       key: 'recovered',
+      photo: false,
       signal: new AbortController().signal,
       work: () => Promise.resolve('ready'),
     }),
@@ -97,6 +138,7 @@ await test('queued media cancellation frees its reservation; failures and resour
     () =>
       queue.run({
         key: 'aborted',
+        photo: false,
         signal: abort.signal,
         work: () => Promise.resolve('unexpected'),
       }),
