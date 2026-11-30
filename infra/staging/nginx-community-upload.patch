@@ -1,0 +1,43 @@
+--- a/nginx-https.conf
++++ b/nginx-https.conf
+@@ -2 +2,2 @@
+-limit_req_zone $binary_remote_addr zone=xdmme_requests:1m rate=30r/s;
++limit_req_zone $binary_remote_addr zone=xdmme_web_requests:1m rate=20r/s;
++limit_req_zone $binary_remote_addr zone=xdmme_community_upload:1m rate=10r/s;
+@@ -43 +43,0 @@
+-    limit_req zone=xdmme_requests burst=120 nodelay;
+@@ -44,0 +45,20 @@
++
++    # Both upstreams keep the existing transport and trusted-proxy settings.
++    proxy_set_header Host 0xdmme.app;
++    proxy_set_header X-0xdmme-Client-Address $remote_addr;
++    proxy_set_header Connection "";
++    proxy_http_version 1.1;
++    proxy_connect_timeout 2s;
++    proxy_read_timeout 10s;
++    proxy_send_timeout 10s;
++    proxy_buffering off;
++    proxy_max_temp_file_size 0;
++    proxy_request_buffering off;
++
++    location ~ ^/api/account/communities/media-(reserve|part|parts|parts-policy|finish|status|pending|cancel|get)$ {
++        # Each zone also admits the first request. Keep the combined burst
++        # allowance within the previous burst=120 policy.
++        limit_req zone=xdmme_community_upload burst=39 nodelay;
++        proxy_pass http://unix:/run/0xdmme-community-upload/http.sock;
++    }
++
+@@ -45,0 +66 @@
++        limit_req zone=xdmme_web_requests burst=80 nodelay;
+@@ -47,11 +67,0 @@
+-        proxy_set_header Host 0xdmme.app;
+-        # Overwrite client input; the app trusts this only on its private Unix socket.
+-        proxy_set_header X-0xdmme-Client-Address $remote_addr;
+-        proxy_set_header Connection "";
+-        proxy_http_version 1.1;
+-        proxy_connect_timeout 2s;
+-        proxy_read_timeout 10s;
+-        proxy_send_timeout 10s;
+-        proxy_buffering off;
+-        proxy_max_temp_file_size 0;
+-        proxy_request_buffering off;

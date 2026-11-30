@@ -39,6 +39,7 @@ import {
 import { createWebServer } from '../../src/server/web-host/index.ts';
 import { readWebConfiguration } from '../../src/server/web-configuration/index.ts';
 import { createCommunityAccount } from './community-fixture.ts';
+import { verifyCommunityUploadIsolation } from './community-upload-fixture.ts';
 import {
   vaultUsage,
   lockContentUsage,
@@ -319,6 +320,25 @@ await test('community media: real chain, authorization, atomic binding, capacity
   const usage = () => vaultUsage(inspector, author.login.session.accountId),
     before = await usage();
   const post = crypto.randomUUID();
+  await t.test(
+    'an occupied upload service leaves private, group and handle chat routes available',
+    async (test) => {
+      await verifyCommunityUploadIsolation(test, {
+        db,
+        databaseUrl: config.databaseUrl,
+        origin,
+        root,
+        account,
+        profiles,
+        actor: author,
+        peer: outsiderProfile,
+        community: id,
+        source: descriptor('photo', bytes),
+        bytes,
+      });
+    },
+  );
+
   await t.test(
     'HTTP upload and preparation, idempotent resend and restricted reads',
     async () => {

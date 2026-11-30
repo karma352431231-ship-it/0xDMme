@@ -3,6 +3,9 @@ import { SocialMessageDeletion } from './social-message-deletion.ts';
 import { readOperationalHealth } from './operational-health.ts';
 export type { OperationalDatabaseSnapshot } from './operational-health.ts';
 import { DatabaseAdmission } from './admission.ts';
+import { claimCommunityMediaOwner } from './community-media-owner.ts';
+import { communityUploadConnections, databasePool } from './pool.ts';
+export { CommunityUploadDatabase } from './community-uploads.ts';
 export type { DatabaseAdmission } from './admission.ts';
 export { physicalAllocationBytesSql } from './content-allocation-scopes.ts';
 import type { ContentCapacity } from './content-capacity.ts';
@@ -50,7 +53,7 @@ import { AttachmentStore } from './attachments.ts';
 export type { AttachmentStore } from './attachments.ts';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import pg from 'pg';
+import type pg from 'pg';
 import { DatabaseChanges } from './changes.ts';
 export { DatabaseChanges };
 export type { CommittedChange } from './changes.ts';
@@ -325,33 +328,28 @@ export class Database {
     connectionString: string,
     contentCapacity: ContentCapacity = 3_000_000_000,
     acceptedModels: readonly PublicModerationAcceptedModel[] = [],
-    role: 'web' | 'worker' = 'web',
+    role: 'web' | 'worker' | 'web-isolated-community-uploads' = 'web',
   ) {
     this.workSignals = new WorkSignals(connectionString, this.changes);
     const writers = createContentWriters({
       connectionString,
       capacity: contentCapacity,
-      role,
+      role: role === 'worker' ? 'worker' : 'web',
       failed: () => {
         this.failed = true;
       },
     });
     this.contentAllocations = writers.allocations;
-    this.pool = new pg.Pool({
+    const webBudget =
+      role === 'web-isolated-community-uploads'
+        ? 16 - communityUploadConnections
+        : 16;
+    this.pool = databasePool({
       connectionString,
-      ...(typeof contentCapacity === 'number'
-        ? {}
-        : { options: '-c hash_talk.storage_capacity_mode=volume' }),
+      capacity: contentCapacity,
       // Sized with max_connections (64): web 16 including coordinator; workers 4.
-      max: (role === 'worker' ? 4 : 16) - (this.contentAllocations ? 1 : 0),
-      connectionTimeoutMillis: 3_000,
-      idleTimeoutMillis: 10_000,
-      query_timeout: 5_000,
-      statement_timeout: 4_000,
-      lock_timeout: 1_000,
-      idle_in_transaction_session_timeout: 2_000,
-      application_name: 'hash-talk',
-      // Allow exit after explicit end; do not hide failures of a live service.
+      max:
+        (role === 'worker' ? 4 : webBudget) - (this.contentAllocations ? 1 : 0),
     });
     this.pool.on('error', () => {
       this.failed = true;
@@ -713,6 +711,10 @@ export class Database {
         this.pool.waitingCount +
         (this.contentAllocations?.activity.waiting ?? 0),
     };
+  }
+
+  claimMediaOwner(lost: () => void): Promise<() => void> {
+    return claimCommunityMediaOwner(this.pool, lost);
   }
 
   async close(): Promise<void> {

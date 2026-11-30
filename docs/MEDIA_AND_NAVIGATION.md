@@ -119,6 +119,63 @@ commands restrict FFmpeg and ffprobe to the corresponding image demuxer.
 The socket request and response formats are unchanged. Measure publication
 and chat delivery separately to assess the effect under mixed uploads.
 
+## Dedicated community upload ingress for staging
+
+The separate service handles the nine authenticated `/api/account/communities/media-*`
+operations. It owns the upload HTTP requests, persisted parts, preparation
+jobs and recovery. It uses the existing signed API, the same media rows and
+object namespace, and the existing isolated FFmpeg worker. The web service
+keeps the chat APIs, feed reads, post publication and released media reads.
+Private messages, private groups and handle DMs use the same protected web
+entry point. Clients keep the original HTTPS origin and upload URLs.
+
+The candidate proxy assigns 10 requests/second per IP and `burst=39` to
+uploads, and 20 requests/second per IP and `burst=80` to the web. Including
+each zone's first immediate request, the combined initial allowance stays
+within the previous single-zone allowance. The upload process has 16 active
+HTTP positions and returns the existing retryable JSON 429 when full. Its
+four database sessions include the exclusive recovery lease. Web keeps 12
+sessions including its allocation coordinator, within the existing combined
+budget of 16. The database instance, host network and object volume are shared.
+
+The default code release keeps the embedded media service. Stage the following
+as a reviewed operational transition after publishing the exact code revision:
+
+1. Compare the installed site against the approved site fingerprint and the
+   exact predecessor in `infra/staging/nginx-https.conf`. Render
+   `infra/staging/nginx-community-upload.patch` against that predecessor with
+   zero fuzz. Keep the original configuration, the candidate and all target
+   fingerprints in the private deployment workspace. Check the affected
+   systemd units, the object namespace and the existing FFmpeg and moderation
+   configuration before switching.
+2. Drain outstanding media writers and preparations before the maintenance
+   window. Install only the dedicated service and the web drop-in for this
+   feature. Restart the own web service with the split enabled, then start the
+   dedicated service. The advisory lease prevents a second process from running
+   recovery against an active owner. The web rejects media URLs routed to it
+   while the split is enabled. Keep the transition under the site's release
+   lock so concurrent deployments cannot switch the source or routing.
+3. Check the new service directly on its Unix socket with the canonical Host,
+   then validate the candidate with `nginx -t` and reload gracefully. Verify
+   signed upload/resume, chat reachability, public readiness, and preservation
+   of the other site. Enable the new service for subsequent web starts only
+   after those checks. The unit follows the web service during restarts so
+   both use the same release. Ordinary code deployment leaves proxy and unit
+   installation to the operational review.
+4. On failure, restore the exact previous site configuration and reload,
+   stop and disable the dedicated service, remove only the feature's web
+   drop-in, and restart the web service in embedded mode. Check readiness,
+   ownership, and upload resume. The media endpoints can return a temporary
+   error during the handoff. The existing parts remain durable in either mode.
+   Restore embedded routing before rolling back to source from before the
+   dedicated service was introduced.
+
+For acceptance, measure the private chat, a private group and a handle DM
+with the same idle and loaded clients. Saturate the upload entry point and
+check accepted and resumed uploads, send-to-receive latency, and every message
+deadline. The load plan calls for zero deadline failures and a loaded chat p95
+within 250 ms of idle before increasing the workload.
+
 ## Updating the isolated media worker
 
 For a release already live on an explicit staging target, use

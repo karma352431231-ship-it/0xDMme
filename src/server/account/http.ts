@@ -33,6 +33,7 @@ import { publicStickerBytes } from '../../shared/public-stickers/index.ts';
 import {
   communityMediaBatchBodyBytes,
   communityMediaBatchPath,
+  isCommunityMediaPath,
 } from '../../shared/community-media/transfer.ts';
 import { reserveOperationMemory } from '../memory-admission/index.ts';
 
@@ -108,6 +109,7 @@ export function createAccountHandler(options: {
   calls?: CallService;
   publicProfiles?: PublicProfileService;
   communities?: CommunityService;
+  isolatedCommunityUploads?: boolean;
 }) {
   const cookies = new AccountHttpCookies(options.origin);
   // Normal API reads/writes and upload parts have no per-minute transport quota.
@@ -398,6 +400,8 @@ export function createAccountHandler(options: {
   ): Promise<void> {
     let release: (() => void) | undefined;
     try {
+      if (options.isolatedCommunityUploads && isCommunityMediaPath(request.url))
+        throw new AccountError(503, 'Media unavailable. Resume the upload.');
       admit(request);
       release = admitBatchBody(request);
       if (request.method === 'POST') {

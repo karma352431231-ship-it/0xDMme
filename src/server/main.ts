@@ -43,6 +43,7 @@ import {
 
 let database: Database | undefined;
 let stopApplication: (() => Promise<void>) | undefined;
+let releaseCommunityMediaOwner: (() => void) | undefined;
 let operationalHealth: ReturnType<typeof startOperationalHealth> | undefined;
 
 try {
@@ -57,6 +58,7 @@ try {
     config.databaseUrl,
     await createRuntimeContentCapacity(config.contentCapacity),
     moderation?.acceptedModels ?? [],
+    config.isolatedCommunityUploads ? 'web-isolated-community-uploads' : 'web',
   );
   const objects = new ObjectStore(config.objectDirectory);
   if (!automaticPublicModeration)
@@ -119,17 +121,26 @@ try {
       communities: database.communities,
     }),
   );
-  const communityMedia = new CommunityMediaService({
-    store: database.communityMedia,
-    directory: config.objectDirectory,
-    environment: process.env,
-  });
-  await communityMedia.initialize();
+  const communityMedia = config.isolatedCommunityUploads
+    ? undefined
+    : new CommunityMediaService({
+        store: database.communityMedia,
+        directory: config.objectDirectory,
+        environment: process.env,
+      });
+  if (communityMedia && config.profile === 'staging')
+    releaseCommunityMediaOwner = await database.claimMediaOwner(() =>
+      process.exit(1),
+    );
+  await communityMedia?.initialize();
   const communities = new CommunityService(
     database.communities,
     database.devices,
     database.communityPosts,
-    { discovery: database.communityDiscovery, media: communityMedia },
+    {
+      discovery: database.communityDiscovery,
+      ...(communityMedia ? { media: communityMedia } : {}),
+    },
   );
   const host = createWebServer({
     origin: config.origin,
@@ -187,6 +198,7 @@ try {
     }),
     account: createAccountHandler({
       trustUnixProxy: config.socketPath !== undefined,
+      isolatedCommunityUploads: config.isolatedCommunityUploads === true,
       communities,
       publicProfiles,
       calls,
@@ -238,11 +250,13 @@ try {
       ...hostResult,
       ...(await Promise.allSettled([
         background?.close(),
-        communityMedia.close(),
+        communityMedia?.close(),
         messages.close(),
         notifications.close(),
       ])),
     ];
+    releaseCommunityMediaOwner?.();
+    releaseCommunityMediaOwner = undefined;
     await database?.close();
     if (results.some((result) => result.status === 'rejected'))
       throw new Error('Incomplete shutdown.');
@@ -285,6 +299,7 @@ try {
     `0xDMme: ${config.profile} environment at ${config.origin}. Use only synthetic data.\n`,
   );
 } catch {
+  if (!stopApplication) releaseCommunityMediaOwner?.();
   await (stopApplication ? stopApplication() : database?.close())?.catch(
     () => {},
   );

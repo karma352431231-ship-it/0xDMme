@@ -5,6 +5,7 @@ export interface WebConfiguration {
   profile: 'development' | 'staging';
   port: number;
   socketPath?: string;
+  isolatedCommunityUploads?: true;
   origin: string;
   databaseUrl: string;
   objectDirectory: string;
@@ -85,6 +86,9 @@ export function readWebConfiguration(
 ): WebConfiguration {
   const staging = environment['HASH_TALK_PROFILE'] === 'staging';
   if (!staging) readPreparationProfile(environment);
+  const isolated = environment['HASH_TALK_ISOLATED_COMMUNITY_UPLOADS'];
+  if (isolated !== undefined && (!staging || isolated !== '1'))
+    throw new Error('Community upload isolation requires the staging profile.');
   const databaseUrl = environment['HASH_TALK_DATABASE_URL'];
   if (!databaseUrl) throw new Error('Local database is not configured.');
   const database = validateDatabase(databaseUrl);
@@ -93,6 +97,7 @@ export function readWebConfiguration(
     profile: staging ? 'staging' : 'development',
     ...webEndpoint(environment, staging),
     databaseUrl,
+    ...(isolated === '1' ? { isolatedCommunityUploads: true } : {}),
     objectDirectory: objectDirectory(environment, staging),
     ...accountConfiguration(environment, staging),
     ...gifConfiguration(environment),
