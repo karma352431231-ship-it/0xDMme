@@ -141,13 +141,15 @@ budget of 16. The database instance, host network and object volume are shared.
 The default code release keeps the embedded media service. Stage the following
 as a reviewed operational transition after publishing the exact code revision:
 
-1. Compare the installed site against the approved site fingerprint and the
-   exact predecessor in `infra/staging/nginx-https.conf`. Render
-   `infra/staging/nginx-community-upload.patch` against that predecessor with
-   zero fuzz. Keep the original configuration, the candidate and all target
-   fingerprints in the private deployment workspace. Check the affected
-   systemd units, the object namespace and the existing FFmpeg and moderation
-   configuration before switching.
+1. Fingerprint the installed site and compare it against
+   `infra/staging/nginx-https.conf`. Render
+   `infra/staging/nginx-community-upload.patch` against the checked-in template
+   with zero fuzz, then merge the routing delta onto the recorded installed
+   site. Review the resulting configuration against both inputs. Preserve
+   site-specific directives such as existing response headers. Keep the
+   original, candidate and target fingerprints in the private deployment
+   workspace. Check the affected systemd units, object namespace and FFmpeg
+   and moderation configuration before switching.
 2. Drain outstanding media writers and preparations before the maintenance
    window. Install only the dedicated service and the web drop-in for this
    feature. Restart the own web service with the split enabled, then start the
