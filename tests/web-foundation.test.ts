@@ -237,6 +237,7 @@ await test('configuration isolates local database and objects and rejects public
     { HASH_TALK_PORT: '45100x' },
     { HASH_TALK_OBJECT_DIRECTORY: '/tmp/objects' },
     { HASH_TALK_OBJECT_DIRECTORY: '.local/../public' },
+    { HASH_TALK_ISOLATED_COMMUNITY_UPLOADS: '1' },
   ])
     assert.throws(() =>
       readWebConfiguration({
@@ -255,6 +256,14 @@ await test('staging requires canonical HTTPS origin, dedicated cluster and role 
   };
   const config = readWebConfiguration(environment);
   assert.equal(config.profile, 'staging');
+  assert.equal(config.isolatedCommunityUploads, undefined);
+  assert.equal(
+    readWebConfiguration({
+      ...environment,
+      HASH_TALK_ISOLATED_COMMUNITY_UPLOADS: '1',
+    }).isolatedCommunityUploads,
+    true,
+  );
   assert.deepEqual(config.contentCapacity, {
     mode: 'volume',
     directory: '/opt/0xdmme/release',
@@ -291,6 +300,7 @@ await test('staging requires canonical HTTPS origin, dedicated cluster and role 
     },
     { HASH_TALK_OBJECT_DIRECTORY: '/var/lib/another-project' },
     { HASH_TALK_OBJECT_DIRECTORY: '/var/lib/0xdmme/data/objects/../postgres' },
+    { HASH_TALK_ISOLATED_COMMUNITY_UPLOADS: 'true' },
   ])
     assert.throws(() => readWebConfiguration({ ...environment, ...overrides }));
 });

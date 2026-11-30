@@ -360,6 +360,15 @@ MOBILE_CHAT_DELETION_MODULES = frozenset({
     'social-unread.ts',
 })
 
+# Code-only preparation for the dedicated community upload service. The exact
+# predecessor and new pool/lease composition leave schema and runtime intact.
+# This review does not install the service or switch the proxy.
+COMMUNITY_UPLOAD_BEFORE = 'f17aceab86fb695145f1c113e0f0cb0feb566f73'
+COMMUNITY_UPLOAD_REVIEWED = '782d913eb5e97d0e0cea18029124cd2a926d2c62'
+COMMUNITY_UPLOAD_MODULES = frozenset({
+    'community-media-owner.ts', 'community-uploads.ts', 'index.ts', 'pool.ts',
+})
+
 
 def database_code_reviewed(candidate, live):
     """Exact reviewed code-only transitions; retain every migration guard."""
@@ -429,6 +438,7 @@ def database_code_reviewed(candidate, live):
          ACCOUNT_RANKING_GROWTH_BEFORE, ACCOUNT_RANKING_GROWTH_REVIEWED),
         (set(SOURCE_TEXT_MODULES), SOURCE_TEXT_BEFORE, SOURCE_TEXT_REVIEWED),
         (set(RUNTIME_DIAGNOSTICS_MODULES), RUNTIME_DIAGNOSTICS_BEFORE, RUNTIME_DIAGNOSTICS_REVIEWED),
+        (COMMUNITY_UPLOAD_MODULES, COMMUNITY_UPLOAD_BEFORE, COMMUNITY_UPLOAD_REVIEWED),
         (set(BLOCK_RULE_MODULES), BLOCK_RULE_BEFORE, BLOCK_RULE_REVIEWED),
     ]
     # Several reviews may cover the same module set (successive releases of one

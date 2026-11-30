@@ -79,6 +79,19 @@ class RuntimeDiagnosticsReviewTests(SourceTextReviewTests):
     review_modules = reviewed_code.RUNTIME_DIAGNOSTICS_MODULES
 
 
+class CommunityUploadReviewTests(SourceTextReviewTests):
+    before = reviewed_code.COMMUNITY_UPLOAD_BEFORE
+    reviewed = reviewed_code.COMMUNITY_UPLOAD_REVIEWED
+    review_modules = reviewed_code.COMMUNITY_UPLOAD_MODULES
+
+    def setUp(self):
+        super().setUp()
+        for name in self.review_modules - {'index.ts'}:
+            path = 'src/server/database/' + name
+            (self.live / path).unlink()
+            self.exports[self.before].pop(path)
+
+
 class BlockRuleReviewTests(SourceTextReviewTests):
     before = reviewed_code.BLOCK_RULE_BEFORE
     reviewed = reviewed_code.BLOCK_RULE_REVIEWED
