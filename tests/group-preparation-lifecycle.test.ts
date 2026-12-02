@@ -43,6 +43,7 @@ await test('A/B/C navigation during continuous private arrival preserves the act
     selections: string[] = [];
   let next = 0,
     groupDone = false;
+  let groupTurn: Promise<boolean> | undefined;
   const sync = new f.Synchronization({
     state: () => ({
       generation: 0,
@@ -62,10 +63,12 @@ await test('A/B/C navigation during continuous private arrival preserves the act
       received.push(...incoming.splice(0, 16));
       return Promise.resolve(incoming.length > 0);
     },
-    preloadGroups: async (signal) => {
-      const more = await f.controller.synchronizeAll(signal);
-      groupDone = !more;
-      return more;
+    preloadGroups: (signal) => {
+      groupTurn = f.controller.synchronizeAll(signal).then((more) => {
+        groupDone = !more;
+        return more;
+      });
+      return groupTurn;
     },
     unread: async () => {},
     groupProjection: async () => {},
@@ -117,6 +120,8 @@ await test('A/B/C navigation during continuous private arrival preserves the act
   for (let step = 0; step < 100 && !groupDone; step++) {
     t.mock.timers.tick(1000);
     await turn();
+    // The mocked scheduler can advance faster than real WebCrypto work.
+    await groupTurn;
   }
   assert.equal(
     groupDone,

@@ -149,6 +149,7 @@ function mediaServer() {
     cancelled,
     held,
     ids: () => [...states.keys()],
+    hash: (id: string) => states.get(id)?.source.hash,
   };
 }
 
@@ -261,6 +262,11 @@ await test('three chosen files upload at once and the next starts when one is do
   const reserves = () =>
     server.operations.filter((op) => op === 'media-reserve').length;
   const files = ['a', 'b', 'c', 'd'].map((name) => gif(`${name}.gif`));
+  const hashes = await Promise.all(
+    files.map(async (file) =>
+      bytesHash(new Uint8Array(await file.arrayBuffer())),
+    ),
+  );
   try {
     uploads.update(files);
     await settle(() => server.held.release.length === 3);
@@ -271,11 +277,8 @@ await test('three chosen files upload at once and the next starts when one is do
     assert.equal(reserves(), 4);
     server.held.on = false;
     for (const release of server.held.release.splice(0)) release();
-    assert.deepEqual(
-      await uploads.ids(files),
-      server.ids(),
-      'Ids keep the choice order',
-    );
+    const ids = await uploads.ids(files);
+    assert.deepEqual(ids.map(server.hash), hashes, 'Ids keep the choice order');
   } finally {
     abort.abort();
   }
