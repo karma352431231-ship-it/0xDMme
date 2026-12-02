@@ -5,7 +5,10 @@ import { GroupController } from '../src/client/groups/controller.ts';
 import { groupGallerySource } from '../src/client/groups/gallery-source.ts';
 import { GroupCache } from '../src/client/groups/cache.ts';
 import { GroupGovernance } from '../src/client/groups/governance.ts';
+import { GroupHistoryWork } from '../src/client/groups/history-work.ts';
 import { GroupMessageWindows } from '../src/client/groups/message-windows.ts';
+import { GroupReconciliation } from '../src/client/groups/reconciliation.ts';
+import { MessageSynchronization } from '../src/client/messages/synchronization.ts';
 import { PeerIdentity } from '../src/client/peer-identity/index.ts';
 import { VaultSync } from '../src/client/vault-sync/index.ts';
 import type {
@@ -15,6 +18,7 @@ import type {
 import type { GroupEvent } from '../src/shared/groups/index.ts';
 import type { AccountSession } from '../src/shared/account/index.ts';
 import { groupParticipant } from './fixtures/group-participant.ts';
+import { deferred, waitForBoundary } from './fixtures/deferred.ts';
 
 // The real controller, authority, signed metadata requests and receipt state.
 // The verified-window boundary is held explicitly; window proofs/crypto have
@@ -176,6 +180,128 @@ await test('verified group history completes before deferred metadata, while rec
   await f.controller.refreshReceipts(f.policy);
   assert.deepEqual(f.requests, ['group-daily-receipts']);
 });
+
+for (const revoke of [false, true])
+  await test(`live group history yields between signed reads and only presents a verified window, revoked=${revoke}`, async (t) => {
+    const f = await fixture(t);
+    await f.controller.open(f.groupId, false, false, { metadata: f.policy });
+    const previous = f.controller.views,
+      next = previous.slice(1),
+      snapshot = deferred<void>(),
+      releaseSnapshot = deferred<void>(),
+      sendStarted = deferred<void>(),
+      releaseSend = deferred<void>(),
+      presented = deferred<void>(),
+      failed = deferred<void>();
+    const events: string[] = [];
+    let sending = false;
+    const idle = () => Promise.resolve(),
+      empty = () => Promise.resolve(false);
+    const synchronization = new MessageSynchronization({
+      state: () => ({
+        generation: 0,
+        connected: true,
+        session: true,
+        online: true,
+        visible: true,
+        suspended: false,
+        liveConnecting: false,
+        interactiveSendPending: sending,
+      }),
+      status() {},
+      notice: () => failed.resolve(),
+      complete() {},
+      renderPending: idle,
+      pause() {},
+      preloadDirect: empty,
+      preloadGroups: empty,
+      unread: idle,
+      presence: idle,
+      refresh: idle,
+      changes: idle,
+      changeMaintenance: [idle, idle, idle],
+      periodic: idle,
+      periodicWork: empty,
+      pending: () => Promise.resolve([]),
+      sendPending: idle,
+    });
+    t.after(() => {
+      releaseSnapshot.resolve();
+      releaseSend.resolve();
+      synchronization.close();
+    });
+    const history = new GroupHistoryWork({
+      controller: f.controller,
+      metadata: f.policy,
+      shouldYield: () => synchronization.interactiveSendPending,
+      schedule: (work, settled) => synchronization.history(work, settled),
+      settled: () => {
+        events.push('presented');
+        presented.resolve();
+        return Promise.resolve(null);
+      },
+    });
+    const reconciliation = new GroupReconciliation((id) =>
+      history.open({ id, older: false, localOnly: false, mode: 'live' }),
+    );
+    t.mock.method(
+      GroupMessageWindows.prototype,
+      'read',
+      async (context: Parameters<GroupMessageWindows['read']>[0]) => {
+        const payload = { groupId: f.groupId };
+        await context.api('group-message-snapshot', payload);
+        const confirmed = await context.api('group-message-confirm', payload);
+        return { snapshot: confirmed, views: next, before: null };
+      },
+    );
+    t.mock.method(globalThis, 'fetch', async (url: string) => {
+      const operation = url.split('/').at(-1)!;
+      events.push(operation);
+      if (operation === 'group-message-snapshot') {
+        snapshot.resolve();
+        await releaseSnapshot.promise;
+      }
+      return Response.json({});
+    });
+    const maintenance = synchronization.background(
+      () => reconciliation.request(f.groupId),
+      'changes',
+    );
+    await waitForBoundary(snapshot.promise);
+    sending = true;
+    const send = synchronization.admitSend(async () => {
+      events.push('sent');
+      sendStarted.resolve();
+      await releaseSend.promise;
+    });
+    releaseSnapshot.resolve();
+    try {
+      await waitForBoundary(sendStarted.promise);
+      await maintenance;
+      assert.deepEqual(events, ['group-message-snapshot', 'sent']);
+      assert.equal(f.controller.views, previous);
+      if (revoke) f.controller.revokeAuthority();
+    } finally {
+      sending = false;
+      releaseSend.resolve();
+    }
+    assert.equal(await send, true);
+    if (revoke) {
+      await waitForBoundary(failed.promise);
+      assert.deepEqual(events, ['group-message-snapshot', 'sent']);
+      assert.deepEqual(f.controller.views, []);
+      return;
+    }
+    await waitForBoundary(presented.promise);
+    assert.deepEqual(events, [
+      'group-message-snapshot',
+      'sent',
+      'group-message-snapshot',
+      'group-message-confirm',
+      'presented',
+    ]);
+    assert.deepEqual(f.controller.views, next);
+  });
 
 await test('revocation during deferred group metadata cannot apply an old completion', async (t) => {
   const f = await fixture(t);

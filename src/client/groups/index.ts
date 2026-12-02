@@ -425,8 +425,9 @@ export function startGroups(
   const historyWork = new GroupHistoryWork({
     controller,
     schedule: options.history,
+    shouldYield: options.metadataSchedule?.shouldYield,
     metadata: receipt.metadata,
-    settled: async (trace) => {
+    settled: async (trace, input, started) => {
       const selected = controller.selected;
       await vault.refresh();
       if (!selected || controller.selected !== selected) return null;
@@ -435,20 +436,24 @@ export function startGroups(
         ready: true,
       });
       notice = controller.warning || t('Group opened.');
+      const previous = input.mode === 'live' ? mediaCatalogue.views() : null;
       render(trace);
+      if (
+        previous &&
+        mediaCatalogue.views().every((row, index) => row === previous[index])
+      )
+        mediaCatalogue.revalidate();
+      if (!input.older && !input.localOnly)
+        chat.settleOutgoing(input.id, started);
       return node('[data-group-history]');
     },
   });
-  const readHistory = async (
+  const readHistory = (
     id: string,
     older: boolean,
     localOnly: boolean,
     mode: HistoryLoadMode = older ? 'older' : 'refresh',
-  ): Promise<void> => {
-    const started = performance.now();
-    await historyWork.open({ id, older, localOnly, mode });
-    if (!older && !localOnly) chat.settleOutgoing(id, started);
-  };
+  ): Promise<boolean> => historyWork.open({ id, older, localOnly, mode });
   function visibleGroup(): string | null {
     const selected = controller.selected;
     return selected &&
@@ -542,9 +547,9 @@ export function startGroups(
     )
       return;
     try {
-      await run(() =>
-        readHistory(group.state.groupId, false, !!group.localOnly),
-      );
+      await run(async () => {
+        await readHistory(group.state.groupId, false, !!group.localOnly);
+      });
     } finally {
       if (controller.selected?.state.groupId === group.state.groupId)
         controller.cancelExtension();
@@ -688,14 +693,7 @@ export function startGroups(
     /** A categorized change; only a general wakeup refreshes the directory. */
     changed: (change: GroupChange) => {
       if (change === 'content') chat.hint();
-      const previous = mediaCatalogue.views();
-      return receipt.changed(change).then(() => {
-        if (
-          change === 'content' &&
-          mediaCatalogue.views().every((row, index) => row === previous[index])
-        )
-          mediaCatalogue.revalidate();
-      });
+      return receipt.changed(change);
     },
     counters: () => receipt.counters(),
     synchronizeAll: (

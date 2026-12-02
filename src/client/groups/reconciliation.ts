@@ -7,11 +7,11 @@ export class GroupReconciliation {
     string,
     { running: Promise<void>; again: boolean }
   >();
-  private readonly read: (groupId: string) => Promise<void>;
-  constructor(read: (groupId: string) => Promise<void>) {
+  private readonly read: (groupId: string) => Promise<boolean>;
+  constructor(read: (groupId: string) => Promise<boolean>) {
     this.read = read;
   }
-  /** Settles once a read that started after this request has finished. */
+  /** Coalesce through completion or until the history scheduler owns the rest. */
   request(groupId: string): Promise<void> {
     const current = this.reads.get(groupId);
     if (current) {
@@ -30,7 +30,9 @@ export class GroupReconciliation {
     try {
       do {
         state.again = false;
-        await this.read(groupId);
+        // The continuation restarts against the current snapshot. Starting
+        // another read here would replace the pending continuation.
+        if (!(await this.read(groupId))) return;
       } while (state.again);
     } finally {
       this.reads.delete(groupId);

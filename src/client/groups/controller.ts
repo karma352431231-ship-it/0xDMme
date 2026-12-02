@@ -44,6 +44,7 @@ import type { ViewOnceMediaBuffer } from '../view-once-media-buffer/index.ts';
 import { historyWait, timedLoad } from '../chat-sync-diagnostics/index.ts';
 import type { LoadTrace } from '../chat-sync-diagnostics/index.ts';
 import { GroupMessageLease } from './message-lease.ts';
+import type { GroupHistoryYield } from './history-yield.ts';
 import { cachedGroupDescription } from './description.ts';
 import {
   creationProfile,
@@ -136,6 +137,17 @@ export interface GroupPreparationTurn {
   shouldYield?: () => boolean;
 }
 type WindowContext = Parameters<GroupMessageWindows['read']>[0];
+interface GroupOpenOptions {
+  metadata?: GroupMetadataPolicy | undefined;
+  trace?: LoadTrace | undefined;
+  yieldToSend?: GroupHistoryYield | undefined;
+}
+interface SelectedGroupRead extends GroupOpenOptions {
+  groupId: string;
+  older: boolean;
+  localOnly: boolean;
+  guard: () => void;
+}
 interface GroupSendOptions {
   ownDirectory?: VaultWorkOptions['ownDirectory'];
   progress?: GroupSendProgress | undefined;
@@ -796,81 +808,87 @@ export class GroupController {
     groupId: string,
     older = false,
     localOnly = false,
-    settings?: {
-      metadata?: GroupMetadataPolicy | undefined;
-      trace?: LoadTrace | undefined;
-    },
+    settings?: GroupOpenOptions,
   ): Promise<MessageWorkResult> {
     this.selection.invalidate('replacement');
     const generation = this.generation;
     const guard = this.selection.capture(() => this.guard(generation));
     return this.openSelected({ groupId, older, localOnly, guard, ...settings });
   }
-  private async openSelected(input: {
-    groupId: string;
-    older: boolean;
-    localOnly: boolean;
-    guard: () => void;
-    metadata?: GroupMetadataPolicy | undefined;
-    trace?: LoadTrace | undefined;
-  }): Promise<MessageWorkResult> {
-    const { groupId, older, localOnly, guard, trace } = input;
+  private async openSelected(
+    input: SelectedGroupRead,
+  ): Promise<MessageWorkResult> {
+    const { groupId, older, localOnly, guard, trace, yieldToSend } = input;
     guard();
     if (!networkAvailable() || localOnly)
       return timedLoad(trace, 'local-history', () =>
         this.openLocal(groupId, older),
       );
     const admitted = historyWait(trace, 'vault');
-    const complete = await this.authority.withIdentities(
-      guard,
-      async (c) => {
-        admitted();
-        const group = await timedLoad(trace, 'permissions', () =>
-            c.governance.verify(groupId),
-          ),
-          profile = await timedLoad(trace, 'local-history', () =>
-            new GroupCache(c.authority, groupId).get('profile'),
-          );
-        guard();
-        if (this.selected?.state.groupId !== groupId) this.views = [];
-        this.selected = {
-          ...group,
-          title:
-            profile === null
-              ? t('Group {0}', [groupId.slice(0, 8)])
-              : groupTitle(profile),
-        };
-        this.warning = '';
-        if (c.authority.offline)
-          throw new Error('Connect to check current group membership.');
-        const api: GroupContext['api'] = (op, payload) =>
-          timedLoad(trace, 'request', () => c.api(op, payload));
-        return this.openVerified({ ...c, api }, group, {
-          older,
-          metadata: input.metadata,
-          trace,
-        });
-      },
-      { ownDirectory: 'fresh' },
-    );
+    try {
+      yieldToSend?.checkpoint();
+      const complete = await this.authority.withIdentities(
+        guard,
+        (c) => {
+          admitted();
+          return this.readSelectedGroup(c, input);
+        },
+        { ownDirectory: 'fresh' },
+      );
+      guard();
+      await this.identities.save(guard);
+      guard();
+      if (complete) return;
+    } catch (error: unknown) {
+      if (!yieldToSend?.interrupted(error)) throw error;
+      guard();
+    }
+    return new MessageContinuation(() => this.openSelected(input));
+  }
+  private async readSelectedGroup(
+    c: GroupContext,
+    input: SelectedGroupRead,
+  ): Promise<boolean> {
+    const { groupId, guard, trace, yieldToSend } = input;
+    const governance = yieldToSend
+      ? new GroupGovernance(
+          this.identities,
+          yieldToSend.requests(c.api),
+          c.authority,
+        )
+      : c.governance;
+    const group = await timedLoad(trace, 'permissions', () =>
+        governance.verify(groupId),
+      ),
+      profile = await timedLoad(trace, 'local-history', () =>
+        new GroupCache(c.authority, groupId).get('profile'),
+      );
     guard();
-    await this.identities.save(guard);
-    guard();
-    if (!complete)
-      return new MessageContinuation(() => this.openSelected(input));
+    if (this.selected?.state.groupId !== groupId) this.views = [];
+    this.selected = {
+      ...group,
+      title:
+        profile === null
+          ? t('Group {0}', [groupId.slice(0, 8)])
+          : groupTitle(profile),
+    };
+    this.warning = '';
+    if (c.authority.offline)
+      throw new Error('Connect to check current group membership.');
+    const api: AttachmentApi = (op, payload) =>
+      timedLoad(trace, 'request', () => c.api(op, payload));
+    return this.openVerified({ ...c, api }, group, input);
   }
   /** The latest window; `older` reaches one page further back. */
   private async openVerified(
     c: GroupContext,
     group: GroupState,
-    options: {
+    options: GroupOpenOptions & {
       older: boolean;
-      trace?: LoadTrace | undefined;
       machine?: import('../message-crypto/index.ts').MessageCrypto;
-      metadata?: GroupMetadataPolicy | undefined;
     },
   ): Promise<boolean> {
-    const { older, machine, metadata, trace } = options;
+    const { older, machine, metadata, trace, yieldToSend } = options;
     const generation = this.generation,
       guard = this.selection.capture(() => this.guard(generation));
     this.warning = '';
@@ -882,13 +900,16 @@ export class GroupController {
       const page = await this.messageWindows.read(
         {
           ...c,
+          api: yieldToSend?.requests(c.api) ?? c.api,
           guard,
           indexPages: 1,
           group,
           identities: this.identities,
           historyTrace: trace,
-          read: (raw) =>
-            timedLoad(trace, 'packet-verify', () => lease.read(raw)),
+          read: async (raw) => {
+            yieldToSend?.checkpoint();
+            return timedLoad(trace, 'packet-verify', () => lease.read(raw));
+          },
         },
         this.focus?.group === group.state.groupId
           ? (this.centered ?? this.focus.sequence + 1)

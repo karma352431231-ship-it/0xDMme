@@ -103,6 +103,7 @@ await test('readback requests during a read cost exactly one more read and never
     gates.push(gate);
     await gate.promise;
     active--;
+    return true;
   });
   const first = owner.request('g'),
     during = [owner.request('g'), owner.request('g')];

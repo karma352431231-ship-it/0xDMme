@@ -783,3 +783,20 @@ incoming/maintenance coverage, retries/failures, fixture and collector hashes,
 and the detailed English report remain exclusively in
 `.local/private-send-revision12-release/`. The candidate remains installed after
 the final pair; browser and iPhone performance is not claimed.
+
+## Yielding live group history for outgoing sends
+
+In the physical group-text run with four concurrent feed video uploads, 7 of 16
+loaded sends waited 566–1,939 ms after saving their draft while selected group
+maintenance completed. All seven acquired foreground within 11–13 ms of that
+maintenance ending. Publication response headers took about 200 ms at the median
+in both the idle and loaded phases.
+
+A live group read can yield once when an interactive send is waiting. The read
+finishes the signed request or packet-processing step in flight and releases its
+authority before the send can publish. The existing history continuation resumes
+under the same session and selection guards, rechecking membership and the
+current snapshot. It presents the window, refreshes the media catalogue and
+settles outgoing rows after verification. Explicit history opens, receipt
+fairness and the account's immediate removal and revocation handling keep their
+existing scheduling.
