@@ -109,6 +109,12 @@ const migrations = [
     sql: `CREATE TABLE openmls_pilot.handle_link_grants (message_id uuid NOT NULL REFERENCES hash_talk.social_messages(id) ON DELETE CASCADE,profile_id uuid NOT NULL,device_id uuid NOT NULL,record jsonb NOT NULL,PRIMARY KEY(message_id,profile_id,device_id)); CREATE INDEX handle_link_target ON openmls_pilot.handle_link_grants(profile_id,device_id,message_id); CREATE FUNCTION openmls_pilot.remove_collected_handle_grants() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.body IS NULL OR NEW.body->>'kind'='deleted' THEN DELETE FROM openmls_pilot.handle_link_grants WHERE message_id=NEW.id; END IF; RETURN NEW; END; $$; CREATE TRIGGER remove_protected_handle_grants AFTER UPDATE OF body ON hash_talk.social_messages FOR EACH ROW WHEN(OLD.body->>'version'='2') EXECUTE FUNCTION openmls_pilot.remove_collected_handle_grants();`,
   },
   { version: 23, sql: ephemeralLinkSchema },
+  {
+    version: 24,
+    // A device that becomes ready needs another archive for the same audience.
+    sql: `ALTER TABLE openmls_pilot.group_archive_epochs DROP CONSTRAINT group_archive_epochs_group_id_cut_key;
+      CREATE INDEX group_archive_audience ON openmls_pilot.group_archive_epochs (group_id, cut);`,
+  },
 ] as const;
 
 /** This schema belongs to the isolated pilot database. */

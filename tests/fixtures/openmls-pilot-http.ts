@@ -181,6 +181,7 @@ import {
   protectedDeliveryHash,
   protectedDeliveryStatement,
 } from '../../src/shared/openmls-pilot/protected-delivery.ts';
+import type { DirectoryEvent } from '../../src/shared/devices/index.ts';
 import type {
   ProtectedManifest,
   ProtectedPublication,
@@ -2487,7 +2488,9 @@ async function readyGroupFixtureDevice(user: AuthorizedActor) {
   }
 }
 
-type GroupFixtureArchive = Awaited<ReturnType<typeof readyGroupFixtureDevice>>;
+type GroupFixtureArchive = Awaited<
+  ReturnType<typeof readyGroupFixtureDevice>
+> & { earlier?: DirectoryEvent[] };
 
 async function fixtureGroupEpoch(
   group: GroupEvent,
@@ -2504,7 +2507,10 @@ async function fixtureGroupEpoch(
         ({ participant }) => participant.directory.accountId === accountId,
       );
       assert.ok(member);
-      return Promise.resolve([member.participant.directory]);
+      return Promise.resolve([
+        ...(member.earlier ?? []),
+        member.participant.directory,
+      ]);
     },
   });
   const prepared = await prepareGroupArchiveEpoch({
@@ -3263,6 +3269,123 @@ async function exerciseGroupMaterial({
     }
     owner.device.free();
     member.device.free();
+  }
+}
+
+/** A wallet or QR sign-in joins the signed directory before it can receive
+ * protected keys. The group keeps working, and the next archive includes it. */
+async function exerciseUnreadyGroupDevice({
+  origin,
+  groups,
+  pool,
+}: {
+  origin: string;
+  groups: Database['groups'];
+  pool: pg.Pool;
+}): Promise<void> {
+  const authorize = async () =>
+    authorizeDirectory(await actor(origin, Wallet.createRandom()));
+  const [owner, member] = await Promise.all([authorize(), authorize()]);
+  const ownerArchive = await readyGroupFixtureDevice(owner);
+  const memberArchive = await readyGroupFixtureDevice(member);
+  const seed = crypto.getRandomValues(new Uint8Array(48));
+  let linked: AuthorizedActor | undefined;
+  try {
+    const first = await groupFixtureEvent(owner);
+    const { head } = await groups.commit(owner, { event: first });
+    await changeContact(member, 'configure', {
+      mode: 'wallet',
+      inviteHash: null,
+    });
+    await requestConsent(owner, member);
+    await acceptConsent(owner, member);
+    const group = await groupFixtureEvent(owner, {
+      previous: head,
+      event: first,
+      target: member.session.accountId,
+      kind: 'add',
+    });
+    await groups.commit(owner, { event: group });
+    linked = await linkDirectory(origin, member);
+    const updated = { ...member, directory: linked.directory };
+    const archives = [
+      ownerArchive,
+      {
+        ...memberArchive,
+        earlier: [memberArchive.participant.directory],
+        participant: { ...memberArchive.participant, directory: linked.event },
+      },
+    ];
+    const waiting = await checkGroupHistoryRecovery({
+      group,
+      owner,
+      member: updated,
+      ownerArchive,
+      memberArchive: archives[1]!,
+      pool,
+    });
+    const { deviceId } = linked.session;
+    const covers = (prepared: Awaited<ReturnType<typeof fixtureGroupEpoch>>) =>
+      prepared.pages.some(({ grants }) =>
+        grants.some((grant) => grant.deviceId === deviceId),
+      );
+    // The account key reads what was sent while the device was not ready.
+    await recoverGroupHistoryOnLinkedDevice({
+      linked,
+      owner,
+      head: waiting.old.scope.head,
+      memberArchive,
+      previous: waiting,
+    });
+    await bindArchiveUser(linked, seed);
+    // A QR-linked device has no account key; its source hands this archive over.
+    const handover = object(
+      await updated.client.operate({
+        operation: 'protected-link-group-page',
+        directory: updated.directory,
+        device: deviceId,
+        after: null,
+      }),
+    );
+    assert.ok(Array.isArray(handover['items']));
+    assert.deepEqual(
+      handover['items'].map((item) => object(item)['id']),
+      [waiting.old.scope.id],
+    );
+    const port = groupStagePort(owner);
+    const { groupId, head: current, cut } = waiting.old.scope;
+    assert.equal(
+      await port('group-pilot-archive-current', {
+        groupId,
+        head: current,
+        cut,
+      }),
+      null,
+      'An archive without the newly ready device is not reused.',
+    );
+    const late = await prepareGroupHistoryCopy({
+      epoch: waiting.old,
+      sender: owner.device,
+      text: 'Synthetic text under the previous archive.',
+      scope: {
+        groupId,
+        archiveId: waiting.old.scope.id,
+        id: crypto.randomUUID(),
+        sender: owner.session.accountId,
+        device: owner.session.deviceId,
+      },
+    });
+    await assert.rejects(
+      uploadGroupHistoryCopy({ request: port, head: current, ...late }),
+      { status: 409 },
+    );
+    assert.ok(covers(await fixtureGroupEpoch(group, owner, archives)));
+  } finally {
+    for (const archive of [ownerArchive, memberArchive]) {
+      archive.credential.fill(0);
+      archive.seed.fill(0);
+    }
+    for (const user of [owner, member, linked]) user?.device.free();
   }
 }
 
@@ -5195,6 +5318,9 @@ async function runHttpRegression(): Promise<void> {
         retention: database.groupRetention,
         pool,
       }),
+    );
+    await withPilotHttp(services, (origin) =>
+      exerciseUnreadyGroupDevice({ origin, groups: database.groups, pool }),
     );
     await withPilotHttp(services, (origin) =>
       exerciseSignedGroupMembership(origin, database.groups),

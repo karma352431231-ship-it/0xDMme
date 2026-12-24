@@ -310,7 +310,11 @@ export async function ensureGroupArchiveEpoch(
     )
       throw error;
     const accepted = await currentProof(context, cut);
-    if (!accepted) throw error;
+    if (!accepted) {
+      // A device became ready meanwhile; the next attempt includes its key.
+      await persistGroupArchiveCheckpoint(context.scope, state, null);
+      throw error;
+    }
     return finishCurrent(context, accepted, cut, state);
   }
 }

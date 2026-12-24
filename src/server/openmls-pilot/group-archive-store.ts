@@ -16,7 +16,10 @@ import type {
 import type { GroupMlsScope } from '../../shared/openmls-pilot/group-material.ts';
 import type { ContactAuthority, GroupStore } from '../database/index.ts';
 import { groupPublisherAccess } from './group-publisher.ts';
-import { expectedGroupArchiveGrants } from './group-archive-material.ts';
+import {
+  expectedGroupArchiveGrants,
+  groupArchiveGrantCount,
+} from './group-archive-material.ts';
 import { groupAudience } from './group-material.ts';
 
 type EpochScope = GroupMlsScope & { id: string };
@@ -46,9 +49,39 @@ async function verifyCurrent(
     event.kind === 'delete' ||
     scope.head !== (await groupEventHash(event)) ||
     scope.epoch !== event.epoch ||
-    scope.cut !== audience.cut
+    scope.cut !== audience.cut ||
+    claimedGrants(proof) !== (await requiredGrants(client, event))
   )
     throw stale();
+}
+
+function claimedGrants(proof: GroupArchiveProof): number {
+  return proof.manifest.pages.reduce((total, { count }) => total + count, 0);
+}
+
+function requiredGrants(client: PoolClient, group: GroupEvent) {
+  return groupArchiveGrantCount(
+    client,
+    group.members.map(({ accountId }) => accountId),
+  );
+}
+
+/** The accepted archive that holds a key for every device ready now. One
+ * accepted before a device became ready stays readable but takes no more. */
+async function currentArchive(
+  client: PoolClient,
+  group: GroupEvent,
+  scope: { groupId: string; cut: string },
+): Promise<GroupArchiveProof | null> {
+  const { rows } = await client.query<{ proof: GroupArchiveProof }>(
+    'SELECT proof FROM openmls_pilot.group_archive_epochs WHERE group_id=$1 AND cut=$2 AND ready',
+    [scope.groupId, scope.cut],
+  );
+  if (!rows.length) return null;
+  const required = await requiredGrants(client, group);
+  return (
+    rows.find(({ proof }) => claimedGrants(proof) === required)?.proof ?? null
+  );
 }
 
 function epochCharge(proof: GroupArchiveProof): number {
@@ -91,8 +124,15 @@ export class GroupArchiveStore {
         await verifyCurrent(client, group, proof);
         await client.query(
           `DELETE FROM openmls_pilot.group_archive_epochs WHERE group_id=$1 AND NOT ready
-          AND (cut<>$2 OR expires_at<=now())`,
-          [scope.groupId, scope.cut],
+          AND (cut<>$2 OR expires_at<=now() OR (id<>$3 AND
+            proof->'manifest'->'scope'->>'publisher'=$4 AND proof->'manifest'->'scope'->>'device'=$5))`,
+          [
+            scope.groupId,
+            scope.cut,
+            scope.id,
+            authority.session.accountId,
+            authority.session.deviceId,
+          ],
         );
         const old = await this.find(client, scope);
         if (old) {
@@ -100,6 +140,7 @@ export class GroupArchiveStore {
             return this.progress(client, scope.id, old.ready);
           throw stale();
         }
+        if (await currentArchive(client, group, scope)) throw stale();
         const inserted = await client.query(
           `INSERT INTO openmls_pilot.group_archive_epochs (id,group_id,cut,epoch,proof,charge)
          VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,
@@ -126,13 +167,7 @@ export class GroupArchiveStore {
       async (client, group) => {
         const { cut } = await groupAudience(client, group, scope.head);
         if (cut !== scope.cut) throw stale();
-        const {
-          rows: [row],
-        } = await client.query<{ proof: GroupArchiveProof }>(
-          'SELECT proof FROM openmls_pilot.group_archive_epochs WHERE group_id=$1 AND cut=$2 AND ready',
-          [scope.groupId, cut],
-        );
-        return row?.proof ?? null;
+        return currentArchive(client, group, scope);
       },
     );
   }
@@ -184,6 +219,8 @@ export class GroupArchiveStore {
         const row = await this.writer(client, authority, scope);
         await verifyCurrent(client, group, row.proof);
         if (!row.ready) {
+          if (await currentArchive(client, group, row.proof.manifest.scope))
+            throw stale();
           await checkAllGrants(client, { group, scope, proof: row.proof });
           await client.query(
             'UPDATE openmls_pilot.group_archive_epochs SET ready=true WHERE id=$1',
@@ -324,10 +361,7 @@ async function checkAllGrants(
      WHERE p.archive=$1 ORDER BY p.position,ordinal`,
     [scope.id],
   );
-  const claimed = proof.manifest.pages.reduce(
-    (total, { count }) => total + count,
-    0,
-  );
+  const claimed = claimedGrants(proof);
   if (rows.length !== claimed || expected.size !== claimed) throw stale();
   let previous = '';
   for (const row of rows) {

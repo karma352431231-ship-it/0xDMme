@@ -24,7 +24,7 @@ import type {
   GroupArchiveScope,
 } from '../../shared/openmls-pilot/group-archive.ts';
 import { groupAudienceCut } from '../../shared/openmls-pilot/group-material.ts';
-import { verifiedArchiveAccesses } from './archive-authority.ts';
+import { verifiedReadyAccesses } from './archive-authority.ts';
 import type { ArchiveParticipant } from './archive-authority.ts';
 import type { Bytes, OpenMlsBindings, OpenMlsDevice } from './bindings.ts';
 
@@ -101,7 +101,7 @@ async function grantMaterials(
       key: participant.archiveKey,
       keyHash: await digest(encode(participant.archiveKey)),
     });
-    for (const access of await verifiedArchiveAccesses(runtime, participant)) {
+    for (const access of await verifiedReadyAccesses(runtime, participant)) {
       if (
         access.device.accountId === scope.publisher &&
         access.device.deviceId === scope.device &&

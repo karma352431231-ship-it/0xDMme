@@ -1,6 +1,6 @@
 import {
-  accountArchiveMaterial,
   accountRecoveryRows,
+  readyArchiveMaterial,
 } from './archive-material.ts';
 import type { PoolClient } from 'pg';
 import { createHash } from 'node:crypto';
@@ -45,7 +45,7 @@ export function createGroupArchiveMaterial(
         const page = accounts
           .filter((account) => after === null || account > after)
           .slice(0, accountPageSize + 1);
-        const material = await accountArchiveMaterial(
+        const material = await readyArchiveMaterial(
           client,
           page.slice(0, accountPageSize),
         );
@@ -64,7 +64,9 @@ function keyHash(key: string): string {
   return createHash('sha256').update(key).digest('hex');
 }
 
-/** The current group authority lock covers every membership and directory used here. */
+/** The current group authority lock covers every membership and directory used
+ * here. One member's device that cannot receive keys yet must not stop the
+ * group: it is left out until it is ready, and reads through the account key. */
 export async function expectedGroupArchiveGrants(
   client: PoolClient,
   accounts: string[],
@@ -73,11 +75,11 @@ export async function expectedGroupArchiveGrants(
   const { rows } = await client.query<{
     accountId: string;
     deviceId: string;
-    archiveKey: string | null;
+    archiveKey: string;
   }>(
     `SELECT d.account_id AS "accountId",device->>'id' AS "deviceId",a.record->'body'->>'archiveKey' AS "archiveKey"
      FROM hash_talk.device_directories d CROSS JOIN LATERAL jsonb_array_elements(d.event->'devices') AS entries(device)
-     LEFT JOIN openmls_pilot.archive_access a
+     JOIN openmls_pilot.archive_access a
        ON a.account_id=d.account_id AND a.device_id=(device->>'id')::uuid
      WHERE d.account_id=ANY($1::uuid[])`,
     [accounts],
@@ -89,11 +91,29 @@ export async function expectedGroupArchiveGrants(
     ]),
   );
   for (const { accountId, deviceId, archiveKey } of rows) {
-    if (!archiveKey) throw unavailable();
     grants.set(
       groupArchiveRecipientId({ accountId, deviceId }),
       keyHash(archiveKey),
     );
   }
   return grants;
+}
+
+/** How many keys a complete archive holds now. Within one membership and
+ * directory cut devices only become ready, so an equal count is the same set. */
+export async function groupArchiveGrantCount(
+  client: PoolClient,
+  accounts: string[],
+): Promise<number> {
+  const {
+    rows: [row],
+  } = await client.query<{ devices: number }>(
+    `SELECT count(*)::integer AS devices
+     FROM hash_talk.device_directories d CROSS JOIN LATERAL jsonb_array_elements(d.event->'devices') AS entries(device)
+     JOIN openmls_pilot.archive_access a
+       ON a.account_id=d.account_id AND a.device_id=(device->>'id')::uuid
+     WHERE d.account_id=ANY($1::uuid[])`,
+    [accounts],
+  );
+  return accounts.length + (row?.devices ?? 0);
 }

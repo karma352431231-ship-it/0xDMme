@@ -56,28 +56,52 @@ async function deviceAccessRows(client: PoolClient, accounts: string[]) {
   if (
     rows.some(
       ({ accountId, deviceId, record }) =>
-        !record ||
-        record.body.accountId !== accountId ||
-        record.body.deviceId !== deviceId,
+        record &&
+        (record.body.accountId !== accountId ||
+          record.body.deviceId !== deviceId),
     )
   )
     throw unavailable();
   return rows;
 }
 
-export async function accountArchiveMaterial(
-  client: PoolClient,
+function accountMaterial(
   accounts: string[],
+  recovery: RecoveryRow[],
+  devices: Awaited<ReturnType<typeof deviceAccessRows>>,
 ) {
-  const recovery = await accountRecoveryRows(client, accounts);
-  const devices = await deviceAccessRows(client, accounts);
   return accounts.map((accountId) => ({
     accountId,
     recovery: recoveryCodeProof(
       recovery.find((row) => row.accountId === accountId)?.proof,
     ),
     accesses: devices
-      .filter((row) => row.accountId === accountId)
+      .filter((row) => row.accountId === accountId && row.record)
       .map(({ record }) => archiveAccess(record)),
   }));
+}
+
+/** Every authorized device must already have its own archive key. */
+export async function accountArchiveMaterial(
+  client: PoolClient,
+  accounts: string[],
+) {
+  const recovery = await accountRecoveryRows(client, accounts);
+  const devices = await deviceAccessRows(client, accounts);
+  if (devices.some(({ record }) => !record)) throw unavailable();
+  return accountMaterial(accounts, recovery, devices);
+}
+
+/** Leaves out devices still waiting for their archive key. The account key,
+ * always present, opens the same content for them later. */
+export async function readyArchiveMaterial(
+  client: PoolClient,
+  accounts: string[],
+) {
+  const recovery = await accountRecoveryRows(client, accounts);
+  return accountMaterial(
+    accounts,
+    recovery,
+    await deviceAccessRows(client, accounts),
+  );
 }

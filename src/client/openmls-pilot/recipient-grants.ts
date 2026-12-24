@@ -19,10 +19,13 @@ export async function wrapRecipientGrants(input: {
   ) => Bytes;
   participant: ArchiveParticipant;
   raw: Bytes;
+  /** Groups pass the check that leaves out devices without a key yet. */
+  accesses?: typeof verifiedArchiveAccesses;
 }): Promise<RecipientGrantBundle> {
   const { runtime, context, participant, raw } = input;
+  const accesses = input.accesses ?? verifiedArchiveAccesses;
   const accountId = participant.directory.accountId;
-  const materials = await verifiedArchiveAccesses(runtime, participant);
+  const materials = await accesses(runtime, participant);
   const destinations = [
     {
       device: { accountId, deviceId: null },
