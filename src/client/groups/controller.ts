@@ -99,6 +99,8 @@ import type {
 import type { VaultAccess, VaultAuthority } from '../vault-authority/index.ts';
 import type { VaultSync } from '../vault-sync/index.ts';
 import { GroupGovernance } from './governance.ts';
+import type { PilotGroups } from '../openmls-pilot/index.ts';
+import { protectedGroupContext } from './protected-context.ts';
 import type { GroupState } from './governance.ts';
 import { GroupCache, groupCacheScope, groupTitle } from './cache.ts';
 import { createGroupEvent, changeGroupEvent } from './transitions.ts';
@@ -158,6 +160,7 @@ export class GroupController {
   private readonly directoryLoading = loadingPresentation('group-directory');
   private directoryProfiles: readonly string[] | null = null;
   private readonly directoryChanged: () => void;
+  private readonly protectedGroups: PilotGroups | undefined;
   private focus: { group: string; sequence: number } | null = null;
   private readonly previews = new GroupPreviews({
     read: (group, guard) => this.readDirectoryPreview(group, guard),
@@ -243,9 +246,17 @@ export class GroupController {
     access: VaultAccess,
     sync: VaultSync,
     visible: () => boolean,
-    directoryChanged = () => {},
+    options:
+      | (() => void)
+      | {
+          directoryChanged?: () => void;
+          protectedGroups?: PilotGroups;
+        } = () => {},
   ) {
-    this.directoryChanged = directoryChanged;
+    const resolved =
+      typeof options === 'function' ? { directoryChanged: options } : options;
+    this.directoryChanged = resolved.directoryChanged ?? (() => {});
+    this.protectedGroups = resolved.protectedGroups;
     this.access = access;
     this.visible = visible;
     this.identities = new PeerIdentity(sync, (account, head) =>
@@ -264,6 +275,7 @@ export class GroupController {
       this.focus = null;
       this.previews.clear();
       this.authority.invalidate();
+      this.protectedGroups?.clear();
       this.messageWindows.clear();
       this.localFloors.clear();
       this.receipts.reads.clear();
@@ -338,6 +350,11 @@ export class GroupController {
     this.authority.invalidate();
     this.hide();
   }
+  private protectedOptions(): { protectedGroups?: PilotGroups } {
+    return this.protectedGroups
+      ? { protectedGroups: this.protectedGroups }
+      : {};
+  }
   private guard(generation: number): void {
     if (this.generation !== generation) throw new WorkInterruption('session');
   }
@@ -356,6 +373,23 @@ export class GroupController {
       diagnostic,
     );
   }
+  private async sendDrafts(
+    input: GroupContext &
+      Omit<Parameters<typeof sendGroupPending>[0], 'machine' | 'identities'>,
+    machine?: import('../message-crypto/index.ts').MessageCrypto,
+  ): Promise<void> {
+    const context = { ...input, identities: this.identities };
+    if (this.protectedGroups)
+      return sendGroupPending({
+        ...context,
+        protectedGroups: this.protectedGroups,
+      });
+    if (machine) return sendGroupPending({ ...context, machine });
+    return this.machine(input, (created) =>
+      sendGroupPending({ ...context, machine: created }),
+    );
+  }
+
   private async machine<T>(
     c: GroupContext,
     work: (
@@ -464,6 +498,7 @@ export class GroupController {
           }),
         trace,
         machine: (context, read) => this.machine(context, read),
+        ...this.protectedOptions(),
       },
       diagnostic,
     );
@@ -541,19 +576,14 @@ export class GroupController {
     if (!pending && !(this.selected?.state.groupId === id && this.visible()))
       return;
     await this.machine(c, async (machine) => {
-      if (pending)
-        await sendGroupPending({
-          ...c,
-          group,
-          machine,
-          identities: this.identities,
-        });
+      if (pending) await this.sendDrafts({ ...c, group }, machine);
       if (pending || this.selected?.state.groupId === id) {
         const summary = await readGroupSummary({
           context: c,
           group,
           machine,
           identities: this.identities,
+          ...this.protectedOptions(),
         });
         this.guard(generation);
         this.replaceVerifiedSummary(summary);
@@ -754,6 +784,7 @@ export class GroupController {
         ...c,
         group,
         identities: this.identities,
+        ...this.protectedOptions(),
       });
       try {
         return await step({
@@ -784,12 +815,32 @@ export class GroupController {
           const page = await this.messageWindows.read(context, null);
           c.guard();
           this.rememberPreview(groupId, page.views);
-          return this.messageWindows.preparationDue(context);
+          return (
+            Boolean(this.protectedGroups) ||
+            this.messageWindows.preparationDue(context)
+          );
         }),
       fill: (groupId) =>
-        read(groupId, (context) => this.messageWindows.prepare(context, 4)),
+        read(groupId, async (context) => {
+          if (await this.prepareProtectedGroup(context, shouldYield))
+            return true;
+          return this.messageWindows.prepare(context, 4);
+        }),
       shouldYield,
     };
+  }
+  private async prepareProtectedGroup(
+    context: WindowContext,
+    shouldYield: () => boolean,
+  ): Promise<boolean> {
+    if (!this.protectedGroups) return false;
+    const guard = () => {
+      context.guard?.();
+      if (shouldYield()) throw new WorkInterruption('scheduler');
+    };
+    return this.protectedGroups.prepare(
+      protectedGroupContext({ ...context, guard }, true),
+    );
   }
   private prefetchGroupList(
     value: unknown,
@@ -893,7 +944,7 @@ export class GroupController {
       guard = this.selection.capture(() => this.guard(generation));
     this.warning = '';
     const lease = new GroupMessageLease(
-      { ...c, group, identities: this.identities },
+      { ...c, group, identities: this.identities, ...this.protectedOptions() },
       machine,
     );
     try {
@@ -963,6 +1014,7 @@ export class GroupController {
         ...c,
         group,
         identities: this.identities,
+        ...this.protectedOptions(),
       });
       try {
         const page = await this.messageWindows.latest({
@@ -1257,6 +1309,7 @@ export class GroupController {
           group,
           machine,
           identities: this.identities,
+          ...this.protectedOptions(),
           id: input.id,
           sequence: input.sequence,
           patch: { description },
@@ -1298,14 +1351,7 @@ export class GroupController {
         await stageCreationProfile(c.authority, event, profile);
         this.creationPending = false;
         const group = { state: event, head: await groupEventHash(event) };
-        await this.machine(c, (machine) =>
-          sendGroupPending({
-            ...c,
-            group,
-            machine,
-            identities: this.identities,
-          }),
-        );
+        await this.sendDrafts({ ...c, group });
       });
       await this.identities.save();
     } catch (error: unknown) {
@@ -1370,12 +1416,30 @@ export class GroupController {
       });
       if (action === 'join') return admission.join(value);
       if (!groupId) throw new Error('Open a group first.');
-      if (action === 'add') return admission.add(groupId, value);
+      if (action === 'add') {
+        const group = await admission.add(groupId, value);
+        await this.announceAdmissionProfile(c, group);
+        return;
+      }
       if (action === 'link') return admission.link(groupId);
       return admission.revoke(groupId);
     });
     await this.identities.save();
     return result;
+  }
+  /** The admission is already accepted; its current profile must be sent to
+   * the new epoch before the initiating administrator can leave the screen. */
+  private async announceAdmissionProfile(
+    c: GroupContext,
+    group: GroupState,
+  ): Promise<void> {
+    try {
+      if (await stageCurrentProfile(c.authority, group))
+        await this.sendDrafts({ ...c, group });
+    } catch {
+      this.warning = t('Group update pending');
+      this.retry.reset(group.state.groupId);
+    }
   }
   async respond(consent: GroupConsent, accept: boolean): Promise<void> {
     await this.identities.load();
@@ -1637,12 +1701,34 @@ export class GroupController {
           410,
           'This view-once message was already opened.',
         );
+      if (status['protected'] === true) {
+        if (!this.protectedGroups)
+          throw new Error('Protected group view-once delivery is unavailable.');
+        return {
+          protected: true as const,
+          content: await this.protectedGroups.openOnce({
+            local: authority.session,
+            id: view.id,
+            group: view.groupId,
+            sender: view.sender,
+            metadata,
+            status,
+            open: () => api('view-once-open', input),
+            ...work,
+          }),
+        };
+      }
       const recovery = recoveryKey(
         await api('recovery-key', { id: status['keyId'] }),
       );
-      return { recovery, response: await api('view-once-open', input) };
+      return {
+        protected: false as const,
+        recovery,
+        response: await api('view-once-open', input),
+      };
     });
     guard();
+    if (delivery.protected) return delivery.content;
     return this.access.withVault(false, async (authority) => {
       guard();
       return decryptViewOnce({
@@ -1850,16 +1936,7 @@ export class GroupController {
               }),
             ),
         );
-        await this.machine(c, (machine) =>
-          sendGroupPending({
-            ...c,
-            group,
-            preparation,
-            machine,
-            identities: this.identities,
-            progress,
-          }),
-        );
+        await this.sendDrafts({ ...c, group, preparation, progress });
       },
       work,
     );

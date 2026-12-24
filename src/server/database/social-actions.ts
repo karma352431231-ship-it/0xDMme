@@ -1,18 +1,18 @@
 import type { DmDeletionPacket } from '../../shared/dm-deletion/index.ts';
 import { AccountError } from '../../shared/account/index.ts';
-import type { MessagePacket } from '../../shared/messages/index.ts';
+import type { SocialMessagePacket } from '../../shared/social-dm/index.ts';
 import type { SocialContext } from './social-dm.ts';
 
 /** Lock the immutable root before admitting an action; edits and reactions share the 64-action budget. */
 export async function admitSocialAction(
   context: SocialContext,
-  packet: MessagePacket,
+  packet: SocialMessagePacket,
 ): Promise<void> {
   const relation = packet.relation;
   if (!relation) return;
   const result = await context.client.query<{
     hash: string;
-    body: MessagePacket | DmDeletionPacket | null;
+    body: SocialMessagePacket | DmDeletionPacket | null;
   }>('SELECT hash,body FROM hash_talk.social_messages WHERE id=$1 FOR UPDATE', [
     relation.id,
   ]);
@@ -35,8 +35,9 @@ export async function admitSocialAction(
 
 function validTarget(
   target:
-    { hash: string; body: MessagePacket | DmDeletionPacket | null } | undefined,
-  packet: MessagePacket,
+    | { hash: string; body: SocialMessagePacket | DmDeletionPacket | null }
+    | undefined,
+  packet: SocialMessagePacket,
 ): boolean {
   if (!target?.body || target.body.kind === 'deleted') return false;
   const relation = packet.relation!;
@@ -51,8 +52,8 @@ function validTarget(
 }
 
 function editableByAuthor(
-  target: MessagePacket,
-  action: MessagePacket,
+  target: SocialMessagePacket,
+  action: SocialMessagePacket,
 ): boolean {
   return (
     action.relation!.type !== 'edit' ||

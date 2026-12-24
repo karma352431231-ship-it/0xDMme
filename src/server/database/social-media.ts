@@ -212,7 +212,13 @@ export class SocialMediaStore {
       );
     });
   }
-  async admit(c: pg.PoolClient, packet: MessagePacket): Promise<void> {
+  async admit(
+    c: pg.PoolClient,
+    packet: Pick<
+      MessagePacket,
+      'attachments' | 'id' | 'sender' | 'recipient' | 'socialMedia'
+    >,
+  ): Promise<void> {
     const refs = packet.attachments ?? [];
     const rows = await c.query<Row>(
       'SELECT * FROM hash_talk.social_media WHERE id=ANY($1::uuid[]) FOR UPDATE',

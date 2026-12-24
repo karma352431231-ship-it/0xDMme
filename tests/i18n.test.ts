@@ -270,3 +270,22 @@ await test('media validation errors keep their original reason while the UI disp
     setActiveLanguage('en');
   }
 });
+
+await test('a contact that stopped being reachable is explained without diagnostics; other failures keep them', (t) => {
+  t.after(() => setActiveLanguage('en'));
+  const diagnostic = '[messages/peer-directory · HTTP 404 · http · json]';
+  const unavailable = `Contact unavailable for this operation. ${diagnostic}`;
+  const other = `Session ended or expired. ${diagnostic}`;
+  for (const [language, expected] of [
+    ['en', 'This contact is no longer available.'],
+    ['zh-CN', '此联系人已不可用。'],
+  ] as const) {
+    setActiveLanguage(language);
+    assert.equal(translatedError(unavailable), expected);
+    assert.equal(
+      translatedError('Contact unavailable for this operation.'),
+      expected,
+    );
+    assert.ok(translatedError(other).endsWith(` ${diagnostic}`));
+  }
+});

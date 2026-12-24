@@ -8,7 +8,10 @@ import type {
   PrivateSendContext,
   SendWaitReason,
 } from '../chat-sync-diagnostics/index.ts';
-import { expectedInterruption } from '../synchronization-work/index.ts';
+import {
+  expectedInterruption,
+  recheckedInterruption,
+} from '../synchronization-work/index.ts';
 import { measureWork } from '../synchronization-diagnostics/index.ts';
 import { MessageContinuationQueue, afterMessageWork } from './continuation.ts';
 import type { MessageWork, MessageWorkResult } from './continuation.ts';
@@ -779,7 +782,7 @@ export class MessageSynchronization {
     this.report(error, t('Could not complete the operation.'));
   }
   private report(error: unknown, fallback: string): void {
-    if (expectedInterruption(error)) return;
+    if (expectedInterruption(error) || recheckedInterruption(error)) return;
     this.options.notice(
       error instanceof Error ? translatedError(error.message) : fallback,
     );

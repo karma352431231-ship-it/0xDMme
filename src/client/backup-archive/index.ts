@@ -1,3 +1,10 @@
+import {
+  protectedBackupAuthority,
+  protectedBackupHeaderLimit,
+} from '../../shared/openmls-pilot/backup.ts';
+import type { ProtectedBackupAuthority } from '../../shared/openmls-pilot/backup.ts';
+import type { BackupIdentity, BackupKeyProtection } from './protection.ts';
+export type { BackupIdentity, BackupKeyProtection } from './protection.ts';
 import { t } from '../../shared/i18n/index.ts';
 import {
   base64,
@@ -38,13 +45,18 @@ import { BackupOutput } from './output.ts';
 const encoder = new TextEncoder(),
   decoder = new TextDecoder('utf-8', { fatal: true });
 const magic = encoder.encode('0xDMme01');
-interface Header {
-  version: 1;
-  id: string;
-  accountId: string;
-  epoch: number;
+const protectedMagic = encoder.encode('0xDMme02');
+type Header = BackupIdentity & {
   wrapped: { hash: string; bytes: number; ciphertext: string };
+} & ({ version: 1 } | { version: 2; protection: ProtectedBackupAuthority });
+type FrameBinding =
+  { version: 1; header: Header } | { version: 2; hash: string };
+async function frameBinding(h: Header): Promise<FrameBinding> {
+  return h.version === 1
+    ? { version: 1, header: h }
+    : { version: 2, hash: await bytesHash(encoder.encode(canonical(h))) };
 }
+
 export interface RecordInfo {
   type: BackupRecord['type'];
   id: string;
@@ -68,24 +80,109 @@ interface Frame {
 }
 function header(input: unknown): Header {
   const d = object(input);
-  keys(d, ['version', 'id', 'accountId', 'epoch', 'wrapped']);
+  const version = d['version'];
+  keys(d, [
+    'version',
+    'id',
+    'accountId',
+    'epoch',
+    'wrapped',
+    ...(version === 2 ? ['protection'] : []),
+  ]);
   const w = object(d['wrapped']);
   keys(w, ['hash', 'bytes', 'ciphertext']);
-  const epoch = integer(d['epoch'], 128);
-  const bytes = base64(w['ciphertext'], 256);
-  if (d['version'] !== 1 || !epoch || bytes.length !== integer(w['bytes'], 256))
+  const epoch = integer(d['epoch'], 128),
+    bytes = base64(w['ciphertext'], 256);
+  if (
+    (version !== 1 && version !== 2) ||
+    !epoch ||
+    bytes.length !== integer(w['bytes'], 256)
+  )
     throw new Error('Unsupported backup format.');
-  return {
-    version: 1,
+  const identity = {
     id: uuid(d['id']),
     accountId: uuid(d['accountId']),
     epoch,
-    wrapped: {
-      hash: fingerprint(w['hash']),
-      bytes: bytes.length,
-      ciphertext: encode(bytes),
-    },
   };
+  const wrapped = {
+    hash: fingerprint(w['hash']),
+    bytes: bytes.length,
+    ciphertext: encode(bytes),
+  };
+  if (version === 2) {
+    const protection = protectedBackupAuthority(d['protection']);
+    if (protection.grants.accountId !== identity.accountId)
+      throw new Error('Invalid protected backup authority.');
+    return { version, ...identity, wrapped, protection };
+  }
+  return { version, ...identity, wrapped };
+}
+async function sealBackupHeader(
+  a: VaultAuthority,
+  identity: BackupIdentity,
+  secret: Uint8Array<ArrayBuffer>,
+  protection: BackupKeyProtection | undefined,
+): Promise<Header> {
+  const inner = await sealBlock(
+    await a.key(identity.epoch),
+    identity,
+    encode(secret),
+  );
+  try {
+    const outer = protection ? await protection.seal(a, identity, inner) : null;
+    const bytes = outer?.bytes ?? inner;
+    try {
+      const wrapped = {
+        hash: await bytesHash(bytes),
+        bytes: bytes.length,
+        ciphertext: encode(bytes),
+      };
+      return outer
+        ? { version: 2, ...identity, wrapped, protection: outer.authority }
+        : { version: 1, ...identity, wrapped };
+    } finally {
+      if (outer) outer.bytes.fill(0);
+    }
+  } finally {
+    inner.fill(0);
+  }
+}
+async function openBackupHeader(
+  a: VaultAuthority,
+  h: Header,
+  protection: BackupKeyProtection | undefined,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const outer = base64(h.wrapped.ciphertext, 256);
+  if (
+    outer.length !== h.wrapped.bytes ||
+    (await bytesHash(outer)) !== h.wrapped.hash
+  )
+    throw new Error('Backup key wrapper differs.');
+  let inner: Uint8Array<ArrayBuffer> | undefined;
+  try {
+    const identity = { id: h.id, accountId: h.accountId, epoch: h.epoch };
+    if (h.version === 2) {
+      if (!protection)
+        throw new Error(
+          'This backup requires the protected messaging recovery authority.',
+        );
+      inner = await protection.open(a, identity, h.protection, outer);
+    } else inner = outer;
+    return base64(
+      await openBlock(
+        await a.key(h.epoch),
+        {
+          ...identity,
+          block: { hash: await bytesHash(inner), bytes: inner.length },
+        },
+        inner,
+      ),
+      32,
+    );
+  } finally {
+    inner?.fill(0);
+    outer.fill(0);
+  }
 }
 function prefix(kind: number, length: number): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(5);
@@ -93,12 +190,24 @@ function prefix(kind: number, length: number): Uint8Array<ArrayBuffer> {
   new DataView(bytes.buffer).setUint32(1, length);
   return bytes;
 }
-function aad(h: Header, index: number, kind: number): Uint8Array<ArrayBuffer> {
-  return encoder.encode(canonical(['0xdmme-backup-frame', 1, h, index, kind]));
+function aad(
+  binding: FrameBinding,
+  index: number,
+  kind: number,
+): Uint8Array<ArrayBuffer> {
+  return encoder.encode(
+    canonical([
+      '0xdmme-backup-frame',
+      binding.version,
+      binding.version === 1 ? binding.header : binding.hash,
+      index,
+      kind,
+    ]),
+  );
 }
 async function cipher(
   key: CryptoKey,
-  context: { h: Header; index: number; kind: number },
+  context: { binding: FrameBinding; index: number; kind: number },
   bytes: Uint8Array,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -107,7 +216,7 @@ async function cipher(
       {
         name: 'AES-GCM',
         iv,
-        additionalData: aad(context.h, context.index, context.kind),
+        additionalData: aad(context.binding, context.index, context.kind),
         tagLength: 128,
       },
       key,
@@ -121,7 +230,7 @@ async function cipher(
 }
 async function decipher(
   key: CryptoKey,
-  context: { h: Header; index: number; kind: number },
+  context: { binding: FrameBinding; index: number; kind: number },
   bytes: Uint8Array,
 ): Promise<Uint8Array<ArrayBuffer>> {
   try {
@@ -130,7 +239,7 @@ async function decipher(
         {
           name: 'AES-GCM',
           iv: Uint8Array.from(bytes.slice(0, 12)),
-          additionalData: aad(context.h, context.index, context.kind),
+          additionalData: aad(context.binding, context.index, context.kind),
           tagLength: 128,
         },
         key,
@@ -157,7 +266,7 @@ async function chain(previous: string, bytes: Uint8Array): Promise<string> {
   return bytesHash(joined);
 }
 export class BackupWriter {
-  private readonly h: Header;
+  private readonly binding: FrameBinding;
   private readonly key: CryptoKey;
   private readonly output: BackupOutput;
   private readonly records: RecordInfo[] = [];
@@ -166,12 +275,19 @@ export class BackupWriter {
   private index = 0;
   private root = '';
   private finished = false;
-  private constructor(h: Header, key: CryptoKey, output: BackupOutput) {
-    this.h = h;
+  private constructor(
+    binding: FrameBinding,
+    key: CryptoKey,
+    output: BackupOutput,
+  ) {
+    this.binding = binding;
     this.key = key;
     this.output = output;
   }
-  static async create(a: VaultAuthority): Promise<BackupWriter> {
+  static async create(
+    a: VaultAuthority,
+    protection?: BackupKeyProtection,
+  ): Promise<BackupWriter> {
     const id = crypto.randomUUID(),
       raw = crypto.getRandomValues(new Uint8Array(32));
     try {
@@ -179,30 +295,21 @@ export class BackupWriter {
         'encrypt',
         'decrypt',
       ]);
-      const wrapped = await sealBlock(
-        await a.key(a.epoch),
-        { accountId: a.session.accountId, id, epoch: a.epoch },
-        encode(raw),
+      const identity = { id, accountId: a.session.accountId, epoch: a.epoch };
+      const h = await sealBackupHeader(a, identity, raw, protection);
+      const result = new BackupWriter(
+        await frameBinding(h),
+        key,
+        await BackupOutput.create(),
       );
-      const h: Header = {
-        version: 1,
-        id,
-        accountId: a.session.accountId,
-        epoch: a.epoch,
-        wrapped: {
-          hash: await bytesHash(wrapped),
-          bytes: wrapped.length,
-          ciphertext: encode(wrapped),
-        },
-      };
-      const result = new BackupWriter(h, key, await BackupOutput.create()),
-        json = encoder.encode(canonical(h));
+      const json = encoder.encode(canonical(h));
+      const signature = h.version === 1 ? magic : protectedMagic;
       const length = new Uint8Array(4);
       new DataView(length.buffer).setUint32(0, json.length);
-      const initial = new Uint8Array(magic.length + 4 + json.length);
-      initial.set(magic);
-      initial.set(length, magic.length);
-      initial.set(json, magic.length + 4);
+      const initial = new Uint8Array(signature.length + 4 + json.length);
+      initial.set(signature);
+      initial.set(length, signature.length);
+      initial.set(json, signature.length + 4);
       await result.output.write(initial);
       result.size = initial.length;
       result.root = await bytesHash(initial);
@@ -254,7 +361,7 @@ export class BackupWriter {
       throw new Error('Backup parts exceed the limit.');
     const sealed = await cipher(
         this.key,
-        { h: this.h, index: this.index, kind },
+        { binding: this.binding, index: this.index, kind },
         bytes,
       ),
       p = prefix(kind, sealed.length);
@@ -294,12 +401,37 @@ export class BackupWriter {
     }
   }
 }
+function backupVersion(start: Uint8Array): 1 | 2 {
+  if (magic.every((byte, index) => start[index] === byte)) return 1;
+  if (protectedMagic.every((byte, index) => start[index] === byte)) return 2;
+  throw new Error('Unsupported backup file.');
+}
+async function readBackupHeader(file: Blob, account: string) {
+  if (file.size < 64 || file.size > backupLimit)
+    throw new Error('Backup empty or larger than 4 GiB.');
+  const start = await read(file, 0, 12);
+  const version = backupVersion(start);
+  const length = new DataView(start.buffer).getUint32(8);
+  if (
+    length > (version === 1 ? 4096 : protectedBackupHeaderLimit) ||
+    length < 100
+  )
+    throw new Error('Invalid header.');
+  const raw = decoder.decode(await read(file, 12, length)),
+    h = header(JSON.parse(raw) as unknown);
+  if (h.version !== version || canonical(h) !== raw || h.accountId !== account)
+    throw new Error(
+      'Backup belongs to another account or has an invalid header.',
+    );
+  return { h, length };
+}
 export class BackupReader {
   readonly report: BackupReport;
   readonly hash: string;
   readonly id: string;
   readonly targets: BackupTarget[] = [];
   private readonly h: Header;
+  private readonly binding: FrameBinding;
   private readonly key: CryptoKey;
   private readonly file: Blob;
   private readonly frames: Frame[];
@@ -320,6 +452,7 @@ export class BackupReader {
   }
   private constructor(input: {
     h: Header;
+    binding: FrameBinding;
     key: CryptoKey;
     file: Blob;
     frames: Frame[];
@@ -327,6 +460,7 @@ export class BackupReader {
     hash: string;
   }) {
     this.h = input.h;
+    this.binding = input.binding;
     this.key = input.key;
     this.file = input.file;
     this.frames = input.frames;
@@ -342,28 +476,10 @@ export class BackupReader {
     a: VaultAuthority,
     file: Blob,
     guard: () => void,
+    protection?: BackupKeyProtection,
   ): Promise<BackupReader> {
-    if (file.size < 64 || file.size > backupLimit)
-      throw new Error('Backup empty or larger than 4 GiB.');
-    const start = await read(file, 0, 12);
-    if (!magic.every((b, i) => start[i] === b))
-      throw new Error('Unsupported backup file.');
-    const length = new DataView(start.buffer).getUint32(8);
-    if (length > 4096 || length < 100) throw new Error('Invalid header.');
-    const raw = decoder.decode(await read(file, 12, length)),
-      h = header(JSON.parse(raw) as unknown);
-    if (canonical(h) !== raw || h.accountId !== a.session.accountId)
-      throw new Error(
-        'Backup belongs to another account or has an invalid header.',
-      );
-    const secret = base64(
-      await openBlock(
-        await a.key(h.epoch),
-        { ...h, block: h.wrapped },
-        base64(h.wrapped.ciphertext, 256),
-      ),
-      32,
-    );
+    const { h, length } = await readBackupHeader(file, a.session.accountId);
+    const secret = await openBackupHeader(a, h, protection);
     if (secret.length !== 32) throw new Error('Invalid backup key.');
     let key: CryptoKey;
     try {
@@ -377,8 +493,15 @@ export class BackupReader {
     } finally {
       secret.fill(0);
     }
-    const scanned = await scan({ h, key, file, start: 12 + length, guard });
-    const result = new BackupReader({ h, key, file, ...scanned });
+    const binding = await frameBinding(h);
+    const scanned = await scan({
+      binding,
+      key,
+      file,
+      start: 12 + length,
+      guard,
+    });
+    const result = new BackupReader({ h, binding, key, file, ...scanned });
     await result.validate(guard);
     guard();
     return result;
@@ -393,7 +516,7 @@ export class BackupReader {
         const frame = dataFrameAt(this.frames, info.start + part);
         const opened = await decipher(
           this.key,
-          { h: this.h, index: info.start + part, kind: 1 },
+          { binding: this.binding, index: info.start + part, kind: 1 },
           await read(this.file, frame.offset, frame.length),
         );
         if (offset + opened.length > bytes.length)
@@ -524,7 +647,7 @@ function frameLength(p: Uint8Array): { kind: number; length: number } {
   return { kind, length };
 }
 async function scan(input: {
-  h: Header;
+  binding: FrameBinding;
   key: CryptoKey;
   file: Blob;
   start: number;
@@ -540,7 +663,7 @@ async function scan(input: {
     const { kind, length } = frameLength(await read(input.file, offset, 5));
     const plaintext = await decipher(
       input.key,
-      { h: input.h, index: frames.length, kind },
+      { binding: input.binding, index: frames.length, kind },
       await read(input.file, offset + 5, length),
     );
     const next = await chain(root, await read(input.file, offset, 5 + length));

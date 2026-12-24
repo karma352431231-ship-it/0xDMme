@@ -1,7 +1,10 @@
 import { measurePrivateSend } from '../chat-sync-diagnostics/index.ts';
 import type { PrivateSendContext } from '../chat-sync-diagnostics/index.ts';
 import { applyGroupRemovals } from './removals.ts';
-import { groupMessageRelation } from '../../shared/group-messages/index.ts';
+import {
+  groupMessageRelation,
+  decodeGroupText,
+} from '../../shared/group-messages/index.ts';
 import type { MessageRelation } from '../../shared/daily/index.ts';
 import {
   profilePhotoUpdate,
@@ -15,11 +18,7 @@ import {
   groupManager,
   groupCanRead,
 } from '../../shared/groups/index.ts';
-import {
-  groupPacket,
-  groupKeys,
-  groupKeysHash,
-} from '../../shared/group-messages/index.ts';
+import { groupKeys, groupKeysHash } from '../../shared/group-messages/index.ts';
 import type {
   GroupPacket,
   GroupKeys,
@@ -28,6 +27,12 @@ import { attachmentContent } from '../../shared/attachments/index.ts';
 import type { VaultAuthority } from '../vault-authority/index.ts';
 import type { AttachmentApi } from '../attachments/index.ts';
 import type { MessageCrypto } from '../message-crypto/index.ts';
+import { groupIndexPacket } from '../../shared/openmls-pilot/group-index.ts';
+import type { GroupIndexPacket } from '../../shared/openmls-pilot/group-index.ts';
+import type { PilotGroups } from '../openmls-pilot/index.ts';
+import type { ProtectedGroupText } from '../openmls-pilot/index.ts';
+import { protectedGroupContext } from './protected-context.ts';
+import { decodeProtectedGroupContent } from './protected-content.ts';
 import {
   openRecoveryKey,
   openRoomKey,
@@ -73,7 +78,7 @@ interface GroupRow {
   sequence: number;
   epoch: number;
   hash: string;
-  packet: GroupPacket | null;
+  packet: GroupIndexPacket | null;
   sender?: string;
   relation?: MessageRelation;
   deletion: unknown;
@@ -84,7 +89,8 @@ export interface GroupReadContext {
   authority: VaultAuthority;
   group: GroupState;
   api: AttachmentApi;
-  machine: MessageCrypto;
+  machine?: MessageCrypto;
+  protectedGroups?: PilotGroups;
   identities: PeerIdentity;
 }
 export async function readGroupPage(
@@ -109,11 +115,18 @@ export async function readGroupPage(
   const senders = [
     ...new Set(
       page.items.flatMap((item) =>
-        item.packet && !cached.has(item.id) ? [item.packet.sender] : [],
+        item.packet?.version === 1 && !cached.has(item.id)
+          ? [item.packet.sender]
+          : [],
       ),
     ),
   ];
   const histories = await readSenderHistories(c, senders);
+  const protectedMessages = await readProtectedGroupPayloads(
+    c,
+    page.items,
+    cached,
+  );
   const views: GroupView[] = [],
     receipts: { id: string; hash: string }[] = [];
   const keys = new Map<string, GroupKeys>();
@@ -132,6 +145,7 @@ export async function readGroupPage(
         keys,
         recovery,
         cached,
+        protectedMessages,
       });
       if (!view) continue;
       views.push(view);
@@ -143,6 +157,20 @@ export async function readGroupPage(
     for (const secret of recovery.values()) secret.free();
   }
 }
+async function readProtectedGroupPayloads(
+  c: GroupReadContext,
+  items: GroupRow[],
+  cached: ReadonlyMap<string, GroupView>,
+) {
+  const packets = items.flatMap((item) =>
+    item.packet?.version === 2 && !cached.has(item.id) ? [item.packet] : [],
+  );
+  if (!packets.length) return new Map<string, ProtectedGroupText>();
+  if (!c.protectedGroups)
+    throw new Error('Protected group messaging is unavailable.');
+  return c.protectedGroups.read(protectedGroupContext(c, false), packets);
+}
+
 /** Our current authority already contains our signed directory. Other senders
  * keep their authorized group-directory read; local pins and packet proofs are
  * verified through the same identity and SDK contracts for every sender. */
@@ -190,7 +218,7 @@ function assertCachedGroupRow(
   view: GroupView,
   item: GroupRow,
   account: string,
-  packet: GroupPacket,
+  packet: GroupIndexPacket,
 ): void {
   const stored = [
     view.id,
@@ -231,6 +259,7 @@ interface GroupRowContext extends GroupReadContext {
   keys: Map<string, GroupKeys>;
   recovery: Map<string, Awaited<ReturnType<typeof openRecoveryKey>>>;
   cached: Map<string, GroupView>;
+  protectedMessages: Map<string, ProtectedGroupText>;
 }
 function groupRowName(item: GroupRow): string {
   return groupMessageRecordName({
@@ -251,12 +280,13 @@ async function readGroupRow(c: GroupRowContext): Promise<GroupView | null> {
   // packet hash and membership are still checked on every authorized read.
   const stored = c.cached.get(item.id);
   if (stored) return { ...stored, unavailableMedia: item.unavailableMedia };
-  const { text, ...presentation } = await measurePrivateSend(
-    c.diagnostic,
-    'receipt-decrypt',
-    () => decryptGroupText(c, packet),
+  const opened = await measurePrivateSend(c.diagnostic, 'receipt-decrypt', () =>
+    openGroupRowText(c, packet),
   );
-  c.identities.observedPacket(packet.sender, packet.directory);
+  if (!opened) return null;
+  const { text, ...presentation } = opened;
+  if (packet.version === 1)
+    c.identities.observedPacket(packet.sender, packet.directory);
   if (packet.kind === 'attachment')
     attachmentContent(JSON.parse(text) as unknown);
   if (packet.kind === 'profile') await preserveProfile(c, packet, text);
@@ -280,6 +310,26 @@ async function readGroupRow(c: GroupRowContext): Promise<GroupView | null> {
   });
   return view;
 }
+async function openGroupRowText(
+  c: GroupRowContext,
+  packet: GroupIndexPacket,
+): Promise<({ text: string } & MessagePresentation) | null> {
+  if (packet.version === 1) return decryptGroupText(c, packet);
+  const opened = c.protectedMessages.get(packet.id);
+  if (!opened?.text) return null;
+  if (opened.hash !== c.item.hash || opened.epoch !== packet.epoch)
+    throw new Error('Protected group message differs from its index.');
+  const content = decodeProtectedGroupContent(opened.text);
+  if (packet.viewOnce) {
+    const daily = decodeGroupText(content.text);
+    if (daily.text !== '' || daily.viewOnce?.hash !== packet.viewOnce.hash)
+      throw new Error(
+        'Protected group view-once placeholder differs from its index.',
+      );
+  }
+  return content;
+}
+
 async function preserveEdit(cache: GroupCache, view: GroupView): Promise<void> {
   if (!view.relation) return;
   const name =
@@ -306,14 +356,16 @@ async function preservedView(
 }
 async function checkGroupIndex(
   c: GroupRowContext,
-  packet: GroupPacket,
+  packet: GroupIndexPacket,
 ): Promise<void> {
   const { item } = c;
+  const hash =
+    packet.version === 1 ? await digest(canonical(packet)) : packet.proofHash;
   if (
     packet.id !== item.id ||
     packet.epoch !== item.epoch ||
     packet.groupId !== c.group.state.groupId ||
-    (await digest(canonical(packet))) !== item.hash
+    hash !== item.hash
   )
     throw new Error('Message differs from group index.');
   if (!groupCanRead(c.group.state, c.authority.session.accountId, packet.epoch))
@@ -345,6 +397,7 @@ async function decryptGroupText(
     secret = await openRecoveryKey(key, c.authority);
     c.recovery.set(archive.keyId, secret);
   }
+  if (!c.machine) throw new Error('Legacy group cryptography is unavailable.');
   return c.machine.decryptGroup({
     packet,
     keys: bundle,
@@ -355,7 +408,7 @@ async function decryptGroupText(
 }
 async function preserveProfile(
   c: GroupRowContext,
-  packet: GroupPacket,
+  packet: GroupIndexPacket,
   text: string,
 ): Promise<void> {
   const period = await c.cache.event(packet.head);
@@ -434,7 +487,7 @@ function parseGroupPage(input: unknown): {
       epoch: integer(row['epoch'], 100_000),
       sequence: integer(row['sequence'], Number.MAX_SAFE_INTEGER),
       hash: fingerprint(row['hash']),
-      packet: row['packet'] === null ? null : groupPacket(row['packet']),
+      packet: row['packet'] === null ? null : groupIndexPacket(row['packet']),
       unavailableMedia: row['unavailableMedia'].map(uuid),
     };
   });

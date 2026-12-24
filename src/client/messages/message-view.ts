@@ -7,6 +7,7 @@ export interface MessageView {
   sentAt?: number;
   archived?: boolean;
   delivery?: DeliveryState;
+  transport?: 'openmls';
   relation?: MessageRelation;
   sequence?: number;
   author?: string;

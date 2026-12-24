@@ -21,7 +21,10 @@ import {
   assertContentCapacity,
   assertContentReclamationCapacity,
 } from './vault-quota.ts';
-import { assertGroupTextQuota } from './group-quota.ts';
+import {
+  assertGroupContentQuota,
+  assertGroupTextQuota,
+} from './group-quota.ts';
 
 import type { GroupLink } from '../../shared/groups/links.ts';
 import { GroupAdmission } from './group-admission.ts';
@@ -112,6 +115,15 @@ export class GroupStore {
         return work(client, state);
       },
     );
+  }
+  /** An experimental group protocol reserves its control bytes in the same ledger
+   * before admitting data. The caller already holds this group's authority lock. */
+  async assertGroupControlCapacity(
+    client: pg.PoolClient,
+    groupId: string,
+  ): Promise<void> {
+    await assertGroupContentQuota(client, groupId);
+    await assertContentCapacity(client, this.capacity);
   }
   async withGroupMembership<T>(
     authority: ContactAuthority,

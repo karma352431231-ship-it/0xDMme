@@ -1,0 +1,249 @@
+import { messageStates } from '../message-state/index.ts';
+import type { ProtectedTextView } from '../openmls-pilot/index.ts';
+import type { MessageView } from './message-view.ts';
+
+interface ProtectedHistoryPort {
+  read(
+    peer: string,
+    before: string | null,
+    signal: AbortSignal,
+  ): Promise<{ items: ProtectedTextView[]; next: string | null }>;
+  available(): boolean;
+  changed(): void;
+  failed(error: unknown): void;
+}
+
+export function protectedMessageView(item: ProtectedTextView): MessageView {
+  return {
+    id: item.id,
+    kind: item.kind,
+    transport: 'openmls',
+    own: item.own,
+    peer: item.peer,
+    text: item.text,
+    hash: item.hash,
+    sentAt: item.sentAt,
+    sequence: item.sequence,
+    author: item.author,
+    ...(item.relation ? { relation: item.relation } : {}),
+    ...(item.own ? { delivery: item.received ? 'received' : 'accepted' } : {}),
+    state:
+      item.own && !item.received
+        ? messageStates.accepted
+        : messageStates.received,
+  };
+}
+
+interface OpenThread {
+  peer: string;
+  lifecycle: AbortController;
+  latest: Map<string, MessageView>;
+  older: Map<string, MessageView>;
+  cursor: string | null;
+  working: Promise<void> | null;
+  removing: Set<string>;
+}
+
+/** Projects only the selected pilot conversation and cancels its reads on leave. */
+export class ProtectedHistory {
+  private thread: OpenThread | null = null;
+  private suspended: string | null = null;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly port: ProtectedHistoryPort;
+
+  constructor(port: ProtectedHistoryPort) {
+    this.port = port;
+  }
+
+  open(peer: string): void {
+    if (this.thread?.peer === peer) return;
+    this.close();
+    const thread: OpenThread = {
+      peer,
+      lifecycle: new AbortController(),
+      latest: new Map(),
+      older: new Map(),
+      cursor: null,
+      working: null,
+      removing: new Set(),
+    };
+    this.thread = thread;
+    this.poll(thread);
+  }
+
+  close(): void {
+    clearTimeout(this.timer);
+    this.thread?.lifecycle.abort();
+    this.thread = null;
+    this.suspended = null;
+  }
+
+  /** An account change hides everything now; nothing is read until the same
+   * conversation has been verified again. */
+  suspend(): void {
+    const peer = this.thread?.peer ?? this.suspended;
+    this.close();
+    this.suspended = peer;
+  }
+
+  /** The ordinary history of this peer was verified under current authority. */
+  verified(peer: string | null): void {
+    if (peer !== null && peer === this.suspended) this.open(peer);
+  }
+
+  refresh(): Promise<void> {
+    const thread = this.thread;
+    return thread ? this.read(thread, false) : Promise.resolve();
+  }
+
+  get olderAvailable(): boolean {
+    return !!this.thread?.cursor;
+  }
+
+  older(): Promise<void> {
+    const thread = this.thread;
+    return thread?.cursor ? this.read(thread, true) : Promise.resolve();
+  }
+
+  get expectingOwnRemoval(): boolean {
+    return !!this.thread?.removing.size;
+  }
+
+  invalidated(): void {
+    const peer = this.thread?.peer;
+    if (!peer) return;
+    this.close();
+    this.port.changed();
+    this.open(peer);
+  }
+
+  async remove(view: MessageView, work: () => Promise<void>): Promise<void> {
+    const thread = this.thread;
+    if (!thread || !this.ownsCurrentRow(thread, view))
+      throw new Error('Own protected message is unavailable.');
+    if (thread.removing.has(view.id))
+      throw new Error('Protected message removal is in progress.');
+    thread.removing.add(view.id);
+    try {
+      await thread.working;
+      thread.lifecycle.signal.throwIfAborted();
+      await work();
+      thread.latest.delete(view.id);
+      thread.older.delete(view.id);
+      if (!thread.lifecycle.signal.aborted) this.port.changed();
+    } finally {
+      thread.removing.delete(view.id);
+    }
+  }
+
+  private ownsCurrentRow(thread: OpenThread, view: MessageView): boolean {
+    const message = thread.latest.get(view.id) ?? thread.older.get(view.id);
+    return (
+      view.peer === thread.peer &&
+      message?.own === true &&
+      message.hash === view.hash
+    );
+  }
+
+  captureMedia(view: MessageView): {
+    view: MessageView;
+    signal: AbortSignal;
+    guard: () => void;
+  } {
+    const thread = this.thread;
+    const message = thread?.latest.get(view.id) ?? thread?.older.get(view.id);
+    if (
+      !thread ||
+      !message ||
+      thread.peer !== view.peer ||
+      message.hash !== view.hash ||
+      message.kind !== 'attachment'
+    )
+      throw new Error('Protected attachment is unavailable.');
+    const signal = thread.lifecycle.signal;
+    const guard = () => {
+      signal.throwIfAborted();
+      const current = thread.latest.get(view.id) ?? thread.older.get(view.id);
+      if (current?.hash !== message.hash)
+        throw new Error('Protected attachment is unavailable.');
+    };
+    return { view: message, signal, guard };
+  }
+
+  combine(
+    other: readonly MessageView[] | null,
+    peer: string | undefined,
+  ): readonly MessageView[] | null {
+    const thread = this.thread;
+    if (
+      !thread ||
+      thread.peer !== peer ||
+      (!thread.latest.size && !thread.older.size)
+    )
+      return other;
+    const views = new Map([...thread.older, ...thread.latest]);
+    for (const item of other ?? [])
+      if (!views.has(item.id)) views.set(item.id, item);
+    return [...views.values()].sort(
+      (a, b) => (a.sentAt ?? 0) - (b.sentAt ?? 0),
+    );
+  }
+
+  private poll(thread: OpenThread): void {
+    if (thread.lifecycle.signal.aborted) return;
+    void this.read(thread, false)
+      .catch((error: unknown) => {
+        if (thread.latest.size === 0 && !thread.lifecycle.signal.aborted)
+          this.port.failed(error);
+      })
+      .finally(() => {
+        if (!thread.lifecycle.signal.aborted)
+          this.timer = setTimeout(() => this.poll(thread), 2500);
+      });
+  }
+
+  private read(thread: OpenThread, older: boolean): Promise<void> {
+    if (thread.working) return thread.working;
+    if (
+      !this.port.available() ||
+      thread.lifecycle.signal.aborted ||
+      thread.removing.size
+    )
+      return Promise.resolve();
+    const before = older ? thread.cursor : null;
+    const work = this.port
+      .read(thread.peer, before, thread.lifecycle.signal)
+      .then((page) => {
+        if (thread.lifecycle.signal.aborted) return;
+        this.replacePage(thread, page, older);
+      })
+      .finally(() => {
+        if (thread.working === work) thread.working = null;
+      });
+    thread.working = work;
+    return work;
+  }
+
+  private replacePage(
+    thread: OpenThread,
+    page: Awaited<ReturnType<ProtectedHistoryPort['read']>>,
+    older: boolean,
+  ): void {
+    const latest = new Map(
+      page.items.map((item) => [item.id, protectedMessageView(item)]),
+    );
+    if (older) {
+      for (const [id, item] of latest) thread.older.set(id, item);
+      thread.cursor = page.next;
+    } else {
+      const initialized = thread.latest.size > 0;
+      for (const item of latest.values()) {
+        if (item.relation && thread.older.has(item.relation.id))
+          thread.older.set(item.id, item);
+      }
+      thread.latest = latest;
+      if (!initialized || !thread.older.size) thread.cursor = page.next;
+    }
+    this.port.changed();
+  }
+}

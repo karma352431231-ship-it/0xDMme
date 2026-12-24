@@ -32,10 +32,19 @@ export function workInterruption(error: unknown): WorkInterruption | null {
   }
   return null;
 }
+function denied(error: unknown): boolean {
+  return (
+    error instanceof AccountError && [401, 403, 409].includes(error.status)
+  );
+}
 export function expectedInterruption(error: unknown): boolean {
-  if (error instanceof AccountError && [401, 403, 409].includes(error.status))
-    return false;
-  return workInterruption(error)?.expected === true;
+  return !denied(error) && workInterruption(error)?.expected === true;
+}
+/** The event that hid the content also requested a fresh check. The attempt
+ * still failed, but only that check can tell whether access really changed. */
+export function recheckedInterruption(error: unknown): boolean {
+  const origin = workInterruption(error)?.origin;
+  return !denied(error) && (origin === 'removal' || origin === 'authorization');
 }
 /** Selection work has its own lifetime; changing it never ends the account owner. */
 export class SelectionWork {

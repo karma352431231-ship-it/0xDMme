@@ -12,7 +12,10 @@ import {
   resetPrivateSendDiagnostics,
 } from '../chat-sync-diagnostics/index.ts';
 import { UsefulStartup } from './useful-startup.ts';
-import { verifyMessageRemovals } from '../message-removal-batch/index.ts';
+import {
+  assertRemovalBatch,
+  verifyMessageRemovals,
+} from '../message-removal-batch/index.ts';
 import { networkAvailable } from '../connectivity/index.ts';
 import { encodeGroupText } from '../../shared/group-messages/index.ts';
 import type { AttachmentSelection } from '../attachments/index.ts';
@@ -119,10 +122,16 @@ import { ProfileBroadcast } from './profile-broadcast.ts';
 import { ConversationPreviewLoader } from '../conversation-preview/index.ts';
 import { uploadStatus } from '../upload-progress/index.ts';
 import { MessageComposer } from './composer.ts';
+import { ContactAvailability } from './contact-availability.ts';
+import { ProtectedHistory } from './protected-history.ts';
+import { ProtectedMedia } from './protected-media.ts';
+import { removeProtectedMessages } from './protected-removal.ts';
 export function startMessages(
   access: VaultAccess,
   sync: VaultSync,
   options: {
+    protectedText?: import('../openmls-pilot/index.ts').PilotConversations;
+    protectedGroups?: import('../openmls-pilot/index.ts').PilotGroups;
     externalMedia?: ExternalMediaConsent;
     calls?: { start: (peer: string) => Promise<void>; active: () => boolean };
     playback: VoicePlayback;
@@ -178,6 +187,33 @@ export function startMessages(
     session: AccountSession | null = null,
     rows: readonly MessageView[] | null = null,
     generation = 0;
+  let ordinaryRows: readonly MessageView[] | null = null;
+  const protectedHistory: ProtectedHistory | undefined = options.protectedText
+    ? new ProtectedHistory({
+        read: (peer, before, signal) =>
+          controller.protectedHistory(peer, before, signal),
+        available: () =>
+          networkAvailable() &&
+          conversationVisible('[data-direct-conversation]'),
+        changed: () => {
+          rows =
+            protectedHistory?.combine(ordinaryRows, selected?.accountId) ??
+            ordinaryRows;
+          outgoing.observed(rows);
+          mediaSubmissions.observed(selected?.accountId, rows);
+          renderHistory();
+        },
+        failed: reportTextSaveError,
+      })
+    : undefined;
+  function resumeProtectedHistory(peer: string | null): void {
+    if (networkAvailable() && !selected?.localOnly)
+      protectedHistory?.verified(peer);
+  }
+  const protectedMedia =
+    options.protectedText && protectedHistory
+      ? new ProtectedMedia(access, options.protectedText, protectedHistory)
+      : undefined;
   let settingsHost: HTMLElement | null = null;
   let pushSettings: ReturnType<typeof mountPushSettings> | null = null;
   let message = t('Sign in and authorize this device to chat.');
@@ -190,14 +226,19 @@ export function startMessages(
   const outgoing = new OutgoingTexts();
   const previewAdmission = new SelectedPreviewAdmission();
   let pendingRender = 0;
+  const contactAvailability = new ContactAvailability(() => {
+    composer.update();
+  });
   const controller = new Messages(
     access,
     sync,
     (value, update, projection) => {
       pendingRender++;
-      rows = value;
-      outgoing.observed(value);
-      mediaSubmissions.observed(selected?.accountId, value);
+      ordinaryRows = value;
+      if (value) resumeProtectedHistory(projection.peer);
+      rows = protectedHistory?.combine(value, selected?.accountId) ?? value;
+      outgoing.observed(rows);
+      mediaSubmissions.observed(selected?.accountId, rows);
       previewAdmission.observe({
         rows: value,
         projection,
@@ -215,12 +256,17 @@ export function startMessages(
       renderHistory(update, projection.load);
     },
     {
+      ...(options.protectedText
+        ? { protectedText: options.protectedText }
+        : {}),
+      contacts: contactAvailability,
       recovery: () => synchronization.requestInbox('direct'),
       stale: () => synchronization.windowBehind('direct'),
       elsewhere: () => refreshDirectoryPreviews(),
       published: (value) => {
         outgoing.acknowledge(value);
         if (!mediaSubmissions.acknowledge(value)) renderHistory();
+        void protectedHistory?.refresh().catch(reportTextSaveError);
       },
       verified: (peer, verifiedRows) =>
         publishVerifiedConversationPreview({
@@ -250,6 +296,7 @@ export function startMessages(
     availability: () => ({
       peer: selected?.accountId ?? null,
       localOnly: !!selected?.localOnly,
+      contactUnavailable: contactUnavailable(),
       authenticated: session !== null,
       busy: synchronization.busy,
       draftAvailable: canCompose(),
@@ -296,6 +343,9 @@ export function startMessages(
     lookup: refreshDirectoryPreviews,
   });
   const groups = startGroups(access, sync, {
+    ...(options.protectedGroups
+      ? { protectedGroups: options.protectedGroups }
+      : {}),
     externalMedia: options.externalMedia,
     playback,
     daily,
@@ -346,17 +396,20 @@ export function startMessages(
     agenda,
     contacts,
     archivedPeers: (after, work) => controller.archivedPeers(after, work),
+    availability: contactAvailability,
     changed: (peers) => {
       if (selected)
         selected =
           peers.find((peer) => peer.accountId === selected?.accountId) ??
           selected;
       renderContacts();
+      composer.update();
     },
   });
   const peerPhotos = new PeerPhotos({
     scope: () => session?.accountId ?? null,
     load: (id) => controller.knownProfile(id),
+    refresh: (id) => controller.refreshProtectedProfile(id),
   });
   const showPeerPhoto = (
     host: HTMLElement,
@@ -779,7 +832,7 @@ export function startMessages(
             title,
             views: () => mediaCatalogue.views(),
             catalogue: mediaCatalogue,
-            media: (view, thumbnail) => controller.media(view, thumbnail),
+            media: (view, thumbnail) => readMedia(view, thumbnail),
             open: (view) => openHistoricalMessage(peer, view.id, view.sequence),
           }),
       },
@@ -803,6 +856,7 @@ export function startMessages(
   const historyUi = new MessageHistoryUi({
     openViewOnce: (view, metadata, signal, work) =>
       controller.openViewOnce(view.peer, view.id, metadata, {
+        protected: view.transport === 'openmls',
         signal,
         ...work,
       }),
@@ -830,15 +884,23 @@ export function startMessages(
       more: () => directoryData.hasMore(networkAvailable()),
       loadMore: () => directoryData.refresh(true, networkAvailable()),
     },
-    mediaPreviews: (view) => controller.mediaPreviews(view),
+    mediaPreviews: (view) =>
+      view.transport === 'openmls' && protectedMedia
+        ? protectedMedia.previews(view)
+        : controller.mediaPreviews(view),
     mediaReady: (message, variant) => controller.mediaReady(message, variant),
-    media: (view, thumbnail, diagnostic) =>
-      controller.media(view, thumbnail, diagnostic),
+    media: readMedia,
     run,
     older: {
-      available: () => controller.olderAvailable(rootsShown()),
+      available: () =>
+        !!protectedHistory?.olderAvailable ||
+        controller.olderAvailable(rootsShown()),
       ready: () => synchronization.historyReady,
-      load: loadOlder,
+      load: async () => {
+        if (!protectedHistory?.olderAvailable) return loadOlder();
+        await protectedHistory.older();
+        return true;
+      },
     },
     composerChanged: composerStatus,
     searchFocus: {
@@ -918,11 +980,7 @@ export function startMessages(
         await transmit();
       },
       // One verified read after the selection's requests have all settled.
-      remove: async (views) =>
-        verifyMessageRemovals(await controller.removeMany(views), {
-          refresh: synchronizeVisible,
-          done: (id) => controller.ownRemovalDone(id),
-        }),
+      remove: removeMessages,
       // Stored locally first; sending never rereads the open history, which
       // emptied the chat while it ran (12/11/2026).
       pin: async (view, until) => {
@@ -975,6 +1033,8 @@ export function startMessages(
       renderContacts();
       // Cancel the history token immediately without cancelling an in-flight
       // signed mutation (the sender receives its own deletion before its reply).
+      protectedHistory?.invalidated();
+      historyUi.clearMedia();
       controller.removed();
       groups.removed();
       menu.close();
@@ -982,7 +1042,33 @@ export function startMessages(
     } else suspend();
   }
   function expectingOwnRemoval(): boolean {
-    return controller.expectingOwnRemoval || groups.expectingOwnRemoval;
+    return (
+      controller.expectingOwnRemoval ||
+      groups.expectingOwnRemoval ||
+      !!protectedHistory?.expectingOwnRemoval
+    );
+  }
+  async function removeMessages(views: readonly MessageView[]) {
+    assertRemovalBatch(views);
+    const classical = views.filter((view) => view.transport !== 'openmls');
+    const protectedViews = views.filter((view) => view.transport === 'openmls');
+    const protectedResults =
+      protectedHistory && options.protectedText && protectedViews.length
+        ? await removeProtectedMessages({
+            access,
+            history: protectedHistory,
+            pilot: options.protectedText,
+            views: protectedViews,
+          })
+        : [];
+    if (!classical.length) return protectedResults;
+    return [
+      ...protectedResults,
+      ...(await verifyMessageRemovals(await controller.removeMany(classical), {
+        refresh: synchronizeVisible,
+        done: (id) => controller.ownRemovalDone(id),
+      })),
+    ];
   }
   async function checkVoiceAuthority(): Promise<void> {
     await playback.check((peer) => controller.playbackAllowed(peer));
@@ -1387,12 +1473,21 @@ export function startMessages(
     }
     await transmit();
   }
+  function readMedia(
+    view: MessageView,
+    thumbnail: boolean,
+    diagnostic?: Parameters<Messages['media']>[2],
+  ) {
+    return view.transport === 'openmls' && protectedMedia
+      ? protectedMedia.read(view, thumbnail, diagnostic)
+      : controller.media(view, thumbnail, diagnostic);
+  }
   async function forward(
     view: DailyView<MessageView>,
     peer: string,
   ): Promise<void> {
     return forwardContent(view, peer, (thumbnail) =>
-      controller.media(view, thumbnail),
+      readMedia(view, thumbnail),
     );
   }
   async function forwardContent(
@@ -1480,11 +1575,15 @@ export function startMessages(
         : t('Could not complete the operation.');
     status();
   }
+  function contactUnavailable(): boolean {
+    return !!selected && contactAvailability.unavailable(selected.accountId);
+  }
   function canCompose(): boolean {
     return (
       !!session &&
       !!selected &&
       !selected.localOnly &&
+      !contactUnavailable() &&
       rows !== null &&
       !continuity.suspended
     );
@@ -1596,6 +1695,7 @@ export function startMessages(
     )
       return false;
     showDirectConversation();
+    if (!peer.localOnly) protectedHistory?.open(peer.accountId);
     enterConversation();
     return true;
   }
@@ -1684,6 +1784,8 @@ export function startMessages(
     if (selected?.accountId !== peer.accountId)
       resetHistoryPosition(node('[data-message-history]'));
     selected = peer;
+    if (peer.localOnly) protectedHistory?.close();
+    else protectedHistory?.open(peer.accountId);
     renderContacts();
     mountRepresentativeChat(peer);
     composer.setPeer(peer.accountId);
@@ -1930,6 +2032,7 @@ export function startMessages(
     return result;
   }
   function releaseConversation(reason: 'pause' | 'directory'): void {
+    protectedHistory?.close();
     directoryUi.pause();
     externalAbort.abort();
     historyUi.clearMedia();
@@ -1951,8 +2054,11 @@ export function startMessages(
     contactInfo.close();
     gallery.close();
     composer.closePicker();
-    if (reason === 'invalidate') controller.close();
-    else controller.pause(reason === 'directory' ? 'conversation' : 'account');
+    if (reason === 'invalidate') {
+      protectedHistory?.suspend();
+      controller.close();
+    } else
+      controller.pause(reason === 'directory' ? 'conversation' : 'account');
     groups.suspend();
     rows = null;
     // Returning to the list keeps the last search; account changes clear it.
@@ -2272,6 +2378,9 @@ export function startMessages(
       }
       generation++;
       stars.clear();
+      protectedHistory?.close();
+      options.protectedText?.clear();
+      ordinaryRows = null;
       starredList.close();
       gallery.close();
       mediaCatalogue.clear();
@@ -2408,3 +2517,5 @@ function pendingBubble(discard: HTMLButtonElement): HTMLLIElement {
   li.append(dots, label, discard);
   return li;
 }
+
+export { protectedMessageView } from './protected-history.ts';

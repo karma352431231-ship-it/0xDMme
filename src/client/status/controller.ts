@@ -1,3 +1,4 @@
+import type { PilotStatus } from '../openmls-pilot/index.ts';
 import { networkAvailable } from '../connectivity/index.ts';
 import { object, uuid } from '../../shared/account/index.ts';
 import type { AccountSession } from '../../shared/account/index.ts';
@@ -40,6 +41,7 @@ export interface StatusView {
 }
 export class StatusController {
   private readonly access: VaultAccess;
+  private readonly pilot: PilotStatus | undefined;
   private readonly identities: PeerIdentity;
   readonly preferences: StatusPreferences;
   private session: AccountSession | null = null;
@@ -48,8 +50,9 @@ export class StatusController {
   private opened: StatusView | null = null;
   items: StatusItem[] = [];
   next: string | null = null;
-  constructor(access: VaultAccess, sync: VaultSync) {
+  constructor(access: VaultAccess, sync: VaultSync, pilot?: PilotStatus) {
     this.access = access;
+    this.pilot = pilot;
     this.identities = new PeerIdentity(sync);
     this.preferences = new StatusPreferences(sync);
   }
@@ -130,12 +133,13 @@ export class StatusController {
     await this.withAuthority(generation, async (a) => {
       const api = (op: string, payload: Record<string, unknown>) =>
         backupMessageApi(a, op, payload, () => this.guard(generation));
-      await ensureMessageRecovery(a, api);
+      if (!this.pilot) await ensureMessageRecovery(a, api);
       this.draft ??= await StatusPublication.create({
         authority: a,
         text,
         selection,
         excluded: this.preferences.excluded,
+        ...(this.pilot ? { pilot: this.pilot } : {}),
       });
       await this.draft.publish({
         authority: a,
@@ -183,23 +187,21 @@ export class StatusController {
       const history = await this.origin({ id, author: packet.author, api });
       const origin = history[packet.authorityRevision - 1];
       if (!origin) throw new Error('Status origin incomplete.');
-      const key = recoveryKey(
-        await api('recovery-key', { id: envelope.recipient.archive.keyId }),
-      );
-      const secret = await openRecoveryKey(key, a);
       let text: string;
-      try {
-        text = await openStatus({
+      if (packet.version === 2 && envelope.version === 2) {
+        if (!this.pilot) throw new Error('Protected status unavailable.');
+        text = await this.pilot.open({
           authority: a,
           packet,
           envelope,
-          origin,
-          exported: openRoomKey(secret, envelope.recipient.archive),
+          publisher: raw['publisher'],
+          linked: raw['linked'],
+          history,
           now: Date.now(),
         });
-      } finally {
-        secret.free();
-      }
+      } else if (packet.version === 1 && envelope.version === 1) {
+        text = await this.openClassical(a, { packet, envelope, origin, api });
+      } else throw new Error('Status delivery format differs.');
       await confirmStatus({ id, packet, api });
       return {
         item: {
@@ -217,6 +219,33 @@ export class StatusController {
     this.guard(generation);
     this.opened = view;
     return view;
+  }
+  private async openClassical(
+    a: VaultAuthority,
+    input: {
+      packet: import('../../shared/status/index.ts').ClassicalStatusPacket;
+      envelope: import('../../shared/status/index.ts').ClassicalStatusEnvelope;
+      origin: import('../../shared/devices/index.ts').DirectoryEvent;
+      api: (op: string, payload: Record<string, unknown>) => Promise<unknown>;
+    },
+  ): Promise<string> {
+    const { packet, envelope, origin, api } = input;
+    const key = recoveryKey(
+      await api('recovery-key', { id: envelope.recipient.archive.keyId }),
+    );
+    const secret = await openRecoveryKey(key, a);
+    try {
+      return await openStatus({
+        authority: a,
+        packet,
+        envelope,
+        origin,
+        exported: openRoomKey(secret, envelope.recipient.archive),
+        now: Date.now(),
+      });
+    } finally {
+      secret.free();
+    }
   }
   private async origin(input: {
     id: string;

@@ -19,9 +19,14 @@ export class PeerPhotos {
   private readonly shown = new Map<string, string>();
   private readonly hosts = new WeakMap<PhotoHost, { initials: string }>();
   private scope: string | null = null;
+  private readonly refreshing = new Map<
+    string,
+    { work: Promise<void>; until: number }
+  >();
   private readonly options: {
     scope: () => string | null;
     load: (peer: string) => Promise<ProfileCard | null>;
+    refresh?: (peer: string) => Promise<void>;
   };
   constructor(options: PeerPhotos['options']) {
     this.options = options;
@@ -77,6 +82,7 @@ export class PeerPhotos {
 
   clear(): void {
     this.shown.clear();
+    this.refreshing.clear();
     for (const entry of this.cache.values())
       void entry.url.then(
         (url) => {
@@ -94,6 +100,8 @@ export class PeerPhotos {
       this.scope = scope;
     }
     if (!scope) return null;
+    await this.refresh(peer);
+    if (scope !== this.options.scope()) return null;
     const key = await this.version(scope, peer);
     const cached = this.cache.get(peer);
     if (cached?.key === key) return cached.url;
@@ -127,6 +135,25 @@ export class PeerPhotos {
     return url;
   }
 
+  private refresh(peer: string): Promise<void> {
+    if (!this.options.refresh) return Promise.resolve();
+    const old = this.refreshing.get(peer);
+    if (old && Date.now() < old.until) return old.work;
+    const entry = { work: Promise.resolve(), until: Infinity };
+    entry.work = this.options.refresh(peer).then(
+      () => {
+        entry.until = Date.now() + 15000;
+      },
+      (error: unknown) => {
+        if (this.refreshing.get(peer) === entry) this.refreshing.delete(peer);
+        throw error;
+      },
+    );
+    this.refreshing.set(peer, entry);
+    if (this.refreshing.size > 512)
+      this.refreshing.delete(this.refreshing.keys().next().value!);
+    return entry.work;
+  }
   private async version(scope: string, peer: string): Promise<string> {
     const [current, removed] = await Promise.all([
       localGet<string>(scope, `profile-current:${peer}:false`),

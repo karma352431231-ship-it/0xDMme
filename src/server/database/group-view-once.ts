@@ -1,3 +1,5 @@
+import type { LinkedEphemeralLookup } from './linked-ephemerals.ts';
+import { recipientGrantBundle } from '../../shared/openmls-pilot/recipient-grants.ts';
 import { createHash } from 'node:crypto';
 import type pg from 'pg';
 import {
@@ -20,7 +22,15 @@ import type { GroupViewOnceManifest } from '../../shared/group-view-once/index.t
 import { viewOnceChunkBytes } from '../../shared/view-once/index.ts';
 import type { ContactAuthority } from './contacts.ts';
 import type { GroupStore } from './groups.ts';
-import type { GroupPacket } from '../../shared/group-messages/index.ts';
+import type { GroupIndexPacket } from '../../shared/openmls-pilot/group-index.ts';
+import {
+  protectedGroupOnceManifest,
+  protectedGroupOnceHash,
+  verifyGroupOnceBundle,
+} from '../../shared/openmls-pilot/group-view-once.ts';
+import type { ProtectedGroupOnceManifest } from '../../shared/openmls-pilot/group-view-once.ts';
+import { assertProtectedGroupOnceAttachment } from './group-view-once-protected.ts';
+import type { ProtectedOnceAudience } from './group-view-once-protected.ts';
 import {
   assertGroupContentQuota,
   assertGroupMediaQuota,
@@ -33,6 +43,7 @@ interface Context {
   state: GroupEvent;
   account: string;
   installed: boolean;
+  device: string;
 }
 interface Payload {
   id: string;
@@ -40,7 +51,7 @@ interface Payload {
   sender: string;
   epoch: number;
   hash: string;
-  manifest: GroupViewOnceManifest;
+  manifest: GroupViewOnceManifest | ProtectedGroupOnceManifest;
   ciphertext: Buffer;
   ready: boolean;
   attached: boolean;
@@ -49,6 +60,21 @@ interface Payload {
 
 /** One shared ciphertext, with a separately consumable wrapped key per member. */
 export class GroupViewOnceStore {
+  private linkedEphemerals?: LinkedEphemeralLookup;
+  setLinkedEphemerals(lookup: LinkedEphemeralLookup): void {
+    this.linkedEphemerals = lookup;
+  }
+  private linkedGrant(c: Context, row: Payload) {
+    if (row.manifest.version !== 2 || !this.linkedEphemerals)
+      return Promise.resolve(null);
+    return this.linkedEphemerals(c.client, {
+      kind: 'group-once',
+      id: row.id,
+      accountId: c.account,
+      deviceId: c.device,
+    });
+  }
+
   private readonly groups: GroupStore;
   private readonly capacity: ContentCapacity;
   constructor(groups: GroupStore, capacity: ContentCapacity) {
@@ -70,8 +96,13 @@ export class GroupViewOnceStore {
           state,
           account: authority.session.accountId,
           installed,
+          device: authority.session.deviceId,
         };
         switch (operation) {
+          case 'view-once-group-reserve':
+            return this.createProtected(context, input);
+          case 'view-once-group-grant':
+            return this.addProtectedGrant(context, input);
           case 'view-once-create':
             return this.create(context, input);
           case 'view-once-part':
@@ -95,6 +126,64 @@ export class GroupViewOnceStore {
     await this.assertAudience(c, manifest);
     const archives = await groupViewOnceKeys(manifest, input['keys']);
     const hash = await groupViewOnceHash(manifest);
+    const previous = await this.existing(c, manifest, hash);
+    if (previous) return previous;
+    const overhead =
+      Buffer.byteLength(JSON.stringify(manifest)) +
+      Buffer.byteLength(JSON.stringify(archives)) +
+      archives.length * 512 +
+      1024;
+    await this.insertPayload(c, manifest, { hash, overhead });
+    await c.client.query(
+      `INSERT INTO hash_talk.group_view_once_deliveries(message_id,account_id,key) SELECT $1,(r->>'accountId')::uuid,r FROM jsonb_array_elements($2::jsonb) r`,
+      [manifest.id, JSON.stringify(archives)],
+    );
+    await this.quota(c);
+    return { offset: 0, ready: false };
+  }
+  private async createProtected(c: Context, input: Record<string, unknown>) {
+    keys(input, ['scope', 'peer', 'manifest']);
+    await this.groups.writable(c.client, c.state.groupId);
+    const manifest = protectedGroupOnceManifest(input['manifest']);
+    if (manifest.senderDevice !== c.device)
+      throw new AccountError(403, 'View-once sender device differs.');
+    await this.assertAudience(c, manifest);
+    const hash = await protectedGroupOnceHash(manifest);
+    const previous = await this.existing(c, manifest, hash);
+    if (previous) return previous;
+    const overhead =
+      Buffer.byteLength(JSON.stringify(manifest)) +
+      manifest.recipients.reduce((sum, ref) => sum + ref.bytes + 512, 0) +
+      1024;
+    await this.insertPayload(c, manifest, { hash, overhead });
+    await this.quota(c);
+    return { offset: 0, ready: false };
+  }
+
+  private async addProtectedGrant(c: Context, input: Record<string, unknown>) {
+    keys(input, ['scope', 'peer', 'id', 'hash', 'bundle']);
+    await this.groups.writable(c.client, c.state.groupId);
+    const row = await this.row(c, input);
+    if (
+      row.manifest.version !== 2 ||
+      row.sender !== c.account ||
+      row.manifest.senderDevice !== c.device
+    )
+      throw new AccountError(403, 'View-once upload is not authorized.');
+    const bundle = await verifyGroupOnceBundle(row.manifest, input['bundle']);
+    if (!row.attached)
+      await c.client.query(
+        `INSERT INTO hash_talk.group_view_once_deliveries(message_id,account_id,key) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`,
+        [row.id, bundle.accountId, bundle],
+      );
+    return { accountId: bundle.accountId };
+  }
+
+  private async existing(
+    c: Context,
+    manifest: Payload['manifest'],
+    hash: string,
+  ) {
     const previous = await c.client.query<Payload>(
       'SELECT * FROM hash_talk.group_view_once_payloads WHERE id=$1 FOR UPDATE',
       [manifest.id],
@@ -111,12 +200,16 @@ export class GroupViewOnceStore {
     );
     if (collision.rowCount)
       throw new AccountError(409, 'Message identifier already used.');
-    const overhead =
-      Buffer.byteLength(JSON.stringify(manifest)) +
-      Buffer.byteLength(JSON.stringify(archives)) +
-      archives.length * 512 +
-      1024;
-    const media = inputMedia(manifest);
+    return null;
+  }
+
+  private async insertPayload(
+    c: Context,
+    manifest: Payload['manifest'],
+    charge: { hash: string; overhead: number },
+  ) {
+    const { hash, overhead } = charge;
+    const media = manifest.media;
     await c.client.query(
       `INSERT INTO hash_talk.group_view_once_payloads(id,group_id,sender,epoch,hash,manifest,expected_bytes,charge,text_charge,media_bytes) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10)`,
       [
@@ -132,16 +225,10 @@ export class GroupViewOnceStore {
         media ? manifest.bytes : 0,
       ],
     );
-    await c.client.query(
-      `INSERT INTO hash_talk.group_view_once_deliveries(message_id,account_id,key) SELECT $1,(r->>'accountId')::uuid,r FROM jsonb_array_elements($2::jsonb) r`,
-      [manifest.id, JSON.stringify(archives)],
-    );
-    await this.quota(c);
-    return { offset: 0, ready: false };
   }
   private async assertAudience(
     c: Context,
-    manifest: GroupViewOnceManifest,
+    manifest: Payload['manifest'],
   ): Promise<void> {
     if (
       manifest.sender !== c.account ||
@@ -182,13 +269,19 @@ export class GroupViewOnceStore {
       throw new AccountError(410, 'This view-once message is unavailable.');
     return row;
   }
+  private ownsUpload(c: Context, row: Payload): boolean {
+    return (
+      row.sender === c.account &&
+      (row.manifest.version === 1 || row.manifest.senderDevice === c.device)
+    );
+  }
   private async part(c: Context, input: Record<string, unknown>) {
     keys(input, ['scope', 'peer', 'id', 'hash', 'offset', 'bytes']);
     await this.groups.writable(c.client, c.state.groupId);
     const row = await this.row(c, input),
       offset = integer(input['offset'], row.expected_bytes),
       bytes = Buffer.from(base64(input['bytes'], viewOnceChunkBytes));
-    if (row.sender !== c.account || !bytes.length)
+    if (!this.ownsUpload(c, row) || !bytes.length)
       throw new AccountError(403, 'View-once upload is not authorized.');
     if (offset < row.ciphertext.length) {
       if (!row.ciphertext.subarray(offset, offset + bytes.length).equals(bytes))
@@ -240,6 +333,23 @@ export class GroupViewOnceStore {
   private async status(c: Context, input: Record<string, unknown>) {
     keys(input, ['scope', 'peer', 'id', 'hash']);
     const { row, delivery } = await this.delivery(c, input);
+    if (row.manifest.version === 2) {
+      const status = protectedStatus(row, delivery),
+        linked = await this.linkedGrant(c, row);
+      return linked
+        ? {
+            ...status,
+            grants: [
+              ...status.grants,
+              {
+                deviceId: linked.grant.body.targetDevice,
+                keyHash: linked.grant.body.keyHash,
+              },
+            ],
+            linked,
+          }
+        : status;
+    }
     return {
       consumed: delivery.consumed_at !== null,
       ready: row.ready && row.attached,
@@ -258,16 +368,16 @@ export class GroupViewOnceStore {
       );
     if (!delivery.key || delivery.consumed_at)
       throw new AccountError(410, 'This view-once message was already opened.');
-    const { recipients, epoch, head, media, ...identity } = row.manifest;
-    void recipients;
-    void epoch;
-    void head;
-    void media;
-    const response = {
-      header: { ...identity, key: delivery.key },
-      manifest: row.manifest,
-      bytes: row.ciphertext.toString('base64'),
-    };
+    const linked = await this.linkedGrant(c, row);
+    const response =
+      row.manifest.version === 2
+        ? {
+            manifest: row.manifest,
+            bundle: delivery.key,
+            ...(linked ? { linked } : {}),
+            bytes: row.ciphertext.toString('base64'),
+          }
+        : legacyResponse(row, delivery.key);
     await c.client.query(
       'UPDATE hash_talk.group_view_once_deliveries SET key=NULL,consumed_at=clock_timestamp() WHERE message_id=$1 AND account_id=$2',
       [row.id, c.account],
@@ -281,7 +391,11 @@ export class GroupViewOnceStore {
   private async cancel(c: Context, input: Record<string, unknown>) {
     keys(input, ['scope', 'peer', 'id', 'hash']);
     const row = await this.row(c, input);
-    if (row.sender !== c.account || row.attached)
+    if (
+      row.sender !== c.account ||
+      row.attached ||
+      (row.manifest.version === 2 && row.manifest.senderDevice !== c.device)
+    )
       throw new AccountError(
         409,
         'A published view-once message cannot be canceled as an upload.',
@@ -293,23 +407,56 @@ export class GroupViewOnceStore {
     return { canceled: true };
   }
 }
-function inputMedia(manifest: GroupViewOnceManifest): boolean {
-  return manifest.media;
+function legacyResponse(row: Payload, key: unknown) {
+  if (row.manifest.version !== 1)
+    throw new Error('Invalid legacy view-once payload.');
+  const { recipients, epoch, head, media, ...identity } = row.manifest;
+  void recipients;
+  void epoch;
+  void head;
+  void media;
+  return {
+    header: { ...identity, key },
+    manifest: row.manifest,
+    bytes: row.ciphertext.toString('base64'),
+  };
+}
+
+function protectedStatus(
+  row: Payload,
+  delivery: { key: unknown; consumed_at: Date | null },
+) {
+  const bundle = delivery.key ? recipientGrantBundle(delivery.key) : null;
+  return {
+    protected: true,
+    consumed: delivery.consumed_at !== null,
+    ready: row.ready && row.attached,
+    grants:
+      bundle?.grants.map(({ deviceId, keyHash }) => ({ deviceId, keyHash })) ??
+      [],
+  };
 }
 
 export async function attachGroupViewOnce(
   client: Pick<pg.PoolClient, 'query'>,
-  packet: GroupPacket,
+  packet: GroupIndexPacket,
+  audience?: ProtectedOnceAudience,
 ): Promise<void> {
   if (!packet.viewOnce) return;
+  if (packet.version === 2) {
+    if (!audience)
+      throw new AccountError(409, 'Protected view-once audience unavailable.');
+    await assertProtectedGroupOnceAttachment(client, packet, audience);
+  }
   const row = await client.query(
-    `UPDATE hash_talk.group_view_once_payloads SET attached=true,ciphertext=CASE WHEN jsonb_array_length(manifest->'recipients')=0 THEN ''::bytea ELSE ciphertext END,charge=CASE WHEN jsonb_array_length(manifest->'recipients')=0 THEN octet_length(manifest::text)+1024 ELSE charge END,text_charge=CASE WHEN jsonb_array_length(manifest->'recipients')=0 THEN octet_length(manifest::text)+1024 ELSE text_charge END,media_bytes=CASE WHEN jsonb_array_length(manifest->'recipients')=0 THEN 0 ELSE media_bytes END WHERE id=$1 AND group_id=$2 AND sender=$3 AND epoch=$4 AND hash=$5 AND ready RETURNING id`,
+    `UPDATE hash_talk.group_view_once_payloads SET attached=true,ciphertext=CASE WHEN jsonb_array_length(manifest->'recipients')=0 THEN ''::bytea ELSE ciphertext END,charge=CASE WHEN jsonb_array_length(manifest->'recipients')=0 THEN octet_length(manifest::text)+1024 ELSE charge END,text_charge=CASE WHEN jsonb_array_length(manifest->'recipients')=0 THEN octet_length(manifest::text)+1024 ELSE text_charge END,media_bytes=CASE WHEN jsonb_array_length(manifest->'recipients')=0 THEN 0 ELSE media_bytes END WHERE id=$1 AND group_id=$2 AND sender=$3 AND epoch=$4 AND hash=$5 AND ready AND manifest->>'version'=$6 RETURNING id`,
     [
       packet.id,
       packet.groupId,
       packet.sender,
       packet.epoch,
       packet.viewOnce.hash,
+      String(packet.version),
     ],
   );
   if (row.rowCount !== 1)

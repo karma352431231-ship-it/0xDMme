@@ -1,3 +1,4 @@
+import { assertDirectRelationTarget } from './direct-message-relation.ts';
 import type { HistorySlice } from '../../shared/messages/index.ts';
 import type { MessageOpeningAllocations } from './message-opening-allocations.ts';
 import { MessageOpening } from './message-opening.ts';
@@ -63,6 +64,16 @@ export class MessageStore {
   private readonly allocations: MessageAllocations | undefined;
   private readonly removals: MessageRemovalAllocations | undefined;
   private readonly opening: MessageOpening;
+  private protectedAdmission: (
+    client: pg.PoolClient,
+    sender: string,
+    recipient: string,
+  ) => Promise<void> = () => Promise.resolve();
+  setProtectedAdmission(
+    admission: NonNullable<MessageStore['protectedAdmission']>,
+  ): void {
+    this.protectedAdmission = admission;
+  }
   constructor(
     contacts: ContactStore,
     capacity: ContentCapacity,
@@ -148,6 +159,7 @@ export class MessageStore {
             );
           return { status: 'accepted', hash };
         }
+        await this.protectedAdmission(client, packet.sender, packet.recipient);
         await this.assertRelation(client, packet);
         await attachViewOncePayload(client, packet, 'private');
         const events = await this.currentDirectories(client, packet);
@@ -198,6 +210,16 @@ export class MessageStore {
       },
     );
   }
+  /** Protected delivery has already written its native ledger charges in the caller's transaction. */
+  async assertProtectedQuota(
+    client: pg.PoolClient,
+    sender: string,
+    recipient: string,
+  ): Promise<void> {
+    await assertVaultQuota(client, sender);
+    if (sender !== recipient) await assertVaultQuota(client, recipient);
+    await assertContentCapacity(client, this.capacity);
+  }
   private async assertRelation(
     c: pg.PoolClient,
     packet: MessagePacket,
@@ -205,7 +227,17 @@ export class MessageStore {
     const relation = packet.relation;
     if (!relation) return;
     const target = await this.record(c, relation.id);
-    assertRelationTarget(packet, target);
+    assertDirectRelationTarget(
+      { ...packet, relation },
+      target?.body
+        ? {
+            ...target,
+            kind: target.body.kind,
+            relation: !!target.body.relation,
+            viewOnce: !!target.body.viewOnce,
+          }
+        : null,
+    );
     const removed = await c.query(
       "SELECT 1 FROM hash_talk.personal_removals WHERE account_id=$1 AND kind='message' AND id=$2",
       [packet.sender, relation.id],
@@ -689,47 +721,4 @@ async function admitNotification(
 ): Promise<void> {
   if (packet.kind !== 'profile' && !packet.relation)
     await enqueuePush(c, packet.recipient, packet.sender);
-}
-function assertRelationTarget(
-  packet: MessagePacket,
-  target: StoredMessage | null,
-): void {
-  const relation = packet.relation!;
-  if (!target || !target.body)
-    throw new AccountError(409, 'Original message unavailable.');
-  if (
-    target.body.relation ||
-    target.hash !== relation.hash ||
-    target.sender !== relation.author ||
-    !sameParticipants(target, packet)
-  )
-    throw new AccountError(409, 'Original message does not match.');
-  assertActionOwner(packet, target.body);
-  assertPinTarget(packet, target.body);
-}
-function sameParticipants(
-  target: StoredMessage,
-  packet: MessagePacket,
-): boolean {
-  const ids = [target.sender, target.recipient];
-  return ids.includes(packet.sender) && ids.includes(packet.recipient);
-}
-function assertActionOwner(
-  packet: MessagePacket,
-  original: MessagePacket,
-): void {
-  if (packet.kind !== 'text' || original.kind === 'profile')
-    throw new AccountError(403, 'Change not allowed.');
-  if (
-    packet.relation?.type === 'edit' &&
-    (original.sender !== packet.sender ||
-      original.kind !== 'text' ||
-      original.viewOnce)
-  )
-    throw new AccountError(403, 'Only the author can edit text.');
-}
-/** Either participant may pin; a view-once message never stays on top. */
-function assertPinTarget(packet: MessagePacket, original: MessagePacket): void {
-  if (packet.relation?.type === 'pin' && original.viewOnce)
-    throw new AccountError(403, 'Change not allowed.');
 }

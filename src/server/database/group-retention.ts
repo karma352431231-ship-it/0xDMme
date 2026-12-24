@@ -302,7 +302,11 @@ export class GroupRetentionStore {
       'UPDATE hash_talk.group_matrix_envelopes SET body=NULL,charge=512 WHERE sequence IN (SELECT sequence FROM hash_talk.group_matrix_envelopes WHERE group_id=$1 AND body IS NOT NULL ORDER BY sequence LIMIT 64)',
       [state.groupId],
     );
-    if (cleared.rowCount || once.rowCount)
+    const protectedContent = await this.clearProtectedBatch(
+      client,
+      state.groupId,
+    );
+    if (cleared.rowCount || once.rowCount || protectedContent.changed)
       this.admission.changed(
         client,
         state.members.map((m) => m.accountId),
@@ -312,7 +316,7 @@ export class GroupRetentionStore {
       `SELECT 1 WHERE EXISTS(SELECT 1 FROM hash_talk.group_view_once_payloads WHERE group_id=$1) OR EXISTS(SELECT 1 FROM hash_talk.group_packets WHERE group_id=$1 AND body IS NOT NULL) OR EXISTS(SELECT 1 FROM hash_talk.group_media WHERE group_id=$1) OR EXISTS(SELECT 1 FROM hash_talk.group_key_sets WHERE group_id=$1) OR EXISTS(SELECT 1 FROM hash_talk.group_matrix_envelopes WHERE group_id=$1 AND body IS NOT NULL)`,
       [state.groupId],
     );
-    if (!pending.rowCount) {
+    if (!pending.rowCount && !protectedContent.pending) {
       await client.query(
         'UPDATE hash_talk.groups SET clearing=false WHERE id=$1 AND clearing AND (NOT deleted OR media_scope_retired)',
         [state.groupId],
@@ -327,5 +331,24 @@ export class GroupRetentionStore {
         { category: 'group-messages' },
       );
     }
+  }
+
+  /** Optional encrypted protocol content registers the bounded database
+   * cleanup operation when its isolated schema is installed. */
+  private async clearProtectedBatch(client: pg.PoolClient, groupId: string) {
+    const {
+      rows: [capability],
+    } = await client.query<{ available: boolean }>(
+      "SELECT to_regprocedure('hash_talk.clear_protected_group_content(uuid)') IS NOT NULL AS available",
+    );
+    if (!capability?.available) return { changed: false, pending: false };
+    const {
+      rows: [result],
+    } = await client.query<{ changed: boolean; pending: boolean }>(
+      'SELECT * FROM hash_talk.clear_protected_group_content($1)',
+      [groupId],
+    );
+    if (!result) throw new Error('Protected group cleanup state unavailable.');
+    return result;
   }
 }

@@ -4,6 +4,7 @@ import { integer } from '../../shared/vault/index.ts';
 import { groupEvent, groupEventHash } from '../../shared/groups/index.ts';
 import { t } from '../../shared/i18n/index.ts';
 import type { MessageCrypto } from '../message-crypto/index.ts';
+import type { PilotGroups } from '../openmls-pilot/index.ts';
 import type { IdentityPreparation } from '../peer-identity/index.ts';
 import type { VaultWorkOptions } from '../vault-authority/index.ts';
 import type { PeerIdentity } from '../peer-identity/index.ts';
@@ -24,6 +25,7 @@ interface DirectoryRead {
   authority: <T>(work: (context: GroupContext) => Promise<T>) => Promise<T>;
   identities: PeerIdentity;
   preparation?: IdentityPreparation | undefined;
+  protectedGroups?: PilotGroups;
   after: string | null;
   machine: <T>(
     context: GroupContext,
@@ -53,6 +55,9 @@ export async function readGroupDirectory(input: DirectoryRead) {
             identities: input.identities,
             machine,
             raw,
+            ...(input.protectedGroups
+              ? { protectedGroups: input.protectedGroups }
+              : {}),
           }),
         );
         // Reuse does not authorize publication. Confirm after the last profile,
@@ -142,6 +147,7 @@ export async function readGroupDirectoryEntry(input: {
   identities: PeerIdentity;
   machine: MessageCrypto;
   raw: ReturnType<typeof groupEvent>;
+  protectedGroups?: PilotGroups;
 }): Promise<GroupSummary> {
   const group = await input.context.governance.verify(input.raw.groupId);
   if ((await groupEventHash(input.raw)) !== group.head)
@@ -154,10 +160,17 @@ export async function readGroupSummary(input: {
   group: GroupState;
   machine: MessageCrypto;
   identities: PeerIdentity;
+  protectedGroups?: PilotGroups;
 }): Promise<GroupSummary> {
-  const { context, group, machine, identities } = input;
+  const { context, group, machine, identities, protectedGroups } = input;
   await readGroupPage(
-    { ...context, group, machine, identities },
+    {
+      ...context,
+      group,
+      machine,
+      identities,
+      ...(protectedGroups ? { protectedGroups } : {}),
+    },
     await context.api('group-profile', {
       groupId: group.state.groupId,
       head: group.head,

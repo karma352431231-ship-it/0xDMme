@@ -1,3 +1,4 @@
+import type { PilotGroups } from '../openmls-pilot/index.ts';
 import { GroupController } from './controller.ts';
 import type { AccountSession } from '../../shared/account/index.ts';
 import type { VaultAccess } from '../vault-authority/index.ts';
@@ -14,8 +15,16 @@ export async function readGroupNotification(input: {
   signal: AbortSignal;
   group: string;
   id: string;
+  protectedGroups?: PilotGroups;
 }) {
-  const groups = new GroupController(input.access, input.sync, () => false);
+  const groups = new GroupController(
+    input.access,
+    input.sync,
+    () => false,
+    input.protectedGroups
+      ? { protectedGroups: input.protectedGroups.fork() }
+      : {},
+  );
   const close = () => groups.setSession(null);
   input.signal.addEventListener('abort', close, { once: true });
   groups.setSession(input.session);

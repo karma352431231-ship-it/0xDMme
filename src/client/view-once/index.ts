@@ -226,6 +226,26 @@ export async function prepareViewOnceEnvelope(input: {
   recipients: RecoveryKey[];
   content: ViewOnceContent;
 }) {
+  return prepareViewOnceWithKey(input, (rawKey) =>
+    Promise.all(
+      input.recipients.map((recipient) =>
+        archiveRoomKey(recipient, encode(rawKey)),
+      ),
+    ),
+  );
+}
+
+/** The delivery protocol supplies its own wrapping while the content format stays common. */
+export async function prepareViewOnceWithKey<T>(
+  input: {
+    id: string;
+    scope: ViewOnceScope;
+    sender: string;
+    recipient: string;
+    content: ViewOnceContent;
+  },
+  wrap: (rawKey: Uint8Array<ArrayBuffer>) => Promise<T>,
+) {
   const prepared = await prepareContent(input.content, { id: input.id });
   const identity = {
     id: input.id,
@@ -276,16 +296,7 @@ export async function prepareViewOnceEnvelope(input: {
         input.id,
       ),
       iv: encode(iv),
-      keys: await measureSend(
-        'recovery-wrap',
-        () =>
-          Promise.all(
-            input.recipients.map((recipient) =>
-              archiveRoomKey(recipient, encode(rawKey)),
-            ),
-          ),
-        input.id,
-      ),
+      keys: await measureSend('recovery-wrap', () => wrap(rawKey), input.id),
     };
   } finally {
     rawKey.fill(0);
@@ -392,7 +403,7 @@ export async function uploadViewOnce(
 
 function assertDeliveryContent(
   prepared: ValidatedViewOnce,
-  input: ViewOnceDelivery,
+  input: ContentDelivery,
 ): void {
   // Older clients sent video under the authenticated download-only policy.
   const { content, policy, legacyPolicy, fileBytes } = prepared;
@@ -466,8 +477,39 @@ export async function decryptViewOnce(
   await timedLoad(trace, 'decrypt-header', () =>
     assertDeliveryHeader(header, input),
   );
+  return decryptViewOnceWithKey({
+    ...input,
+    header,
+    ciphertext: raw['bytes'],
+    async unwrap() {
+      const secret = await openRecoveryKey(input.recovery, input.authority);
+      try {
+        return Uint8Array.from(base64(openRoomKey(secret, header.key), 32));
+      } finally {
+        secret.free();
+      }
+    },
+  });
+}
+
+type ContentDelivery = Pick<
+  ViewOnceDelivery,
+  'metadata' | 'diagnostic' | 'media'
+>;
+interface KeyDelivery extends ContentDelivery {
+  header: Omit<ViewOnceHeader, 'version' | 'key'>;
+  ciphertext: unknown;
+  unwrap(): Promise<Uint8Array<ArrayBuffer>>;
+}
+
+/** The caller authenticates the manifest and its delivery grant before AES-GCM opening. */
+export async function decryptViewOnceWithKey(
+  input: KeyDelivery,
+): Promise<ViewOnceContent> {
+  const trace = input.diagnostic;
+  const { header } = input;
   const ciphertext = timedLoadSync(trace, 'decrypt-base64', () =>
-    base64(raw['bytes'], viewOnceCipherBytes),
+    base64(input.ciphertext, viewOnceCipherBytes),
   );
   await timedLoad(trace, 'decrypt-integrity', async () => {
     if (
@@ -476,15 +518,10 @@ export async function decryptViewOnce(
     )
       throw new Error('View-once ciphertext differs.');
   });
-  const secret = await timedLoad(trace, 'decrypt-key', () =>
-    openRecoveryKey(input.recovery, input.authority),
-  );
   let rawKey: Uint8Array<ArrayBuffer> | undefined;
   let plain: Uint8Array<ArrayBuffer> | undefined;
   try {
-    rawKey = timedLoadSync(trace, 'decrypt-key', () =>
-      Uint8Array.from(base64(openRoomKey(secret, header.key), 32)),
-    );
+    rawKey = await timedLoad(trace, 'decrypt-key', () => input.unwrap());
     if (rawKey.length !== 32) throw new Error('Invalid view-once content key.');
     const rawContentKey = rawKey;
     const key = await timedLoad(trace, 'decrypt-key', () =>
@@ -542,7 +579,6 @@ export async function decryptViewOnce(
       if (!adopted) result.bytes?.fill(0);
     }
   } finally {
-    secret.free();
     ciphertext.fill(0);
     rawKey?.fill(0);
     plain?.fill(0);

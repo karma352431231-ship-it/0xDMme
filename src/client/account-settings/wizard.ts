@@ -135,6 +135,7 @@ function showResult(dialog: HTMLDialogElement, problems: string[]): void {
  */
 export function openSettingsWizard(input: {
   initial: SettingsPack;
+  stepLabel?: string;
   confirm: (pack: SettingsPack) => Promise<string[]>;
   saveLanguage?: (language: 'en' | 'zh-CN') => Promise<void>;
   languageBlocked?: () => string | null;
@@ -147,6 +148,11 @@ export function openSettingsWizard(input: {
     dialog.className = 'settings-pack card';
     dialog.setAttribute('aria-label', t('Initial settings'));
     dialog.innerHTML = choiceStep + reviewStep + resultStep;
+    if (input.stepLabel) {
+      const step = document.createElement('p');
+      step.textContent = input.stepLabel;
+      dialog.prepend(step);
+    }
     const languageLabel = document.createElement('label');
     languageLabel.className = 'settings-pack-language';
     languageLabel.textContent = t('App language');

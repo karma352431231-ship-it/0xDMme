@@ -1,3 +1,9 @@
+import { canonical, digest } from '../../shared/devices/index.ts';
+import { viewOnceHeaderBody } from '../../shared/view-once/index.ts';
+import type { ViewOnceApi } from '../view-once/index.ts';
+import { AccountError } from '../../shared/account/index.ts';
+import type { ProtectedDirectOncePayload } from '../openmls-pilot/index.ts';
+import { readSocialDirectory } from './authority.ts';
 import {
   traceSend,
   measureSend,
@@ -51,6 +57,7 @@ interface TextEntry {
   draft: LocalCipher | LocalCipher[];
   viewOnce?: boolean;
   viewOncePayload?: PreparedViewOnce;
+  protectedOnce?: ProtectedDirectOncePayload;
   packet: MessagePacket | null;
   createdAt: number;
   outboxOrder?: string;
@@ -188,6 +195,8 @@ export class SocialTextOutbox {
         0,
       ) +
       (value.viewOncePayload?.bytes.length ?? 0) +
+      (value.protectedOnce?.bytes.length ?? 0) +
+      JSON.stringify(value.protectedOnce?.manifest ?? null).length +
       JSON.stringify(value.viewOncePayload?.header ?? null).length +
       new TextEncoder().encode(JSON.stringify(value.packet)).length +
       512
@@ -202,21 +211,25 @@ export class SocialTextOutbox {
     const names: string[] = [];
     for (const { name, value } of page.items) {
       const held = object(JSON.parse(await openLocal(a, value)) as unknown);
-      const packet = socialPacket(held['packet']);
+      const packet = held['packet'] ? socialPacket(held['packet']) : null;
       const peer = uuid(name.slice('dm-send:'.length));
-      if (packet.recipient !== peer || typeof held['text'] !== 'string')
+      const id = packet?.id ?? uuid(held['id']);
+      if (
+        (packet ? packet.recipient : held['peer']) !== peer ||
+        typeof held['text'] !== 'string'
+      )
         throw new Error('Invalid pending DM text.');
       const entry: TextEntry = {
-        id: packet.id,
+        id,
         peer,
-        draft: await sealLocal(a, packet.id, held['text']),
+        draft: await sealLocal(a, id, held['text']),
         packet,
         createdAt: Date.now(),
         legacyName: name,
       };
       this.lifetime.guard(generation);
       await this.enqueue(a, entry, generation);
-      names.push(`outbox:${packet.id}`);
+      names.push(`outbox:${id}`);
     }
     return names;
   }
@@ -262,7 +275,10 @@ export class SocialTextOutbox {
     if (!old) return;
     const held = object(JSON.parse(await openLocal(a, old)) as unknown);
     this.lifetime.guard(generation);
-    if (socialPacket(held['packet']).id === entry.id)
+    if (
+      (held['packet'] ? socialPacket(held['packet']).id : uuid(held['id'])) ===
+      entry.id
+    )
       await localDelete(scope, entry.legacyName);
   }
   private async hasMore(a: VaultAuthority): Promise<boolean> {
@@ -330,6 +346,21 @@ export class SocialTextOutbox {
           messageApi(context.privateAuthority, operation, data, () =>
             this.lifetime.guard(generation),
           );
+        if (value.viewOnce && context.protected) {
+          await this.transmitProtectedOnce(context, {
+            value,
+            name,
+            generation,
+            api: viewOnceApi,
+          });
+          await this.completeEntry(context, {
+            value,
+            name,
+            options,
+            generation,
+          });
+          continue;
+        }
         if (value.viewOnce) {
           const content = await measureSend(
             'draft-open',
@@ -394,13 +425,7 @@ export class SocialTextOutbox {
             await localPut(scope, name, value, this.size(value));
           },
         });
-        this.lifetime.guard(generation);
-        traceSend('accepted', value.id);
-        traceHandleDelivery(value.id, 'accepted');
-        options.published?.({ id: value.id, peer: value.peer });
-        await removeOutbox(scope, name);
-        this.lifetime.guard(generation);
-        await this.forgetLegacy(context.privateAuthority, value, generation);
+        await this.completeEntry(context, { value, name, options, generation });
       }
       this.lifetime.guard(generation);
       const more = await this.hasMore(context.privateAuthority);
@@ -410,6 +435,94 @@ export class SocialTextOutbox {
     return this.crypto(transmit, {
       ...options,
       ...(handleSend ? { handleSend } : {}),
+    });
+  }
+  private async completeEntry(
+    context: SocialContext,
+    input: {
+      value: TextEntry;
+      name: string;
+      options: PublicTextSendOptions;
+      generation: number;
+    },
+  ) {
+    const { value, name, options, generation } = input;
+    this.lifetime.guard(generation);
+    traceSend('accepted', value.id);
+    traceHandleDelivery(value.id, 'accepted');
+    options.published?.({ id: value.id, peer: value.peer });
+    await removeOutbox(this.scope(context.privateAuthority), name);
+    this.lifetime.guard(generation);
+    await this.forgetLegacy(context.privateAuthority, value, generation);
+  }
+  private async transmitProtectedOnce(
+    context: SocialContext,
+    input: {
+      value: TextEntry;
+      name: string;
+      generation: number;
+      api: ViewOnceApi;
+    },
+  ) {
+    const { value, name, generation, api } = input;
+    if (
+      value.packet &&
+      (await context.api('accepted', {
+        id: value.id,
+        hash: await digest(canonical(value.packet)),
+      }))
+    )
+      return;
+    if (value.viewOncePayload) {
+      const hash = await digest(
+        viewOnceHeaderBody(value.viewOncePayload.header),
+      );
+      await api('view-once-cancel', {
+        scope: 'public',
+        peer: value.peer,
+        id: value.id,
+        hash,
+      }).catch((error: unknown) => {
+        if (
+          !(error instanceof AccountError) ||
+          ![404, 410].includes(error.status)
+        )
+          throw error;
+      });
+      delete value.viewOncePayload;
+      value.packet = null;
+      await localPut(
+        this.scope(context.privateAuthority),
+        name,
+        value,
+        this.size(value),
+      );
+    }
+    const peer = await readSocialDirectory(context.api, value.peer);
+    const service = context.protected!;
+    await service.send({
+      id: value.id,
+      peer: value.peer,
+      peerHistory: peer.events,
+      once: {
+        scope: 'public',
+        api,
+        content: () =>
+          openViewOnceDraft(context.privateAuthority, this.chunks(value), {
+            id: value.id,
+          }),
+        ...(value.protectedOnce ? { previous: value.protectedOnce } : {}),
+        save: async (payload) => {
+          this.lifetime.guard(generation);
+          value.protectedOnce = payload;
+          await localPut(
+            this.scope(context.privateAuthority),
+            name,
+            value,
+            this.size(value),
+          );
+        },
+      },
     });
   }
 }

@@ -1,3 +1,10 @@
+import type { LinkedEphemeralLookup } from './linked-ephemerals.ts';
+import {
+  protectedDirectOnceHash,
+  protectedDirectOnceManifest,
+} from '../../shared/openmls-pilot/direct-view-once.ts';
+import type { ProtectedDirectOnceManifest } from '../../shared/openmls-pilot/direct-view-once.ts';
+import type { ProtectedOnceParent } from './view-once-protected.ts';
 import type { GroupViewOnceStore } from './group-view-once.ts';
 import { createHash } from 'node:crypto';
 import type pg from 'pg';
@@ -33,9 +40,11 @@ interface Context {
   actor: string;
   peer: string;
   account: string;
+  device: string;
   peerAccount: string;
   installed: boolean;
 }
+type DeliveryHeader = ViewOnceHeader | ProtectedDirectOnceManifest;
 interface PayloadRow {
   id: string;
   hash: string;
@@ -46,7 +55,7 @@ interface PayloadRow {
   sender_actor: string;
   recipient_actor: string;
   expected_bytes: number;
-  header: ViewOnceHeader | null;
+  header: DeliveryHeader | null;
   ciphertext: Buffer;
   ready: boolean;
   attached: boolean;
@@ -62,7 +71,7 @@ export async function attachViewOncePayload(
   const found = await client.query(
     `UPDATE hash_talk.view_once_payloads SET attached=true
       WHERE id=$1 AND scope=$2 AND sender_actor=$3 AND recipient_actor=$4
-      AND hash=$5 AND ready AND consumed_at IS NULL RETURNING id`,
+      AND hash=$5 AND ready AND consumed_at IS NULL AND header->>'version'='1' RETURNING id`,
     [packet.id, scope, packet.sender, packet.recipient, packet.viewOnce.hash],
   );
   if (found.rowCount !== 1)
@@ -75,8 +84,19 @@ export async function attachViewOncePayload(
 /** Payloads never join message history, attachment exports or recovery pages. */
 export class ViewOnceStore {
   private groups: GroupViewOnceStore | null = null;
+  private protectedParent: ProtectedOnceParent | null = null;
+  private linkedEphemerals?: LinkedEphemeralLookup;
+  setLinkedEphemerals(lookup: LinkedEphemeralLookup): void {
+    this.linkedEphemerals = lookup;
+    this.groups?.setLinkedEphemerals(lookup);
+  }
+  setProtectedParent(parent: ProtectedOnceParent): void {
+    this.protectedParent = parent;
+  }
   setGroups(groups: GroupViewOnceStore): void {
     this.groups = groups;
+    if (this.linkedEphemerals)
+      groups.setLinkedEphemerals(this.linkedEphemerals);
   }
   private readonly contacts: ContactStore;
   private readonly social: SocialDmStore;
@@ -109,6 +129,8 @@ export class ViewOnceStore {
     const peer = uuid(input['peer']);
     const actions: Record<string, (context: Context) => Promise<unknown>> = {
       'view-once-create': (context) => this.create(context, input),
+      'view-once-protected-create': (context) =>
+        this.createProtected(context, input),
       'view-once-part': (context) => this.part(context, input),
       'view-once-open': (context) => this.open(context, input),
       'view-once-status': (context) => this.status(context, input),
@@ -127,6 +149,7 @@ export class ViewOnceStore {
           actor: authority.session.accountId,
           peer,
           account: authority.session.accountId,
+          device: authority.session.deviceId,
           peerAccount: peer,
           installed,
         }),
@@ -142,6 +165,7 @@ export class ViewOnceStore {
           actor: context.actor.id,
           peer,
           account: authority.session.accountId,
+          device: authority.session.deviceId,
           peerAccount: await this.profiles.accountFor(context.client, peer),
           installed,
         });
@@ -152,8 +176,34 @@ export class ViewOnceStore {
   private async create(context: Context, input: Record<string, unknown>) {
     keys(input, ['scope', 'peer', 'header']);
     const header = viewOnceHeader(input['header']);
+    return this.createPayload(
+      context,
+      header,
+      await digest(viewOnceHeaderBody(header)),
+    );
+  }
+
+  private async createProtected(
+    context: Context,
+    input: Record<string, unknown>,
+  ) {
+    keys(input, ['scope', 'peer', 'manifest']);
+    if (!this.protectedParent)
+      throw new AccountError(404, 'Protected view-once delivery unavailable.');
+    const manifest = protectedDirectOnceManifest(input['manifest']);
+    return this.createPayload(
+      context,
+      manifest,
+      await protectedDirectOnceHash(manifest),
+    );
+  }
+
+  private async createPayload(
+    context: Context,
+    header: DeliveryHeader,
+    hash: string,
+  ) {
     this.assertHeader(context, header);
-    const hash = await digest(viewOnceHeaderBody(header));
     const previous = await context.client.query<PayloadRow>(
       'SELECT * FROM hash_talk.view_once_payloads WHERE id=$1 FOR UPDATE',
       [header.id],
@@ -203,7 +253,7 @@ export class ViewOnceStore {
     return { offset: 0, ready: false };
   }
 
-  private assertHeader(context: Context, header: ViewOnceHeader): void {
+  private assertHeader(context: Context, header: DeliveryHeader): void {
     if (
       header.scope !== context.scope ||
       header.sender !== context.actor ||
@@ -310,8 +360,18 @@ export class ViewOnceStore {
         context.scope === 'private' ? 'message' : 'dm-message',
       ],
     );
-    if (result.rowCount !== 1)
-      throw new AccountError(410, 'This view-once message is unavailable.');
+    if (result.rowCount === 1) return;
+    if (
+      context.scope === 'private' &&
+      (await this.protectedParent?.exists(context.client, {
+        id,
+        hash,
+        sender: context.peer,
+        recipient: context.account,
+      }))
+    )
+      return;
+    throw new AccountError(410, 'This view-once message is unavailable.');
   }
 
   private async open(context: Context, input: Record<string, unknown>) {
@@ -334,8 +394,10 @@ export class ViewOnceStore {
       );
     if (row.consumed_at || !row.header)
       throw new AccountError(410, 'This view-once message was already opened.');
+    const linked = await this.linkedGrant(context, row);
     const result = {
       header: row.header,
+      ...(linked ? { linked } : {}),
       bytes: row.ciphertext.toString('base64'),
     };
     await context.client.query(
@@ -351,11 +413,41 @@ export class ViewOnceStore {
     const row = await this.row(context, uuid(input['id']));
     if (row.hash !== fingerprint(input['hash']))
       throw new AccountError(404, 'View-once message unavailable.');
+    const linked = await this.linkedGrant(context, row);
     return {
       consumed: row.consumed_at !== null,
       ready: row.ready && row.attached,
-      keyId: row.header?.key.keyId ?? null,
+      keyId: row.header?.version === 1 ? row.header.key.keyId : null,
+      ...(row.header?.version === 2
+        ? {
+            grants: [
+              ...row.header.bundle.grants.map(({ deviceId, keyHash }) => ({
+                deviceId,
+                keyHash,
+              })),
+              ...(linked
+                ? [
+                    {
+                      deviceId: linked.grant.body.targetDevice,
+                      keyHash: linked.grant.body.keyHash,
+                    },
+                  ]
+                : []),
+            ],
+            ...(linked ? { linked } : {}),
+          }
+        : {}),
     };
+  }
+  private linkedGrant(context: Context, row: PayloadRow) {
+    if (row.header?.version !== 2 || !this.linkedEphemerals)
+      return Promise.resolve(null);
+    return this.linkedEphemerals(context.client, {
+      kind: context.scope === 'private' ? 'private-once' : 'public-once',
+      id: row.id,
+      accountId: context.account,
+      deviceId: context.device,
+    });
   }
   clean(): Promise<unknown> {
     return this.contacts.withMaintenance((client) =>

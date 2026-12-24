@@ -1,3 +1,7 @@
+import {
+  addOpenMlsTestAssets,
+  openMlsWorkerInjection,
+} from './openmls-test-assets.ts';
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, unlink, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
@@ -21,13 +25,15 @@ const mime = new Map([
   ['.woff2', 'font/woff2'],
   ['.br', 'application/octet-stream'],
 ]);
+const recoveryCodeTest = process.env['OPENMLS_RECOVERY_TEST'] === '1';
 const files = new Map(
   await frontendAssets(root, {
     application: 'src/client/app/index.ts',
     recovery: 'src/client/recovery-return/page.ts',
-    defines: {},
+    defines: { OPENMLS_RECOVERY_TEST: recoveryCodeTest ? 'true' : 'false' },
   }),
 );
+if (recoveryCodeTest) await addOpenMlsTestAssets(root, files);
 function asset(name: string, bytes: Uint8Array): string {
   files.set(name, bytes);
   return `/${name}`;
@@ -40,7 +46,13 @@ async function bundleWorker(
     bundle: true,
     minify: true,
     charset: 'utf8',
-    define,
+    define: {
+      ...define,
+      OPENMLS_RECOVERY_TEST: recoveryCodeTest ? 'true' : 'false',
+    },
+    ...(recoveryCodeTest
+      ? { inject: [await openMlsWorkerInjection(root)] }
+      : {}),
     write: false,
     platform: 'browser',
     format: 'esm',
@@ -61,7 +73,7 @@ async function pruneGeneratedAssets(): Promise<void> {
       ? entry.name.slice(0, -3)
       : entry.name;
     if (
-      !/^(?:(?:app|i18n-catalog|emoji-catalog|language-start|source-document|phantom-probe|recovery-return|attachment-worker|voice-worklet)-[a-f0-9]{16}\.(?:js|css)|emoji-[a-f0-9]{16}\.json\.gz|source-[a-f0-9]{16}\.tar\.gz|matrix-crypto-18\.9\.0-source-[a-f0-9]{16}-\d{2}\.bin|libsodium-\d+\.\d+\.\d+-sources-[a-f0-9]{16}\.tar\.xz)$/u.test(
+      !/^(?:(?:app|i18n-catalog|emoji-catalog|language-start|source-document|phantom-probe|recovery-return|attachment-worker|voice-worklet)-[a-f0-9]{16}\.(?:js|css)|emoji-[a-f0-9]{16}\.json\.gz|source-[a-f0-9]{16}\.tar\.gz|matrix-crypto-18\.9\.0-source-[a-f0-9]{16}-\d{2}\.bin|openmls-(?:pilot|legacy)\.(?:js|wasm)|libsodium-\d+\.\d+\.\d+-sources-[a-f0-9]{16}\.tar\.xz)$/u.test(
         original,
       ) ||
       files.has(entry.name)

@@ -250,7 +250,13 @@ export class GroupMediaStore {
     });
   }
   /** Called within message admission; no filesystem work inside SQL. */
-  async admit(client: pg.PoolClient, packet: GroupPacket): Promise<void> {
+  async admit(
+    client: pg.PoolClient,
+    packet: Pick<
+      GroupPacket,
+      'groupId' | 'epoch' | 'id' | 'sender' | 'attachments'
+    >,
+  ): Promise<void> {
     await this.groups.writable(client, packet.groupId);
     for (const ref of packet.attachments ?? []) {
       const row = await this.row(client, ref.id);

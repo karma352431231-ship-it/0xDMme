@@ -1,3 +1,6 @@
+import { attachmentContent, contentRefs } from '../attachments/index.ts';
+import type { AttachmentRef } from '../attachments/index.ts';
+import type { StatusPacket } from './protocol.ts';
 import { AccountError, uuid } from '../account/index.ts';
 import { integer } from '../vault/index.ts';
 export {
@@ -11,11 +14,17 @@ export {
   verifyStatusPacket,
   verifyStatusEnvelope,
   statusRoom,
+  protectedStatusStatement,
+  protectedStatusGrantContext,
 } from './protocol.ts';
 export type {
   StatusPacket,
   StatusEnvelope,
   StatusRecipient,
+  ClassicalStatusPacket,
+  ClassicalStatusEnvelope,
+  ProtectedStatusPacket,
+  ProtectedStatusEnvelope,
 } from './protocol.ts';
 
 export const statusLifetime = 24 * 60 * 60 * 1000;
@@ -65,4 +74,17 @@ export function statusCanRead(input: {
   if (!statusIsActive(input)) return false;
   if (viewer === author) return true;
   return !input.blocked && input.audience.has(viewer);
+}
+
+export function statusContentRefs(
+  kind: StatusPacket['kind'],
+  text: string,
+): AttachmentRef[] | undefined {
+  if (!text.trim() || new TextEncoder().encode(text).length > 3_000_000)
+    throw new Error('Status empty or exceeds the permitted size.');
+  if (kind === 'text') return undefined;
+  const photo = attachmentContent(JSON.parse(text) as unknown);
+  if (!photo.image || photo.voice)
+    throw new Error('Statuses accept a photo or text.');
+  return contentRefs(photo);
 }

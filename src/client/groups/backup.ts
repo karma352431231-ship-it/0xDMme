@@ -7,6 +7,7 @@ import { groupEvent, groupEventHash } from '../../shared/groups/index.ts';
 import { attachmentContent } from '../../shared/attachments/index.ts';
 import type { VaultAccess, VaultAuthority } from '../vault-authority/index.ts';
 import type { VaultSync } from '../vault-sync/index.ts';
+import type { PilotGroups } from '../openmls-pilot/index.ts';
 import type { BackupRecord } from '../backup-records/index.ts';
 import { groupSnapshotHash, recordKey } from '../backup-records/index.ts';
 import { backupMessageApi } from '../message-api/index.ts';
@@ -39,13 +40,25 @@ interface ExportContext {
 export class GroupBackups {
   private readonly access: VaultAccess;
   private readonly identities: PeerIdentity;
+  private readonly protectedGroups: PilotGroups | undefined;
   private session: AccountSession | null = null;
-  constructor(access: VaultAccess, sync: VaultSync) {
+  constructor(
+    access: VaultAccess,
+    sync: VaultSync,
+    protectedGroups?: PilotGroups,
+  ) {
     this.access = access;
     this.identities = new PeerIdentity(sync);
+    this.protectedGroups = protectedGroups?.fork();
   }
   setSession(value: AccountSession | null): void {
-    if (value?.accountId !== this.session?.accountId) this.identities.clear();
+    if (
+      value?.accountId !== this.session?.accountId ||
+      value?.deviceId !== this.session?.deviceId
+    ) {
+      this.identities.clear();
+      this.protectedGroups?.clear();
+    }
     this.session = value;
   }
   async export(input: {
@@ -122,7 +135,15 @@ export class GroupBackups {
       c.api(op, payload),
     );
     try {
-      const context = { ...c, group, machine, identities: this.identities },
+      const context = {
+          ...c,
+          group,
+          machine,
+          identities: this.identities,
+          ...(this.protectedGroups
+            ? { protectedGroups: this.protectedGroups }
+            : {}),
+        },
         scope = { groupId: group.state.groupId, head: group.head };
       await readGroupPage(context, await c.api('group-profile', scope));
       let before: number | null = null;

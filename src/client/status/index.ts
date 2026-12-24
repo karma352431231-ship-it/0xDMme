@@ -1,3 +1,4 @@
+import type { PilotStatus } from '../openmls-pilot/index.ts';
 import {
   networkAvailable,
   networkOfflineEvent,
@@ -23,8 +24,12 @@ import type { AttachmentSelection } from '../attachments/index.ts';
 import { EmojiPicker, emojiIntoComposer, emojiText } from '../emoji/index.ts';
 import { StatusController } from './controller.ts';
 import type { StatusView } from './controller.ts';
-export function startStatus(access: VaultAccess, sync: VaultSync) {
-  const controller = new StatusController(access, sync),
+export function startStatus(
+  access: VaultAccess,
+  sync: VaultSync,
+  pilot?: PilotStatus,
+) {
+  const controller = new StatusController(access, sync, pilot),
     contacts = new Contacts(access),
     emoji = new EmojiPicker();
   let session: AccountSession | null = null,

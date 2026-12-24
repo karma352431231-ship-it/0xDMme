@@ -1,13 +1,11 @@
+import type { SocialMessagePacket } from '../../shared/social-dm/index.ts';
 import { AccountError } from '../../shared/account/index.ts';
 import {
   dmDeletionProof,
   verifyDmDeletion,
 } from '../../shared/dm-deletion/index.ts';
 import type { DmDeletionPacket } from '../../shared/dm-deletion/index.ts';
-import type {
-  MessageProof,
-  MessagePacket,
-} from '../../shared/messages/index.ts';
+import type { MessageProof } from '../../shared/messages/index.ts';
 import type { DirectoryEvent } from '../../shared/devices/index.ts';
 import type { ContactAuthority } from './contacts.ts';
 import type { SocialDmStore } from './social-dm.ts';
@@ -17,7 +15,7 @@ interface StoredMessage {
   hash: string;
   sender: string;
   recipient: string;
-  body: MessagePacket | DmDeletionPacket | null;
+  body: SocialMessagePacket | DmDeletionPacket | null;
   charge: number;
 }
 function ownTarget(
@@ -99,6 +97,11 @@ export class SocialMessageDeletion {
         "UPDATE hash_talk.social_media SET status='deleting',writer=NULL,sender_charge=0,recipient_charge=0 WHERE message_id=$1 AND status='accepted'",
         [id],
       );
+      if (row.body.version === 2 && row.body.viewOnce)
+        await context.client.query(
+          "DELETE FROM hash_talk.view_once_payloads WHERE id=$1 AND scope='public' AND sender_actor=$2 AND recipient_actor=$3",
+          [id, row.sender, row.recipient],
+        );
       await this.social.removalLimits(context, [row.sender, row.recipient]);
       await this.social.removed(context, [row.sender, row.recipient]);
     });

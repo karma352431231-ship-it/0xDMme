@@ -24,7 +24,7 @@ import type { GroupOncePayload } from '../group-view-once/index.ts';
 import { currentRecoveryKey } from '../message-recovery/index.ts';
 import { decodeDailyText } from '../../shared/daily/index.ts';
 import { groupQuota } from '../../shared/group-quota/index.ts';
-import { object, uuid } from '../../shared/account/index.ts';
+import { AccountError, object, uuid } from '../../shared/account/index.ts';
 import { canonical, digest } from '../../shared/devices/index.ts';
 import {
   attachmentContent,
@@ -58,6 +58,15 @@ import type {
 import { measureWork } from '../synchronization-diagnostics/index.ts';
 import { GroupCache, groupCacheScope } from './cache.ts';
 import type { GroupState } from './governance.ts';
+import { protectedGroupOncePayload } from '../openmls-pilot/index.ts';
+import type {
+  PilotGroups,
+  ProtectedGroupOncePayload,
+} from '../openmls-pilot/index.ts';
+import type { GroupHistoryHeader } from '../../shared/openmls-pilot/group-archive-message.ts';
+import { contentRefs } from '../../shared/attachments/index.ts';
+import { protectedGroupContext } from './protected-context.ts';
+import { encodeProtectedGroupContent } from './protected-content.ts';
 import { groupAttachmentApi } from './media.ts';
 export interface GroupDraft {
   id: string;
@@ -70,6 +79,7 @@ export interface GroupDraft {
   once?: {
     content: ViewOnceContent;
     payload?: GroupOncePayload;
+    protected?: ProtectedGroupOncePayload;
     batch: string[];
   };
   relation?: MessageRelation;
@@ -147,9 +157,144 @@ export async function composeGroup(input: {
   } satisfies GroupDraft);
   return id;
 }
+type ProtectedSendContext = Omit<SendContext, 'machine'> & {
+  protectedGroups: PilotGroups;
+};
+type GroupMediaSendContext = Pick<
+  SendContext,
+  'authority' | 'group' | 'api' | 'diagnostic'
+>;
+
+function protectedHeader(value: GroupDraft): GroupHistoryHeader {
+  return {
+    kind: value.kind,
+    ...(value.relation ? { relation: value.relation } : {}),
+    ...(value.kind === 'attachment'
+      ? { attachments: contentRefs(attachmentContent(JSON.parse(value.text))) }
+      : {}),
+  };
+}
+
+async function acceptedLegacyDraft(
+  c: ProtectedSendContext,
+  value: GroupDraft,
+): Promise<boolean> {
+  return Boolean(
+    value.packet &&
+    (await c.api('group-message-accepted', {
+      groupId: c.group.state.groupId,
+      head: c.group.head,
+      id: value.id,
+      hash: await digest(canonical(value.packet)),
+    })) === true,
+  );
+}
+
+async function sendProtectedDraft(
+  c: ProtectedSendContext,
+  context: ReturnType<typeof protectedGroupContext>,
+  entry: { cache: GroupCache; name: string; value: GroupDraft },
+) {
+  const { value, cache, name } = entry;
+  c.progress?.sending(value.id);
+  if (!(await acceptedLegacyDraft(c, value))) {
+    value.packet = null;
+    value.keys = null;
+    if (value.once) {
+      await sendProtectedOnceDraft(c, context, entry);
+    } else {
+      await c.protectedGroups.send({
+        ...context,
+        id: value.id,
+        async prepare() {
+          await transmitGroupMedia(c, entry);
+          return {
+            header: protectedHeader(value),
+            text: encodeProtectedGroupContent(value.text, {
+              sentAt: Date.now(),
+              ...messageContentFormat(value.contentFormat),
+            }),
+          };
+        },
+      });
+    }
+  }
+  traceSend('accepted', value.id);
+  await cache.remove(name);
+  c.progress?.accepted(value.id);
+}
+
+async function sendProtectedOnceDraft(
+  c: ProtectedSendContext,
+  context: ReturnType<typeof protectedGroupContext>,
+  entry: { cache: GroupCache; name: string; value: GroupDraft },
+) {
+  const { value, cache, name } = entry;
+  const once = value.once!;
+  if (once.payload) {
+    try {
+      await c.api('view-once-cancel', {
+        scope: 'group',
+        peer: c.group.state.groupId,
+        id: value.id,
+        hash: decodeDailyText(once.payload.text).viewOnce!.hash,
+      });
+    } catch (error) {
+      if (!(error instanceof AccountError) || error.status !== 410) throw error;
+    }
+    delete once.payload;
+  }
+  await c.protectedGroups.sendOnce(
+    context,
+    {
+      id: value.id,
+      content: once.content,
+      ...(once.protected ? { previous: once.protected } : {}),
+      api: c.api,
+      async save(payload) {
+        once.protected = payload;
+        await cache.put(name, value);
+      },
+    },
+    (text) =>
+      encodeProtectedGroupContent(text, {
+        sentAt: Date.now(),
+        contentFormat: 'daily',
+      }),
+  );
+}
+
+/** The normal group outbox keeps its drafts and media transfer behavior; the protected service owns the MLS publication checkpoint. */
+async function sendProtectedGroupPending(
+  c: ProtectedSendContext,
+): Promise<void> {
+  const cache = new GroupCache(
+    c.authority,
+    c.group.state.groupId,
+    c.diagnostic,
+  );
+  const drafts = (await outboxDrafts(cache)).sort(
+    (a, b) => (a.value.order ?? 0) - (b.value.order ?? 0),
+  );
+  if (!drafts.length) return;
+  const context = protectedGroupContext(c, true);
+  for (const draft of drafts) {
+    resumeGroupSendDiagnostic(draft.value.id);
+    traceOutboxDispatch(draft.value.id, c.diagnostic);
+    await sendProtectedDraft(c, context, { cache, ...draft });
+  }
+}
+
 /** Sends the group's drafts in admission order. The participant directories
  * are read once for the batch, when the first draft needs encryption. */
-export async function sendGroupPending(c: SendContext): Promise<void> {
+export async function sendGroupPending(
+  c: SendContext | ProtectedSendContext,
+): Promise<void> {
+  if ('protectedGroups' in c) return sendProtectedGroupPending(c);
+  return sendLegacyGroupPending(c);
+}
+
+async function sendLegacyGroupPending(c: SendContext): Promise<void> {
   const cache = new GroupCache(
     c.authority,
     c.group.state.groupId,
@@ -403,7 +548,7 @@ function currentPacket(value: GroupDraft, c: SendContext): boolean {
   );
 }
 async function transmitGroupMedia(
-  c: SendContext,
+  c: GroupMediaSendContext,
   entry: { cache: GroupCache; name: string; value: GroupDraft },
 ): Promise<void> {
   if (entry.value.kind !== 'attachment') return;
@@ -413,7 +558,7 @@ async function transmitGroupMedia(
   traceSend('transfer-complete', entry.value.id);
 }
 async function uploadGroupDraft(
-  c: SendContext,
+  c: GroupMediaSendContext,
   entry: { cache: GroupCache; name: string; value: GroupDraft },
 ): Promise<void> {
   const { value, cache, name } = entry;
@@ -496,6 +641,9 @@ function parseOnce(input: unknown): NonNullable<GroupDraft['once']> {
     ...(d['payload'] === undefined
       ? {}
       : { payload: groupOncePayload(d['payload']) }),
+    ...(d['protected'] === undefined
+      ? {}
+      : { protected: protectedGroupOncePayload(d['protected']) }),
   };
 }
 export async function composeGroupOnce(input: {

@@ -223,7 +223,8 @@ const profileContent = t('html.148d3089e900', [
   settingsSection({
     id: 'devices',
     title: t('Connected devices'),
-    content: '<div data-device-settings></div>',
+    content:
+      '<div data-device-settings></div><div data-recovery-code-settings></div>',
   }),
   settingsSection({
     id: 'vault',

@@ -9,6 +9,9 @@ import { readAccountBody } from './http-body.ts';
 const messageBodyBudgets = new Map<string, number>([
   ['view-once-part', 280000],
   ['view-once-create', 8192],
+  ['view-once-protected-create', 160 * 1024],
+  ['view-once-group-reserve', 48 * 1024],
+  ['view-once-group-grant', 160 * 1024],
   // Thirty-two signed ID/hash receipts exceed the default 4 KiB envelope.
   ['backup-ack', 8192],
   ['dm-attachment-part', 360000],

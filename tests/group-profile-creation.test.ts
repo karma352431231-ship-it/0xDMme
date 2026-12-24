@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GroupCache } from '../src/client/groups/cache.ts';
+import { GroupAdmissions } from '../src/client/groups/admission.ts';
+import {
+  createGroupEvent,
+  changeGroupEvent,
+} from '../src/client/groups/transitions.ts';
+import { decodeProtectedGroupContent } from '../src/client/groups/protected-content.ts';
+import { PilotGroups } from '../src/client/openmls-pilot/index.ts';
+import { groupEventHash } from '../src/shared/groups/index.ts';
 import { GroupCatalog } from '../src/client/groups/catalog.ts';
 import { GroupController } from '../src/client/groups/controller.ts';
 import { GroupGovernance } from '../src/client/groups/governance.ts';
@@ -140,4 +148,99 @@ await test('description reads current private cache with its optimistic revision
     state: { groupId: crypto.randomUUID() },
   });
   assert.deepEqual(result, { description: 'Cached', sequence: 8 });
+});
+
+await test('confirmed direct admission announces current profile to the new membership before returning', async (t) => {
+  const owner = await groupParticipant(),
+    groupId = crypto.randomUUID(),
+    original = await createGroupEvent(owner.authority, groupId),
+    target = crypto.randomUUID(),
+    state = await changeGroupEvent({
+      authority: owner.authority,
+      state: original,
+      kind: 'add',
+      target,
+    }),
+    profile = creationProfile('Synthetic', {
+      description: 'Current description',
+    });
+  const access: VaultAccess = {
+    withVault: (_offline, work) => work(owner.authority),
+    withLocalVault: (_locator, work) => work(owner.authority),
+  };
+  const records = new Map<string, unknown>([
+    ['profile', { ...profile, epoch: 1, sequence: 1 }],
+  ]);
+  t.mock.method(PeerIdentity.prototype, 'load', () => Promise.resolve());
+  t.mock.method(PeerIdentity.prototype, 'save', () => Promise.resolve());
+  t.mock.method(GroupAdmissions.prototype, 'add', async () => ({
+    state,
+    head: await groupEventHash(state),
+  }));
+  t.mock.method(GroupCache.prototype, 'get', (name: string) =>
+    Promise.resolve(records.get(name) ?? null),
+  );
+  t.mock.method(GroupCache.prototype, 'put', (name: string, value: unknown) => {
+    records.set(name, value);
+    return Promise.resolve();
+  });
+  t.mock.method(GroupCache.prototype, 'page', () =>
+    Promise.resolve({
+      items: [...records]
+        .filter(([name]) => name.startsWith('outbox:'))
+        .map(([name, value]) => ({ name, value })),
+      next: null,
+    }),
+  );
+  t.mock.method(GroupCache.prototype, 'remove', (name: string) => {
+    records.delete(name);
+    return Promise.resolve();
+  });
+  const unexpected = () =>
+    Promise.reject(new Error('Unexpected cryptographic transport'));
+  const groups = new PilotGroups(
+    { runtime: unexpected, request: unexpected, publish: unexpected },
+    { activate: unexpected },
+  );
+  const send = t.mock.method(
+    groups,
+    'send',
+    async (input: Parameters<PilotGroups['send']>[0]) => {
+      assert.equal(input.group.epoch, 2);
+      assert.equal(
+        input.group.members.some((member) => member.accountId === target),
+        true,
+      );
+      const content = await input.prepare!();
+      assert.equal(content.header.kind, 'profile');
+      assert.deepEqual(
+        JSON.parse(decodeProtectedGroupContent(content.text).text),
+        profile,
+      );
+      return { id: input.id, hash: 'a'.repeat(64), live: true };
+    },
+  );
+  const controller = new GroupController(
+    access,
+    new VaultSync(access),
+    () => false,
+    { protectedGroups: groups },
+  );
+  controller.setSession({ ...owner.authority.session } as Parameters<
+    GroupController['setSession']
+  >[0]);
+  controller.selected = { state: original } as GroupSummary;
+  await controller.admission('add', target);
+  assert.equal(send.mock.callCount(), 1);
+  assert.equal(records.size, 1);
+  send.mock.mockImplementation(() =>
+    Promise.reject(new Error('Transport interrupted')),
+  );
+  await controller.admission('add', target);
+  assert.equal(send.mock.callCount(), 2);
+  assert.equal(controller.warning, 'Group update pending');
+  assert.equal(
+    [...records.keys()].filter((name) => name.startsWith('outbox:')).length,
+    1,
+  );
 });

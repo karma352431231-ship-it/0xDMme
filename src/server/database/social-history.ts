@@ -1,3 +1,4 @@
+import type { SocialMessagePacket } from '../../shared/social-dm/index.ts';
 import type { DmDeletionPacket } from '../../shared/dm-deletion/index.ts';
 import { SocialCleanupAuthority } from './social-cleanup-authority.ts';
 import { SocialReadReceipts } from './social-read-receipts.ts';
@@ -28,6 +29,16 @@ export interface SocialSnapshot {
   profile: string;
 }
 export class SocialHistoryStore {
+  private protectedCleanup?: (
+    client: pg.PoolClient,
+    profile: string,
+    id: string,
+  ) => Promise<void>;
+  setProtectedCleanup(
+    cleanup: NonNullable<SocialHistoryStore['protectedCleanup']>,
+  ): void {
+    this.protectedCleanup = cleanup;
+  }
   readonly reads: SocialReadReceipts;
   private readonly social: SocialDmStore;
   private readonly profiles: PublicProfileStore;
@@ -124,7 +135,7 @@ export class SocialHistoryStore {
         id: string;
         hash: string;
         sequence: string;
-        body: MessagePacket | DmDeletionPacket;
+        body: SocialMessagePacket | DmDeletionPacket;
         received: boolean;
       }>(
         `WITH bounded AS (
@@ -135,7 +146,7 @@ export class SocialHistoryStore {
       ), candidates AS (
         SELECT id,hash,sequence,body,EXISTS(SELECT 1 FROM hash_talk.social_receipts r WHERE r.message_id=m.id AND r.profile_id=$1 AND r.device_id=$5 AND r.received) AS received,sum(charge) OVER(ORDER BY sequence) AS total,row_number() OVER(ORDER BY sequence) AS position
         FROM bounded m
-      ) SELECT id,hash,sequence::text,body,received FROM candidates WHERE total<=8000000 OR position=1 ORDER BY sequence LIMIT 16`,
+      ) SELECT id,hash,sequence::text,body,received FROM candidates WHERE total<=8000000 OR position=1 ORDER BY candidates.sequence LIMIT 16`,
         [
           context.actor.id,
           input.after,
@@ -172,7 +183,9 @@ export class SocialHistoryStore {
           rows.rows
             .filter(
               (row): row is typeof row & { body: MessagePacket } =>
-                row.body.kind !== 'deleted' && canRead(row),
+                row.body.kind !== 'deleted' &&
+                row.body.version === 1 &&
+                canRead(row),
             )
             .flatMap((r) =>
               r.body.archives
@@ -226,7 +239,7 @@ export class SocialHistoryStore {
       hash: string;
       sender: string;
       recipient: string;
-      body: MessagePacket | DmDeletionPacket | null;
+      body: SocialMessagePacket | DmDeletionPacket | null;
     }>(
       "SELECT hash,sender,recipient,body FROM hash_talk.social_messages WHERE id=$1 AND (sender=$2 OR recipient=$2) AND NOT EXISTS(SELECT 1 FROM hash_talk.personal_removals r WHERE r.account_id=$3 AND r.kind='dm-message' AND r.id=$1)",
       [id, actor.id, account],
@@ -304,6 +317,11 @@ export class SocialHistoryStore {
     item: BackupTarget,
   ): Promise<number> {
     const row = await this.validateCleanup(c, account, item);
+    await this.protectedCleanup?.(c, row.actor, item.id);
+    await c.query(
+      `DELETE FROM hash_talk.view_once_payloads v WHERE v.id=$1 AND v.scope='public' AND v.recipient_actor=$2 AND EXISTS(SELECT 1 FROM hash_talk.social_messages m WHERE m.id=v.id AND m.body->>'version'='2' AND m.body ? 'viewOnce')`,
+      [item.id, row.actor],
+    );
     await c.query(
       'UPDATE hash_talk.social_messages SET sender_charge=CASE WHEN sender=$2 THEN 0 ELSE sender_charge END,recipient_charge=CASE WHEN recipient=$2 THEN 0 ELSE recipient_charge END WHERE id=$1',
       [item.id, row.actor],

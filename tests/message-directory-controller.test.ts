@@ -112,6 +112,33 @@ for (const phase of ['contacts', 'archive', 'prepare'] as const)
     assert.equal(f.publications(), 0);
   });
 
+await test('a contact missing from the complete approved list is reported; a partial or offline list reports none', async () => {
+  const f = fixture();
+  const lists: { known: string[]; approved: string[]; complete: boolean }[] =
+    [];
+  let cleared = 0;
+  f.sources.availability = {
+    listed: ({ known, approved, complete }) =>
+      lists.push({ known: [...known], approved: [...approved], complete }),
+    clear: () => cleared++,
+  };
+  f.sources.contacts.list = () =>
+    Promise.resolve({ items: [peer('1')], blocks: [], next: 'next' });
+  await f.directory.refresh();
+  f.sources.contacts.list = () =>
+    Promise.resolve({ items: [], blocks: [], next: null });
+  await f.directory.refresh(false, false);
+  await f.directory.refresh(true);
+  await f.directory.refresh();
+  assert.deepEqual(lists, [
+    { known: [], approved: ['1'], complete: false },
+    { known: ['1'], approved: [], complete: false },
+    { known: ['1'], approved: [], complete: true },
+  ]);
+  f.directory.clear();
+  assert.equal(cleared, 1);
+});
+
 await test('foreground directory work retains its priority across agenda, approved peers and archived history', async () => {
   const f = fixture();
   const phases: string[] = [];

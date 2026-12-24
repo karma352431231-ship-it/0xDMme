@@ -1,5 +1,66 @@
 /** Authored app text. Tuple order: English, Simplified Chinese. */
 export const catalog: Record<string, readonly [string, string]> = {
+  'Step 1 of 2 · Privacy settings': [
+    'Step 1 of 2 · Privacy settings',
+    '第 1 步（共 2 步）· 隐私设置',
+  ],
+  'Step 2 of 2 · Save your recovery code': [
+    'Step 2 of 2 · Save your recovery code',
+    '第 2 步（共 2 步）· 保存恢复码',
+  ],
+  'Recovery code': ['Recovery code', '恢复码'],
+  'Restore message history': ['Restore message history', '恢复消息历史记录'],
+  'Restore messages': ['Restore messages', '恢复消息'],
+  'Message history restored.': [
+    'Message history restored.',
+    '消息历史记录已恢复。',
+  ],
+  'Open a conversation to finish messaging setup.': [
+    'Open a conversation to finish messaging setup.',
+    '打开一个对话以完成消息设置。',
+  ],
+  'Could not recover your messages. Check the code and try again.': [
+    'Could not recover your messages. Check the code and try again.',
+    '无法恢复消息。请检查恢复码后重试。',
+  ],
+  'Set up recovery code': ['Set up recovery code', '设置恢复码'],
+  'Replace recovery code': ['Replace recovery code', '更换恢复码'],
+  'Save your new recovery code': [
+    'Save your new recovery code',
+    '保存新的恢复码',
+  ],
+  'Save recovery code': ['Save recovery code', '保存恢复码'],
+  'I saved this recovery code.': [
+    'I saved this recovery code.',
+    '我已保存此恢复码。',
+  ],
+  'Recovery code saved.': ['Recovery code saved.', '恢复码已保存。'],
+  'Recovery code settings are unavailable.': [
+    'Recovery code settings are unavailable.',
+    '无法使用恢复码设置。',
+  ],
+  'Could not open recovery code settings.': [
+    'Could not open recovery code settings.',
+    '无法打开恢复码设置。',
+  ],
+  'Could not save the code. Keep it and try again.': [
+    'Could not save the code. Keep it and try again.',
+    '无法保存恢复码。请保留此恢复码后重试。',
+  ],
+  'Could not confirm the change. Keep both codes and try again.': [
+    'Could not confirm the change. Keep both codes and try again.',
+    '无法确认更换结果。请保留两个恢复码后重试。',
+  ],
+  'After you save the new code, it replaces the previous one. Your account and message history stay the same. Keep your current code until the change is confirmed.':
+    [
+      'After you save the new code, it replaces the previous one. Your account and message history stay the same. Keep your current code until the change is confirmed.',
+      '保存新恢复码后，它将替代旧恢复码。你的账号和消息历史保持不变。请在确认更换之前保留当前恢复码。',
+    ],
+  'If you lose every authorized device, you will need this code and your wallet to recover your messages. Store the code somewhere safe.':
+    [
+      'If you lose every authorized device, you will need this code and your wallet to recover your messages. Store the code somewhere safe.',
+      '如果所有已授权设备都丢失，你需要用此恢复码和钱包来恢复消息。请妥善保管此恢复码。',
+    ],
   'Create public profile': ['Create public profile', '创建公开个人资料'],
   'Not now': ['Not now', '暂时不用'],
 
@@ -8469,6 +8530,10 @@ export const catalog: Record<string, readonly [string, string]> = {
   'Contact unavailable for this operation.': [
     'Contact unavailable for this operation.',
     '此操作无法使用该联系人。',
+  ],
+  'This contact is no longer available.': [
+    'This contact is no longer available.',
+    '此联系人已不可用。',
   ],
   'Contact has no current consent.': [
     'Contact has no current consent.',

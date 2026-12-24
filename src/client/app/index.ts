@@ -79,6 +79,10 @@ import { publicActivityReader, startActivity } from '../activity/index.ts';
 import { ExternalMediaConsent } from '../external-media/index.ts';
 import { setStickerPrivacy } from '../stickers/index.ts';
 import { startAccountSettings } from './account-settings.ts';
+import {
+  mountOpenMlsRecovery,
+  startOpenMlsRecovery,
+} from './openmls-recovery.ts';
 import type { PageKey } from './pages.ts';
 import { mountLanguageSettings, startLanguage } from '../language/index.ts';
 import { SessionBoot } from './session-boot.ts';
@@ -226,7 +230,15 @@ const calls = startCalls({
     },
   },
 });
+const openMls = startOpenMlsRecovery(devices, () => account.confirmWallet());
 const backups = startBackups(devices, vault.sync, playback, {
+  ...(openMls
+    ? {
+        protectedGroups: openMls.groups,
+        protectedText: openMls.conversations,
+        protection: openMls.backupProtection,
+      }
+    : {}),
   reminder: () => account.backupReminder(),
   confirmWallet: () => account.confirmWallet(),
   profile: () => account.backupProfile(),
@@ -240,11 +252,14 @@ const contacts = startContacts(devices, vault.sync, {
 const contactEditorHost = document.getElementById('contact-editor-host');
 if (contactEditorHost) contacts.mountEditor(contactEditorHost);
 bindContactShortcuts(document, () => contacts.addContact());
-const statuses = startStatus(devices, vault.sync);
+const statuses = startStatus(devices, vault.sync, openMls?.status);
 const representatives = startRepresentatives(devices, vault.sync, (message) =>
   account.signStatement(message),
 );
 const messages = startMessages(devices, vault.sync, {
+  ...(openMls
+    ? { protectedText: openMls.conversations, protectedGroups: openMls.groups }
+    : {}),
   externalMedia,
   calls,
   playback,
@@ -323,7 +338,9 @@ const accountStickers = startAccountStickers({
   perform: (operation, payload) =>
     publicProfiles.stickerPort(operation, payload),
 });
+const recoveryCodes = openMls?.settings;
 const accountSettings = startAccountSettings({
+  ...(recoveryCodes ? { recoveryCode: recoveryCodes } : {}),
   languageBlocked: interruptionReason,
   access: devices,
   sync: vault.sync,
@@ -356,6 +373,19 @@ const accountWallets = startAccountWallets({
   withAnotherWallet: (work) => account.withAnotherWallet(work),
   confirmWallet: () => account.confirmWallet(),
 });
+function renderAccountShell(session: AccountSession | null): void {
+  const shell = document.getElementById('app-shell');
+  if (!shell) return;
+  shell.dataset['account'] = session ? 'connected' : 'guest';
+  if (!session) shell.dataset['chatOpen'] = 'false';
+}
+function renderAccountLabel(session: AccountSession | null): void {
+  const label = document.getElementById('account-label');
+  if (label)
+    label.textContent = session
+      ? session.name || t('Account connected')
+      : t('No account connected');
+}
 const account = startAccount({
   mobileOpening: true,
   deviceKeysLost: () => devices.keysLost(),
@@ -371,12 +401,9 @@ const account = startAccount({
     navigationVisits.setSession(session);
     connectedAccount = session;
     sessionBoot.setSession(session);
-    const shell = document.getElementById('app-shell');
-    if (shell) {
-      shell.dataset['account'] = session ? 'connected' : 'guest';
-      if (!session) shell.dataset['chatOpen'] = 'false';
-    }
+    renderAccountShell(session);
     devices.setSession(session);
+    openMls?.linkedHistory.setSession(session);
     vault.setSession(session);
     externalMedia.setSession(session);
     backups.setSession(session);
@@ -395,11 +422,7 @@ const account = startAccount({
     if (!session) sessionExtrasFor = '';
     panels?.sessionChanged();
     connection();
-    const label = document.getElementById('account-label');
-    if (label)
-      label.textContent = session
-        ? session.name || t('Account connected')
-        : t('No account connected');
+    renderAccountLabel(session);
     if (profileSessionChanged(currentPage, profileAuthenticated, !!session)) {
       currentPage = '';
       route();
@@ -647,6 +670,7 @@ function mountProfileSettings(content: HTMLElement): void {
     '[data-device-settings]',
   );
   if (deviceSettings) devices.mount(deviceSettings);
+  mountOpenMlsRecovery(content, recoveryCodes);
   const walletSettings = content.querySelector<HTMLElement>(
     '[data-wallet-settings]',
   );

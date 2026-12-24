@@ -14,6 +14,7 @@ import type { VaultSync } from '../vault-sync/index.ts';
 import { Messages } from '../messages/index.ts';
 import type { MessageView, MessageItem } from '../messages/index.ts';
 import { BackupReader, BackupWriter } from '../backup-archive/index.ts';
+import type { BackupKeyProtection } from '../backup-archive/index.ts';
 import type { BackupRecord } from '../backup-records/index.ts';
 import { cleanPersonal } from '../personal-removals/index.ts';
 import { notifyMessageControls } from '../message-controls/index.ts';
@@ -21,6 +22,12 @@ import { historyPage, importHistory } from '../local-history/index.ts';
 import { localGet, localPut } from '../message-storage/index.ts';
 import { SocialBackups } from '../social-backups/index.ts';
 import { GroupBackups } from '../groups/index.ts';
+import type {
+  PilotGroups,
+  PilotConversations,
+} from '../openmls-pilot/index.ts';
+import type { ProtectedBackupItem } from '../../shared/openmls-pilot/backup.ts';
+import { protectedMessageView } from '../messages/index.ts';
 export interface BackupChoice {
   type: 'vault' | 'message';
   id: string;
@@ -28,6 +35,7 @@ export interface BackupChoice {
   bytes: number;
   hash: string;
   item?: MessageItem;
+  protectedItem?: ProtectedBackupItem;
 }
 export class Backups {
   private readonly access: VaultAccess;
@@ -35,6 +43,9 @@ export class Backups {
   private readonly messages: Messages;
   private readonly groups: GroupBackups;
   private readonly social: SocialBackups;
+  private readonly protection: BackupKeyProtection | undefined;
+  private readonly conversations: PilotConversations | undefined;
+  private protectedAfter: string | null = null;
   private session: AccountSession | null = null;
   private generation = 0;
   private after: number | null = 0;
@@ -51,12 +62,25 @@ export class Backups {
     access: VaultAccess,
     sync: VaultSync,
     profile: () => string | null = () => null,
+    protectedMessaging: {
+      groups?: PilotGroups | undefined;
+      protection?: BackupKeyProtection | undefined;
+      conversations?: PilotConversations | undefined;
+    } = {},
   ) {
     this.access = access;
     this.sync = sync;
     this.profile = profile;
-    this.messages = new Messages(access, sync, () => {});
-    this.groups = new GroupBackups(access, sync);
+    this.conversations = protectedMessaging.conversations?.fork();
+    this.protectedAfter = this.conversations ? '0' : null;
+    this.messages = new Messages(
+      access,
+      sync,
+      () => {},
+      this.conversations ? { protectedText: this.conversations } : {},
+    );
+    this.groups = new GroupBackups(access, sync, protectedMessaging.groups);
+    this.protection = protectedMessaging.protection;
     this.social = new SocialBackups(access, sync);
   }
   private sameIdentity(session: AccountSession | null): boolean {
@@ -70,6 +94,7 @@ export class Backups {
       this.cancel();
       this.choices.clear();
       this.after = 0;
+      this.protectedAfter = this.conversations ? '0' : null;
       this.priorCleanup.clear();
     } else if (session?.csrf !== this.session?.csrf) this.generation++;
     this.session = session;
@@ -101,7 +126,9 @@ export class Backups {
     return [...this.choices.values()];
   }
   get more(): boolean {
-    return this.after !== null || !this.sync.complete;
+    return (
+      this.after !== null || this.protectedAfter !== null || !this.sync.complete
+    );
   }
   get file(): Blob | null {
     return this.generated;
@@ -155,17 +182,38 @@ export class Backups {
         hash: await commitHash(entry.commit),
       });
     }
-    if (this.after === null) return;
-    const page = await this.messages.backupPage(
-      this.after,
-      this.discoverySnapshot,
+    if (this.after !== null) {
+      const page = await this.messages.backupPage(
+        this.after,
+        this.discoverySnapshot,
+      );
+      guard();
+      for (const item of page.items)
+        this.choose(this.messageChoice(item, this.session.accountId));
+      this.after = page.next;
+    }
+    await this.discoverProtected(guard);
+  }
+  private async discoverProtected(guard: () => void) {
+    const after = this.protectedAfter,
+      pilot = this.conversations,
+      session = this.session;
+    if (after === null || !pilot || !session) return;
+    const page = await this.access.withVault(false, (authority) =>
+      pilot.backupPage(authority, after, AbortSignal.timeout(45000)),
     );
     guard();
     for (const item of page.items)
-      this.choose(this.messageChoice(item, this.session.accountId));
-    this.after = page.next;
+      this.choose({
+        ...this.messageChoice(item, session.accountId),
+        protectedItem: item,
+      });
+    this.protectedAfter = page.next;
   }
-  private messageChoice(item: MessageItem, account: string): BackupChoice {
+  private messageChoice(
+    item: MessageItem | ProtectedBackupItem,
+    account: string,
+  ): BackupChoice {
     const names = {
       attachment: t('Photo/file'),
       profile: t('Shared profile'),
@@ -175,7 +223,7 @@ export class Backups {
       type: 'message',
       id: item.id,
       hash: item.hash,
-      item,
+      ...('bytes' in item ? {} : { item }),
       label: t('{0} · #{1} · {2}', [
         item.relation
           ? item.relation.type === 'edit'
@@ -187,7 +235,12 @@ export class Backups {
         item.sequence,
         item.sender === account ? t('sent') : t('received'),
       ]),
-      bytes: item.kind === 'profile' ? 4_100_000 : 16_384,
+      bytes:
+        'bytes' in item
+          ? item.bytes
+          : item.kind === 'profile'
+            ? 4_100_000
+            : 16_384,
     };
   }
   private choose(choice: BackupChoice): void {
@@ -208,7 +261,9 @@ export class Backups {
     const selected = this.list().filter((row) =>
       ids.has(`${row.type}:${row.id}`),
     );
-    const writer = await this.authority((a) => BackupWriter.create(a));
+    const writer = await this.authority((a) =>
+      BackupWriter.create(a, this.protection),
+    );
     this.writer = writer;
     const omitted: string[] = [];
     let included: number;
@@ -278,7 +333,12 @@ export class Backups {
       c.guard();
       let row: BackupRecord;
       try {
-        row = await this.record(choice, views.get(choice.id));
+        row = await this.record(
+          choice,
+          choice.protectedItem
+            ? await this.readProtected(choice.protectedItem)
+            : views.get(choice.id),
+        );
         c.guard();
       } catch {
         c.guard();
@@ -391,6 +451,7 @@ export class Backups {
     const guard = this.guard();
     this.choices.clear();
     this.after = 0;
+    this.protectedAfter = this.conversations ? '0' : null;
     await this.discoverPeers(guard);
     this.discoverySnapshot = await this.messages.backupSnapshot();
     do {
@@ -402,6 +463,19 @@ export class Backups {
       true,
       true,
     );
+  }
+  private async readProtected(item: ProtectedBackupItem): Promise<MessageView> {
+    const page = await this.messages.protectedHistory(
+      item.peer,
+      null,
+      AbortSignal.timeout(45000),
+      item.id,
+    );
+    const view = page.items.find(
+      (row) => row.id === item.id && row.hash === item.hash,
+    );
+    if (!view) throw new Error('Protected backup message unavailable.');
+    return protectedMessageView(view);
   }
   private async record(
     choice: BackupChoice,
@@ -418,7 +492,8 @@ export class Backups {
         value: await this.sync.open(choice.id),
       };
     }
-    if (!choice.item) throw new Error('Message missing.');
+    const source = choice.item ?? choice.protectedItem;
+    if (!source) throw new Error('Message missing.');
     if (!view) throw new Error('Message unavailable.');
     return {
       type: 'message',
@@ -427,7 +502,7 @@ export class Backups {
       peer: view.peer,
       own: view.own,
       kind: view.kind,
-      sequence: view.sequence ?? choice.item.sequence,
+      sequence: view.sequence ?? source.sequence,
       ...(this.peers.has(view.peer)
         ? { participant: this.peers.get(view.peer)! }
         : {}),
@@ -466,7 +541,13 @@ export class Backups {
       let bytes: Uint8Array<ArrayBuffer>;
       try {
         bytes = await this.messages.backupMedia(
-          { ...c.row, state: t('Export') },
+          {
+            ...c.row,
+            state: t('Export'),
+            ...(c.choice.protectedItem
+              ? { transport: 'openmls' as const }
+              : {}),
+          },
           thumbnail,
         );
         c.guard();
@@ -497,7 +578,7 @@ export class Backups {
     this.reader = null;
     const guard = this.guard();
     const reader = await this.authority((a) =>
-      BackupReader.open(a, file, guard),
+      BackupReader.open(a, file, guard, this.protection),
     );
     guard();
     try {

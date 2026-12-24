@@ -1,3 +1,4 @@
+import type { BackupKeyProtection } from '../backup-archive/index.ts';
 import { t, translatedError } from '../../shared/i18n/index.ts';
 import type { VoicePlayback } from '../voice-playback/index.ts';
 import type { AccountSession } from '../../shared/account/index.ts';
@@ -14,9 +15,16 @@ export function startBackups(
     reminder: () => boolean;
     confirmWallet: () => void;
     profile: () => string | null;
+    protectedGroups?: import('../openmls-pilot/index.ts').PilotGroups;
+    protection?: BackupKeyProtection;
+    protectedText?: import('../openmls-pilot/index.ts').PilotConversations;
   },
 ) {
-  const controller = new Backups(access, sync, options.profile);
+  const controller = new Backups(access, sync, options.profile, {
+    groups: options.protectedGroups,
+    protection: options.protection,
+    conversations: options.protectedText,
+  });
   let mounted: HTMLElement | null = null,
     busy = false,
     armed = false,

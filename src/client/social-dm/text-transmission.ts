@@ -25,8 +25,8 @@ export async function transmitSocialText(
   context: SocialContext,
   input: TextTransmission,
 ): Promise<void> {
-  const { authority, api, machine } = context;
-  let packet = input.packet;
+  const { api } = context;
+  const packet = input.packet;
   if (
     packet &&
     (await api('accepted', {
@@ -35,6 +35,28 @@ export async function transmitSocialText(
     }))
   )
     return;
+  if (context.protected) {
+    if (input.viewOnce)
+      throw new Error('Protected handle view-once is unavailable.');
+    const recipient = await readSocialDirectory(api, input.peer);
+    await context.protected.send({
+      id: input.id,
+      peer: input.peer,
+      peerHistory: recipient.events,
+      text: input.text,
+      ...(input.relation ? { relation: input.relation } : {}),
+    });
+    return;
+  }
+  await transmitLegacyText(context, { ...input, packet });
+}
+
+async function transmitLegacyText(
+  context: SocialContext,
+  input: TextTransmission,
+): Promise<void> {
+  const { authority, api, machine } = context;
+  let packet = input.packet;
   const peer = await measureSend(
     'recipient-verify',
     () => sendPeer(context, input.peer),

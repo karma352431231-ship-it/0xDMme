@@ -136,6 +136,8 @@ export function updateChatComposer(
     recording: boolean;
     attachment: boolean;
     textSendBlocked?: boolean | undefined;
+    /** The recipient can no longer receive anything; a kept draft stays visible. */
+    unavailable?: boolean;
   },
 ): void {
   if (!form) return;
@@ -152,7 +154,7 @@ export function updateChatComposer(
   if (clear) clear.hidden = !input.attachment;
   // Draft typing is local. Keep the keyboard/focus during background sync;
   // sending and media actions remain blocked until the verified history opens.
-  if (text) text.disabled = input.recording;
+  if (text) text.disabled = input.recording || !!input.unavailable;
   form
     .querySelectorAll<HTMLButtonElement>(
       '[data-chat-attachment], [data-message-emoji], [data-group-emoji], [data-public-emoji], [data-attachment-kind], [data-compose-camera], [data-view-once]',

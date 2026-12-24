@@ -362,6 +362,26 @@ await test('an invalidated retained opening falls back to verification and resto
   ]);
 });
 
+await test('an opening interrupted by a removal or account recheck stays silent; session changes, denials and real failures are reported', async (t) => {
+  const f = fixture(t);
+  for (const origin of ['removal', 'authorization'] as const) {
+    await f.sync.open(() => Promise.reject(new WorkInterruption(origin)));
+    assert.deepEqual(f.notices, [], origin);
+    assert.equal(f.sync.failed, true, origin);
+  }
+  const denied = new AccountError(403, 'Access denied.');
+  denied.cause = new WorkInterruption('authorization');
+  const failures = [
+    new WorkInterruption('session'),
+    denied,
+    new Error('Could not connect to the server.'),
+  ];
+  for (const [index, failure] of failures.entries()) {
+    await f.sync.open(() => Promise.reject(failure));
+    assert.equal(f.notices.length, index + 1, failure.message);
+  }
+});
+
 await test('prefetch alternates direct and groups, stops completed branches and cancels for user work', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const f = fixture(t),

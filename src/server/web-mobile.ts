@@ -39,8 +39,10 @@ import {
   readMobileWebConfiguration,
   recordMobileWebEntry,
 } from './web-mobile/index.ts';
+import { openMobileRecoveryLab } from './web-mobile/openmls-recovery-lab.ts';
 
 let database: Database | undefined;
+let recoveryLab: Awaited<ReturnType<typeof openMobileRecoveryLab>>;
 let shutdown: (() => Promise<void>) | undefined;
 try {
   const config = readWebConfiguration(process.env);
@@ -49,7 +51,9 @@ try {
       'Temporary mobile setup requires a dedicated test database.',
     );
   const mobile = await readMobileWebConfiguration();
-  const assets = await loadWebAssets();
+  const assets = await loadWebAssets(undefined, {
+    recoveryCodeTest: process.env['OPENMLS_RECOVERY_TEST'] === '1',
+  });
   const approvalDocument = assets.get('/wallet.html')?.content;
   const recoveryDocument = assets.get('/recovery.html')?.content;
   if (!recoveryDocument) throw new Error('Recovery document missing.');
@@ -65,6 +69,12 @@ try {
   await database.migrate();
   const objects = new ObjectStore(config.objectDirectory);
   await objects.initialize();
+  recoveryLab = await openMobileRecoveryLab({
+    enabled: process.env['OPENMLS_RECOVERY_TEST'] === '1',
+    connectionString: config.databaseUrl,
+    database,
+    objects,
+  });
   await database.groupMedia.resumeInterrupted();
   await database.statusMedia.resumeInterrupted();
   const background = await embeddedBackground({
@@ -151,6 +161,7 @@ try {
       tags: (id, after) => communities.tags(id, after),
     }),
     account: createAccountHandler({
+      ...(recoveryLab ? { openMlsPilot: recoveryLab.operate } : {}),
       communities,
       publicProfiles,
       live: new MessageLive(database.changes),
@@ -182,6 +193,7 @@ try {
     await communityMedia.close();
     await messages.close();
     await notifications.close();
+    await recoveryLab?.close();
     await database?.close();
   };
   let closing = false;
@@ -197,6 +209,7 @@ try {
       .then(() => communityMedia.close())
       .then(() => messages.close())
       .then(() => notifications.close())
+      .then(() => recoveryLab?.close())
       .then(() => database?.close())
       .then(() => clearTimeout(deadline))
       .catch(() => {
@@ -226,7 +239,10 @@ try {
   );
 } catch {
   if (shutdown) await shutdown();
-  else await database?.close();
+  else {
+    await recoveryLab?.close();
+    await database?.close();
+  }
   process.stderr.write(
     'Mobile setup unavailable. Check the test database and private certificate/configuration.\n',
   );

@@ -1,3 +1,6 @@
+import type { LinkedEphemeralLookup } from './linked-ephemerals.ts';
+import { protectedEnvelopes, protectedPacket } from './protected-status.ts';
+import type { ProtectedStatusAuthority } from './protected-status.ts';
 import type { ContentCapacity } from './content-capacity.ts';
 import type pg from 'pg';
 import { AccountError } from '../../shared/account/index.ts';
@@ -46,7 +49,16 @@ function unavailable(): never {
 }
 /** Owns frozen publication ACLs. Media operations coordinate through the explicit transaction contracts below. */
 export class StatusStore {
+  private linkedEphemerals?: LinkedEphemeralLookup;
+  setLinkedEphemerals(lookup: LinkedEphemeralLookup): void {
+    this.linkedEphemerals = lookup;
+  }
+
   private readonly pool: pg.Pool;
+  private protectedStatus?: ProtectedStatusAuthority;
+  setProtectedStatus(authority: ProtectedStatusAuthority): void {
+    this.protectedStatus = authority;
+  }
   private readonly contacts: ContactStore;
   private readonly services: StatusServices;
   private after: string | null = null;
@@ -195,12 +207,17 @@ export class StatusStore {
           client,
           input.accounts,
         ),
-        recovery: await this.services.recovery.currentBatch(
+        recovery: await this.recipientMaterial(
           client,
-          input.accounts.map((r) => r.accountId),
+          input.accounts.map(({ accountId }) => accountId),
         ),
       };
     });
+  }
+  private recipientMaterial(client: pg.PoolClient, accounts: string[]) {
+    return this.protectedStatus
+      ? this.protectedStatus.material(client, accounts)
+      : this.services.recovery.currentBatch(client, accounts);
   }
   async append(
     a: ContactAuthority,
@@ -296,19 +313,36 @@ export class StatusStore {
         unavailable();
       await verifyStatusEnvelope(e, origin);
     }
-    const request = input.envelopes.map((e) => ({
-      account: e.recipient.accountId,
-      directory: e.recipient.directory,
-      revision: e.recipient.authorityRevision,
-      key_id: e.recipient.archive.keyId,
-    }));
+    await this.validateRecipientMaterial(client, input.envelopes);
+    return contentHash;
+  }
+  private async validateRecipientMaterial(
+    client: pg.PoolClient,
+    envelopes: StatusEnvelope[],
+  ): Promise<void> {
+    if (this.protectedStatus) {
+      await this.protectedStatus.verifyEnvelopes(
+        client,
+        protectedEnvelopes(envelopes),
+      );
+      return;
+    }
+    const request = envelopes.map((e) => {
+      if (e.version !== 1)
+        throw new AccountError(409, 'Protected status unavailable.');
+      return {
+        account: e.recipient.accountId,
+        directory: e.recipient.directory,
+        revision: e.recipient.authorityRevision,
+        key_id: e.recipient.archive.keyId,
+      };
+    });
     const matches = await client.query<{ count: number }>(
       `SELECT count(*)::integer AS count FROM jsonb_to_recordset($1::jsonb) AS r(account uuid,directory text,revision integer,key_id uuid) JOIN hash_talk.device_directories d ON d.account_id=r.account AND d.head=r.directory AND d.revision=r.revision JOIN hash_talk.message_recovery_keys k ON k.account_id=r.account AND k.id=r.key_id AND k.epoch=(d.event->>'epoch')::integer`,
       [JSON.stringify(request)],
     );
     if (matches.rows[0]?.count !== request.length)
       throw new AccountError(409, 'Recipient keys changed. Check again.');
-    return contentHash;
   }
   private assertEnvelopeOrigin(
     envelope: StatusEnvelope,
@@ -409,24 +443,16 @@ export class StatusStore {
     input: { draft: StatusRow; packet: StatusPacket },
   ): Promise<void> {
     const { draft, packet } = input;
-    if (
-      packet.author !== a.session.accountId ||
-      packet.deviceId !== a.session.deviceId ||
-      packet.directory !== a.directory ||
-      packet.audienceHead !== draft.audience_head ||
-      packet.publishedAt !== draft.published_at?.getTime() ||
-      !draft.expires_at ||
-      draft.expires_at.getTime() <= Date.now() ||
-      (await digest(canonical(packet.content))) !== draft.content_hash
-    )
-      throw new AccountError(
-        409,
-        'Publication differs from the audience or prepared content.',
-      );
+    await assertPublicationBinding(a, draft, packet);
     await verifyStatusPacket(
       packet,
       await this.services.devices.currentInTransaction(client, draft.author),
     );
+    if (this.protectedStatus) {
+      await this.protectedStatus.verifyPacket(client, protectedPacket(packet));
+      await this.protectedStatus.verifyCut(client, packet.id);
+    } else if (packet.version === 2)
+      throw new AccountError(409, 'Protected status unavailable.');
   }
   async read(a: ContactAuthority, id: string): Promise<unknown> {
     return this.withReadable(a, id, async (client, row) => {
@@ -436,10 +462,25 @@ export class StatusStore {
       );
       const envelope = result.rows[0]?.envelope;
       if (!envelope) unavailable();
-      return {
-        packet: statusPacket(row.body),
-        envelope: statusEnvelope(envelope),
-      };
+      const packet = statusPacket(row.body);
+      const delivery = statusEnvelope(envelope);
+      if (packet.version !== delivery.version) unavailable();
+      if (packet.version === 2) {
+        if (!this.protectedStatus) unavailable();
+        const linked = await this.linkedEphemerals?.(client, {
+          kind: 'status',
+          id,
+          accountId: a.session.accountId,
+          deviceId: a.session.deviceId,
+        });
+        return {
+          packet,
+          envelope: delivery,
+          ...(linked ? { linked } : {}),
+          publisher: await this.protectedStatus.publisher(client, packet),
+        };
+      }
+      return { packet, envelope: delivery };
     });
   }
   async origin(
@@ -593,4 +634,25 @@ export class StatusStore {
       [id],
     );
   }
+}
+
+async function assertPublicationBinding(
+  a: ContactAuthority,
+  draft: StatusRow,
+  packet: StatusPacket,
+): Promise<void> {
+  if (
+    packet.author !== a.session.accountId ||
+    packet.deviceId !== a.session.deviceId ||
+    packet.directory !== a.directory ||
+    packet.audienceHead !== draft.audience_head ||
+    packet.publishedAt !== draft.published_at?.getTime() ||
+    !draft.expires_at ||
+    draft.expires_at.getTime() <= Date.now() ||
+    (await digest(canonical(packet.content))) !== draft.content_hash
+  )
+    throw new AccountError(
+      409,
+      'Publication differs from the audience or prepared content.',
+    );
 }

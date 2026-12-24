@@ -1,3 +1,11 @@
+import { pendingTransmission } from './pending-transmission.ts';
+import { transmitSocialMedia } from './media-transmission.ts';
+import {
+  installedPilotPort,
+  PilotHandleConversations,
+} from '../openmls-pilot/index.ts';
+import type { PilotHandleTurn } from '../openmls-pilot/index.ts';
+import type { SocialMessagePacket } from '../../shared/social-dm/index.ts';
 import {
   assertRemovalBatch,
   removeMessageBatch,
@@ -101,7 +109,6 @@ import type { LocalCipher } from '../message-storage/index.ts';
 import { openMessageMachine } from '../message-session/index.ts';
 import {
   stageAttachment,
-  uploadAttachments,
   forgetAttachment,
   downloadSealedAttachment,
   retainAttachment,
@@ -130,6 +137,7 @@ import { recoveryKey } from '../../shared/messages/index.ts';
 import {
   socialDirectory,
   socialPacket,
+  socialWirePacket,
   socialPage,
   socialRelation,
   socialRevision,
@@ -206,6 +214,7 @@ export class SocialDms {
             410,
             'This view-once message was already opened.',
           );
+        if (Array.isArray(status['grants'])) return { status };
         const key = recoveryKey(
           await dmApi('recovery-key', { id: status['keyId'] }),
         );
@@ -216,6 +225,38 @@ export class SocialDms {
     return this.identityTurn(
       async (context) => {
         guard();
+        if ('status' in delivery && delivery.status) {
+          if (!this.protectedHandles)
+            throw new Error(
+              'Protected handle view-once requires the current app.',
+            );
+          const turn = await this.protectedHandles.open({
+            privateAuthority: context.privateAuthority,
+            handle: context.authority,
+            signal,
+          });
+          try {
+            const content = await turn.openOnce({
+              id,
+              sender: peer,
+              metadata,
+              status: delivery.status,
+              open: () =>
+                privateMessageApi(
+                  context.privateAuthority,
+                  'view-once-open',
+                  { scope: 'public', peer, id, hash: metadata.hash },
+                  { guard, signal },
+                ),
+              diagnostic,
+              media: work.media,
+            });
+            guard();
+            return content;
+          } finally {
+            turn.close();
+          }
+        }
         const content = await timedLoad(diagnostic, 'decrypt', () =>
           decryptViewOnce({
             authority: context.authority,
@@ -243,13 +284,19 @@ export class SocialDms {
   private session: AccountSession | null = null;
   private readonly removals = new RemovalIndex();
   private machine: MessageCrypto | null = null;
+  private activeProtected: PilotHandleTurn | undefined;
   private readonly audiences = new PrivateAudiences();
   private readonly texts: SocialTextOutbox;
+  private readonly protectedHandles: PilotHandleConversations | undefined;
   private readonly lists = new SocialListReads();
   private secretReady: { profile: string; secret: string } | null = null;
   constructor(access: VaultAccess, sync: VaultSync) {
     this.access = access;
     this.sync = sync;
+    const port = installedPilotPort();
+    this.protectedHandles = port
+      ? new PilotHandleConversations(port)
+      : undefined;
     this.texts = new SocialTextOutbox({
       access,
       lifetime: {
@@ -287,6 +334,8 @@ export class SocialDms {
     this.close();
   }
   close(): void {
+    this.activeProtected?.close();
+    this.activeProtected = undefined;
     this.machine?.close();
     this.machine = null;
   }
@@ -561,6 +610,7 @@ export class SocialDms {
           this.audiences,
         ),
       );
+      let protectedTurn: PilotHandleTurn | undefined;
       try {
         this.guard(generation);
         this.machine = machine;
@@ -573,13 +623,24 @@ export class SocialDms {
           await measureDmWork(this, 'dm/inbox', () =>
             receiveSocialInbox(api, machine),
           );
+        protectedTurn = await this.protectedHandles?.open({
+          privateAuthority: context.privateAuthority,
+          handle: authority,
+          signal: AbortSignal.timeout(120000),
+        });
+        this.guard(generation);
+        this.activeProtected = protectedTurn;
         return await work({
           ...context,
           machine,
+          ...(protectedTurn ? { protected: protectedTurn } : {}),
           senderHistories: new Map(),
           sendPeers: new Map(),
         });
       } finally {
+        protectedTurn?.close();
+        if (this.activeProtected === protectedTurn)
+          this.activeProtected = undefined;
         machine.close();
         if (this.machine === machine) this.machine = null;
       }
@@ -619,6 +680,10 @@ export class SocialDms {
             this.audiences.clear();
             throw new Error('DM identity changed during the operation.');
           }
+          await this.protectedHandles?.preparePrivate(
+            privateAuthority,
+            AbortSignal.timeout(45000),
+          );
           const authority = await socialAuthority({
             privateAuthority,
             directory: current,
@@ -674,50 +739,25 @@ export class SocialDms {
   ): Promise<void> {
     if (!text.trim() || new TextEncoder().encode(text).length > 3_000_000)
       throw new Error('Text empty or over the limit.');
-    const name = relation
-      ? `${relation.type === 'edit' ? 'dm-edit' : 'dm-react'}:${peer}:${relation.id}`
-      : `dm-send:${peer}`;
     await this.cryptoTurn(
       async (context) => {
-        const { authority, privateAuthority } = context;
-        const scope = `${privateAuthority.session.accountId}:${privateAuthority.session.deviceId}`;
-        const hash = await digest(
-          canonical(
-            relation
-              ? [authority.session.accountId, peer, text, relation]
-              : [authority.session.accountId, peer, text],
-          ),
-        );
-        const old = await localGet<LocalCipher>(scope, name);
-        const held = old
-          ? object(
-              JSON.parse(await openLocal(privateAuthority, old)) as unknown,
-            )
-          : null;
-        if (held && held['hash'] !== hash)
-          throw new Error(
-            'A send is pending with different text. Resume the original text before sending a change.',
-          );
-        const packet = held ? socialPacket(held['packet']) : null;
-        const message = packet?.id ?? id;
-        markHandleSend(message, 'submit', relation);
-        await transmitSocialText(context, {
-          id: message,
+        const pending = await pendingTransmission(context, {
           peer,
           text,
-          packet,
+          id,
           ...(relation ? { relation } : {}),
-          preserve: async (packet) => {
-            const row = await sealLocal(
-              privateAuthority,
-              crypto.randomUUID(),
-              JSON.stringify({ hash, packet, text }),
-            );
-            await localPut(scope, name, row, row.bytes.length + 512);
-          },
         });
-        markHandleSend(message, 'accepted', relation);
-        await localDelete(scope, name);
+        markHandleSend(pending.id, 'submit', relation);
+        await transmitSocialText(context, {
+          id: pending.id,
+          peer,
+          text,
+          packet: pending.packet,
+          ...(relation ? { relation } : {}),
+          preserve: pending.preserve,
+        });
+        markHandleSend(pending.id, 'accepted', relation);
+        await pending.clear();
       },
       { priority: 'interactive' },
       false,
@@ -785,11 +825,14 @@ export class SocialDms {
         const held = object(
             JSON.parse(await openLocal(authority, row)) as unknown,
           ),
-          packet = socialPacket(held['packet']);
+          packet = held['packet'] ? socialPacket(held['packet']) : null;
         this.guard(generation);
-        if (typeof held['text'] !== 'string' || packet.recipient !== peer)
+        if (
+          typeof held['text'] !== 'string' ||
+          (packet ? packet.recipient : held['peer']) !== peer
+        )
           throw new Error('Invalid DM draft.');
-        return { id: packet.id, text: held['text'] };
+        return { id: packet?.id ?? uuid(held['id']), text: held['text'] };
       },
       options,
     );
@@ -844,7 +887,7 @@ export class SocialDms {
           unavailable.push(t('dm-message:{0} unavailable', [id]));
           continue;
         }
-        const packet = socialPacket(item['packet']);
+        const packet = socialWirePacket(item['packet']);
         if (packet.id !== id)
           throw new Error('Historical message belongs to another DM.');
         const peer = profiles.get(
@@ -956,7 +999,21 @@ export class SocialDms {
   private async decode(
     context: SocialContext,
     input: {
-      packet: ReturnType<typeof socialPacket>;
+      packet: SocialMessagePacket;
+      hash: string;
+      sequence: number;
+      peer: ReturnType<typeof publicProfile>;
+      recovery: unknown[];
+    },
+  ): Promise<Extract<BackupRecord, { type: 'dm-message' }>> {
+    if (input.packet.version === 2)
+      return this.decodeProtected(context, { ...input, packet: input.packet });
+    return this.decodeLegacy(context, { ...input, packet: input.packet });
+  }
+  private async decodeLegacy(
+    context: SocialContext,
+    input: {
+      packet: Extract<SocialMessagePacket, { version: 1 }>;
       hash: string;
       sequence: number;
       peer: ReturnType<typeof publicProfile>;
@@ -1010,6 +1067,50 @@ export class SocialDms {
     } finally {
       key.free();
     }
+  }
+  private async decodeProtected(
+    context: SocialContext,
+    input: {
+      packet: Extract<SocialMessagePacket, { version: 2 }>;
+      hash: string;
+      sequence: number;
+      peer: ReturnType<typeof publicProfile>;
+    },
+  ): Promise<Extract<BackupRecord, { type: 'dm-message' }>> {
+    const service = context.protected;
+    if (!service)
+      throw new Error('Protected handle history requires the current app.');
+    const { packet, peer } = input;
+    const own = packet.sender === context.authority.session.accountId;
+    const history = own ? [] : await this.senderHistory(context, packet);
+    const page = await service.read(peer.id, history, {
+      before: null,
+      message: packet.id,
+    });
+    const row = page.items.find(
+      ({ id, hash }) => id === packet.id && hash === input.hash,
+    );
+    if (
+      !row ||
+      row.kind === 'profile' ||
+      row.own !== own ||
+      row.sequence !== input.sequence
+    )
+      throw new Error('Protected handle history differs.');
+    return {
+      type: 'dm-message',
+      id: row.id,
+      hash: row.hash,
+      self: context.authority.session.accountId,
+      peer,
+      sequence: row.sequence,
+      own,
+      kind: row.kind,
+      media: packet.socialMedia ?? null,
+      text: row.text,
+      sentAt: row.sentAt,
+      ...(row.relation ? { relation: row.relation } : {}),
+    };
   }
   private senderHistory(
     context: SocialContext,
@@ -1493,12 +1594,10 @@ export class SocialDms {
   async sendMedia(peer: string, accepted?: DmMediaAccepted): Promise<void> {
     await this.withCrypto(
       async (context) => {
-        const { privateAuthority: a, api, authority, machine } = context,
-          scope = `${a.session.accountId}:${a.session.deviceId}`;
-        const row = await localGet<LocalCipher>(
-          scope,
-          `dm-media-draft:${peer}`,
-        );
+        const a = context.privateAuthority,
+          scope = `${a.session.accountId}:${a.session.deviceId}`,
+          name = `dm-media-draft:${peer}`;
+        const row = await localGet<LocalCipher>(scope, name);
         if (!row) throw new Error('Choose media to send.');
         const draft = object(JSON.parse(await openLocal(a, row)) as unknown),
           media = socialMedia(draft['media']),
@@ -1506,77 +1605,29 @@ export class SocialDms {
           text = String(draft['text']),
           content = socialAttachment(JSON.parse(text) as unknown, media);
         markHandleSend(id, 'submit');
-        let packet =
-          draft['packet'] === undefined ? null : socialPacket(draft['packet']);
-        if (
-          packet &&
-          (await api('accepted', { id, hash: await digest(canonical(packet)) }))
-        ) {
-          markHandleSend(id, 'accepted');
-          accepted?.({ id, peer, media, content });
-          await localDelete(scope, `dm-media-draft:${peer}`);
-          await localDelete(dmMediaScope(a.session.accountId), `outbox:${id}`);
-          return;
-        }
-        await measureSend(
-          'upload',
-          () =>
-            uploadAttachments({
-              account: dmMediaScope(a.session.accountId),
-              message: id,
-              peer,
-              content,
-              api: (op, data) =>
-                api(op, {
-                  ...data,
-                  ...(op === 'attachment-reserve' ? { media } : {}),
-                }),
-            }),
+        await transmitSocialMedia(context, {
           id,
-        );
-        const recipient = await measureSend(
-          'recipient-verify',
-          () => readSocialDirectory(api, peer),
-          id,
-        );
-        if (
-          !packet ||
-          packet.senderRevision !== authority.events.length ||
-          packet.recipientRevision !== recipient.events.length
-        ) {
-          const recovery = await api('recovery-peer', { accountId: peer });
-          packet = await machine.encrypt({
-            authority,
-            peerHistory: recipient.events,
-            recovery: [
-              await ensureMessageRecovery(authority, api),
-              recoveryKey(recovery),
-            ],
-            id,
-            text,
-            kind: 'attachment',
-            socialMedia: media,
-          });
-          const held = await sealLocal(
-            a,
-            crypto.randomUUID(),
-            JSON.stringify({ ...draft, packet }),
-          );
-          await localPut(
-            scope,
-            `dm-media-draft:${peer}`,
-            held,
-            held.bytes.length + 512,
-          );
-        }
-        await measureSend(
-          'server-publish',
-          () => api('publish', { packet }),
-          id,
-        );
+          peer,
+          text,
+          media,
+          content,
+          scope: dmMediaScope(a.session.accountId),
+          packet:
+            draft['packet'] === undefined
+              ? null
+              : socialPacket(draft['packet']),
+          preserve: async (packet) => {
+            const held = await sealLocal(
+              a,
+              crypto.randomUUID(),
+              JSON.stringify({ ...draft, packet }),
+            );
+            await localPut(scope, name, held, held.bytes.length + 512);
+          },
+        });
         markHandleSend(id, 'accepted');
         accepted?.({ id, peer, media, content });
-        await localDelete(scope, `dm-media-draft:${peer}`);
+        await localDelete(scope, name);
         await localDelete(dmMediaScope(a.session.accountId), `outbox:${id}`);
       },
       { priority: 'interactive' },
@@ -1813,13 +1864,18 @@ function markDownloaded(
   for (const value of values) {
     const packet = object(value)['packet'];
     if (packet !== undefined)
-      traceIncomingHandle(context, socialPacket(packet), 'downloaded', options);
+      traceIncomingHandle(
+        context,
+        socialWirePacket(packet),
+        'downloaded',
+        options,
+      );
   }
 }
 
 function traceIncomingHandle(
   context: SocialContext,
-  packet: ReturnType<typeof socialPacket>,
+  packet: SocialMessagePacket,
   stage: HandleDeliveryPoint,
   options: VaultWorkOptions = {},
 ): void {

@@ -34,6 +34,25 @@ interface SocialCleanup {
   collect: (c: pg.PoolClient, id: string) => Promise<void>;
 }
 
+export interface ProtectedBackupCleanup {
+  participants: SocialCleanup['participants'];
+  targets(
+    client: pg.PoolClient,
+    account: string,
+    ids: string[],
+  ): Promise<Set<string>>;
+  clean(
+    client: pg.PoolClient,
+    account: string,
+    item: BackupTarget,
+  ): Promise<number>;
+  collect(
+    client: pg.PoolClient,
+    id: string,
+    proof: MessageProof,
+  ): Promise<void>;
+}
+
 /** Owns personal removal receipts and coordinates bounded schema-owner transactions. */
 export class BackupStore {
   private readonly pool: pg.Pool;
@@ -43,6 +62,10 @@ export class BackupStore {
   private readonly social: SocialCleanup;
   private readonly removals: MessageRemovalAllocations | undefined;
   private readonly cleanup: PersonalCleanupAllocations | undefined;
+  private protectedMessages: ProtectedBackupCleanup | undefined;
+  setProtectedMessages(cleanup: ProtectedBackupCleanup): void {
+    this.protectedMessages = cleanup;
+  }
   constructor(
     pool: pg.Pool,
     contacts: ContactStore,
@@ -99,6 +122,9 @@ export class BackupStore {
         authority: a,
         items: selection.items,
         socialParticipants: this.social.participants,
+        ...(this.protectedMessages
+          ? { protectedParticipants: this.protectedMessages.participants }
+          : {}),
       },
       async (c, participants) => {
         const confirmed = await c.query(
@@ -116,25 +142,20 @@ export class BackupStore {
         );
         if (current.rows[0]?.revision !== selection.revision)
           throw new AccountError(409, 'Cleanup authority changed.');
-        if (selection.items.every((item) => item.kind === 'message'))
-          await this.removals?.clean(c, {
-            accountId: a.session.accountId,
-            participants,
-            items: selection.items,
-            proof,
-          });
-        else
-          await this.cleanup?.prepare(c, {
-            accountId: a.session.accountId,
-            participants,
-            items: selection.items,
-            proof,
-            validateSocial: this.social.validate,
-          });
+        const protectedIds = await this.prepareCleanup(c, {
+          account: a.session.accountId,
+          participants,
+          items: selection.items,
+          proof,
+        });
         const before = await vaultUsage(c, a.session.accountId);
         let changed = false;
         for (const item of selection.items)
-          changed = (await this.removeOne(c, a, item, proof)) || changed;
+          changed =
+            (await this.removeOne(c, a, item, {
+              proof,
+              protected: protectedIds.has(item.id) && item.kind === 'message',
+            })) || changed;
         if (changed) {
           await recordMessageChanges(c, [a.session.accountId], null);
           await assertContentReclamationCapacity(c, this.capacity);
@@ -162,12 +183,53 @@ export class BackupStore {
       },
     );
   }
+  private async prepareCleanup(
+    c: pg.PoolClient,
+    input: {
+      account: string;
+      participants: readonly string[];
+      items: BackupTarget[];
+      proof: MessageProof;
+    },
+  ): Promise<Set<string>> {
+    const { account, participants, items, proof } = input;
+    const ids =
+      (await this.protectedMessages?.targets(
+        c,
+        account,
+        items.filter((item) => item.kind === 'message').map((item) => item.id),
+      )) ?? new Set<string>();
+    // Pilot content is only enabled for the isolated local database. The
+    // native volume allocation plan has no protected rows in its SQL contract.
+    if (ids.size && (this.removals || this.cleanup))
+      throw new AccountError(
+        503,
+        'Protected cleanup is unavailable in this storage mode.',
+      );
+    if (items.every((item) => item.kind === 'message'))
+      await this.removals?.clean(c, {
+        accountId: account,
+        participants,
+        items,
+        proof,
+      });
+    else
+      await this.cleanup?.prepare(c, {
+        accountId: account,
+        participants,
+        items,
+        proof,
+        validateSocial: this.social.validate,
+      });
+    return ids;
+  }
   private async removeOne(
     c: pg.PoolClient,
     a: ContactAuthority,
     item: BackupTarget,
-    proof: MessageProof,
+    operation: { proof: MessageProof; protected: boolean },
   ): Promise<boolean> {
+    const { proof } = operation;
     const account = a.session.accountId;
     const prior = await c.query<{ hash: string }>(
       'SELECT hash FROM hash_talk.personal_removals WHERE account_id=$1 AND kind=$2 AND id=$3',
@@ -178,12 +240,12 @@ export class BackupStore {
         throw new AccountError(409, 'Cleanup selection does not match.');
       return false;
     }
-    const retained =
-      item.kind === 'vault'
-        ? await this.cleanVault(c, account, item)
-        : item.kind === 'dm-message'
-          ? await this.social.clean(c, account, item)
-          : await this.cleanMessage(c, account, item);
+    const retained = await this.cleanupTarget(
+      c,
+      account,
+      item,
+      operation.protected,
+    );
     await c.query(
       'INSERT INTO hash_talk.personal_removals(account_id,kind,id,hash,proof,retained_bytes,charge) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7)',
       [
@@ -196,7 +258,9 @@ export class BackupStore {
         retained + Buffer.byteLength(JSON.stringify(proof)) + 512,
       ],
     );
-    if (item.kind === 'message') await this.collectMessage(c, item.id);
+    if (operation.protected)
+      await this.protectedMessages!.collect(c, item.id, proof);
+    else if (item.kind === 'message') await this.collectMessage(c, item.id);
     if (item.kind === 'dm-message') await this.social.collect(c, item.id);
     if (item.kind === 'message')
       this.contacts.removed(c, [account], 'private-messages');
@@ -205,6 +269,18 @@ export class BackupStore {
         category: item.kind === 'dm-message' ? 'handle-messages' : 'vault',
       });
     return true;
+  }
+  private cleanupTarget(
+    c: pg.PoolClient,
+    account: string,
+    item: BackupTarget,
+    protectedMessage: boolean,
+  ): Promise<number> {
+    if (item.kind === 'vault') return this.cleanVault(c, account, item);
+    if (item.kind === 'dm-message') return this.social.clean(c, account, item);
+    if (protectedMessage)
+      return this.protectedMessages!.clean(c, account, item);
+    return this.cleanMessage(c, account, item);
   }
   private async cleanVault(
     c: pg.PoolClient,

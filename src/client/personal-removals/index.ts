@@ -177,7 +177,7 @@ async function purgeLegacyDmDraft(
   const cipher = await localGet<LocalCipher>(input.scope, input.name);
   if (!cipher) return;
   const held = object(JSON.parse(await openLocal(a, cipher)) as unknown);
-  const packet = object(held['packet']);
+  const packet = held['packet'] ? object(held['packet']) : held;
   if (packet['id'] === input.id) await localDelete(input.scope, input.name);
 }
 

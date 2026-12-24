@@ -24,6 +24,7 @@ const featureExports: Record<string, string[]> = {
   pwa: ['startPwa'],
   account: ['startAccount'],
   devices: ['startDevices', 'startEnrollmentEntry', 'mountEnrollmentLogin'],
+  'openmls-recovery': ['startOpenMlsRecovery', 'mountOpenMlsRecovery'],
   'message-live': ['MessageReadiness'],
   backups: ['startBackups'],
   'vault-ui': ['startVault'],
@@ -62,6 +63,10 @@ const bundle = await build({
     {
       name: 'feature-controllers',
       setup(builder) {
+        builder.onResolve({ filter: /^\.\/openmls-recovery\.ts$/ }, () => ({
+          path: 'openmls-recovery',
+          namespace: 'fixture',
+        }));
         builder.onResolve({ filter: /^\.\.\/[^/]+\/index\.ts$/ }, ({ path }) =>
           [
             '../app-navigation/index.ts',
@@ -203,6 +208,8 @@ async function page(
       pwaStarts++;
       return { render: () => {} };
     },
+    startOpenMlsRecovery: () => undefined,
+    mountOpenMlsRecovery: () => {},
     MessageReadiness,
     startMessages: (
       _access: unknown,

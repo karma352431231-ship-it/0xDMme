@@ -17,6 +17,7 @@ import type { AccountSession } from '../../shared/account/index.ts';
 import type { VaultAccess } from '../vault-authority/index.ts';
 import type { VaultSync } from '../vault-sync/index.ts';
 import type { GallerySource } from '../media-gallery/index.ts';
+import type { PilotGroups } from '../openmls-pilot/index.ts';
 
 function galleryCut(cut: Snapshot | null): string | null {
   if (!cut || cut.anchor === undefined || cut.invalidation === undefined)
@@ -39,8 +40,16 @@ export function groupGallerySource(input: {
   group: string;
   localOnly: boolean;
   initial?: GroupSummary;
+  protectedGroups?: PilotGroups;
 }): GallerySource<GroupMessageView> {
-  const reader = new GroupController(input.access, input.sync, () => false);
+  const reader = new GroupController(
+    input.access,
+    input.sync,
+    () => false,
+    input.protectedGroups
+      ? { protectedGroups: input.protectedGroups.fork() }
+      : {},
+  );
   reader.setSession(input.session);
   const group = input.initial;
   return {

@@ -1,3 +1,5 @@
+import { preserveProtectedPeerProfile } from './protected-profile.ts';
+import { downloadProtectedBackupMedia } from './protected-media.ts';
 import { readPrivateGalleryMedia } from './gallery-media.ts';
 import { historyWait, timedLoad } from '../chat-sync-diagnostics/index.ts';
 import { PrivateSendPreparation } from './send-preparation.ts';
@@ -135,6 +137,7 @@ import {
   assertRemovalIdentity,
 } from './history.ts';
 import type { MessageItem } from './history.ts';
+import type { ContactAvailability } from './contact-availability.ts';
 import { PeerIdentity, currentPeerHistory } from '../peer-identity/index.ts';
 /** Normal state of an accepted message; the bubble shows it only as a tooltip to keep the thread quiet. */
 export const receivedState = messageStates.received;
@@ -144,7 +147,9 @@ export type {
   ReceiptCommit,
 } from './message-view.ts';
 interface MessageControllerEvents extends MessageReaderEvents {
+  protectedText?: import('../openmls-pilot/index.ts').PilotConversations;
   recovery?: () => void;
+  contacts?: Pick<ContactAvailability, 'read'>;
   published?: (value: { id: string; peer: string }) => void;
 }
 interface ProfileCache {
@@ -185,6 +190,8 @@ export class Messages {
   private prefetchAbort: AbortController | null = null;
   private readonly sendPreparation: PrivateSendPreparation;
   private readonly outbox: MessageOutbox;
+  private readonly protectedText: MessageControllerEvents['protectedText'];
+  private readonly contacts: MessageControllerEvents['contacts'];
   private readonly reader: ConversationReader;
   /** Media opened in this session; see media-memory for its lifetime. */
   private readonly mediaMemory = new MediaMemory();
@@ -202,6 +209,9 @@ export class Messages {
   ) {
     this.access = access;
     this.sync = sync;
+    this.protectedText =
+      typeof events === 'function' ? undefined : events.protectedText;
+    this.contacts = typeof events === 'function' ? undefined : events.contacts;
     this.identities = new PeerIdentity(sync, (account, head) =>
       this.sendPreparation.observed(account, head),
     );
@@ -231,6 +241,7 @@ export class Messages {
     this.outbox = new MessageOutbox({
       access,
       published,
+      ...(this.protectedText ? { protectedText: this.protectedText } : {}),
       authority: {
         session: () => this.session,
         current: () => this.generation,
@@ -258,6 +269,67 @@ export class Messages {
           return { own, machine };
         },
       },
+    });
+  }
+
+  async protectedHistory(
+    peer: string,
+    before: string | null,
+    signal: AbortSignal,
+    selection?: string | { profileOnly: true },
+  ) {
+    const pilot = this.protectedText;
+    if (!pilot) return { items: [], next: null };
+    const generation = this.generation;
+    await this.loadPins();
+    const history = await this.access.withVault(false, async (authority) => {
+      this.guard(generation);
+      const guard = () => {
+        signal.throwIfAborted();
+        this.guard(generation);
+      };
+      const api = (operation: string, payload: Record<string, unknown>) =>
+        messageApi(authority, operation, payload, { guard, signal });
+      const events = await this.contactRead(peer, () =>
+        currentPeerHistory(
+          api,
+          { account: peer, pin: this.identities.get(peer) },
+          this.identities.history(peer) ?? [],
+        ),
+      );
+      await this.identities.remember(peer, events);
+      guard();
+      return pilot.read({
+        authority,
+        peer,
+        peerHistory: events,
+        before,
+        signal,
+        ...(typeof selection === 'string'
+          ? { message: selection }
+          : (selection ?? {})),
+      });
+    });
+    await this.savePins();
+    return history;
+  }
+  async refreshProtectedProfile(peer: string): Promise<void> {
+    if (!this.protectedText || !this.session || !networkAvailable()) return;
+    const generation = this.generation;
+    const page = await this.protectedHistory(
+      peer,
+      null,
+      AbortSignal.timeout(45000),
+      { profileOnly: true },
+    );
+    this.guard(generation);
+    await this.access.withVault(false, (authority) => {
+      this.guard(generation);
+      return preserveProtectedPeerProfile(
+        authority,
+        peer,
+        page.items.find((row) => row.kind === 'profile' && !row.own),
+      );
     });
   }
   async knownProfile(peer: string): Promise<ProfileCard | null> {
@@ -603,6 +675,9 @@ export class Messages {
   async savePins(options: VaultWorkOptions = {}): Promise<void> {
     await this.identities.save(undefined, options);
   }
+  private contactRead<T>(peer: string, read: () => Promise<T>): Promise<T> {
+    return this.contacts ? this.contacts.read(peer, read) : read();
+  }
   private async history(
     c: {
       a: VaultAuthority;
@@ -624,9 +699,14 @@ export class Messages {
     const api =
       c.api ?? ((op, d) => messageApi(a, op, d, () => this.guard(generation)));
     const pin = this.identities.get(account);
-    const history = c.prefix
-      ? await currentPeerHistory(api, { account, pin }, c.prefix)
-      : await peerHistory(api, account, through, pin);
+    const { prefix } = c;
+    const read = () =>
+      prefix
+        ? currentPeerHistory(api, { account, pin }, prefix)
+        : peerHistory(api, account, through, pin);
+    const history = await (through === null
+      ? this.contactRead(account, read)
+      : read());
     await this.identities.remember(account, history);
     return history;
   }
@@ -665,6 +745,7 @@ export class Messages {
     work: {
       media?: ViewOnceMediaBuffer | undefined;
       signal: AbortSignal;
+      protected?: boolean;
       diagnostic?:
         import('../chat-sync-diagnostics/index.ts').LoadTrace | undefined;
     },
@@ -675,6 +756,35 @@ export class Messages {
       this.guard(generation);
       signal.throwIfAborted();
     };
+    if (work.protected) {
+      const pilot = this.protectedText;
+      if (!pilot)
+        throw new Error('Protected view-once delivery is unavailable.');
+      const content = await withSigner(this.access, async (a) => {
+        guard();
+        const input = { scope: 'private', peer, id, hash: metadata.hash };
+        const api = (operation: string) =>
+          messageApi(a, operation, input, { guard, signal });
+        const status = object(await api('view-once-status'));
+        if (status['consumed'])
+          throw new AccountError(
+            410,
+            'This view-once message was already opened.',
+          );
+        return pilot.openOnce({
+          local: a.session,
+          id,
+          sender: peer,
+          metadata,
+          status,
+          open: () => api('view-once-open'),
+          diagnostic,
+          media: work.media,
+        });
+      });
+      guard();
+      return content;
+    }
     // Download ciphertext with signing authority only. A slow transfer must
     // not retain the account's key/SDK turn and starve incoming messages.
     const download = () =>
@@ -1676,9 +1786,19 @@ export class Messages {
   ): Promise<Uint8Array<ArrayBuffer>> {
     const generation = this.generation;
     return this.access.withVault(false, async (a) => {
-      const guard = () => this.guard(generation),
-        api = (op: string, d: Record<string, unknown>) =>
-          backupMessageApi(a, op, d, guard);
+      const guard = () => this.guard(generation);
+      if (view.transport === 'openmls') {
+        if (!this.protectedText)
+          throw new Error('Protected attachment backup unavailable.');
+        return downloadProtectedBackupMedia(this.protectedText, {
+          authority: a,
+          view,
+          thumbnail,
+          guard,
+        });
+      }
+      const api = (op: string, d: Record<string, unknown>) =>
+        backupMessageApi(a, op, d, guard);
       const snapshot = await api('snapshot', {});
       await indexedPacket(await api('object', { id: view.id, snapshot }), view);
       const content = attachmentContent(JSON.parse(view.text) as unknown),

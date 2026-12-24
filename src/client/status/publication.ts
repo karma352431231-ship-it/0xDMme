@@ -1,3 +1,5 @@
+import { ProtectedStatusEncryption } from '../openmls-pilot/index.ts';
+import type { PilotStatus } from '../openmls-pilot/index.ts';
 import { object, uuid } from '../../shared/account/index.ts';
 import { fingerprint } from '../../shared/devices/index.ts';
 import { integer } from '../../shared/vault/index.ts';
@@ -24,7 +26,8 @@ import type { StatusPhoto } from './media.ts';
 export class StatusPublication {
   readonly id = crypto.randomUUID();
   private readonly excluded: ReadonlySet<string>;
-  private encryption: StatusEncryption | null = null;
+  private encryption: StatusEncryption | ProtectedStatusEncryption | null =
+    null;
   private photo: StatusPhoto | null = null;
   private after: string | null = null;
   private head: string | null = null;
@@ -44,16 +47,20 @@ export class StatusPublication {
     text: string;
     selection: AttachmentSelection | null;
     excluded: ReadonlySet<string>;
+    pilot?: PilotStatus;
   }): Promise<StatusPublication> {
     const draft = new StatusPublication(input.excluded);
     if (input.selection)
       draft.photo = await sealStatusPhoto(input.selection, input.text);
-    draft.encryption = await StatusEncryption.create({
+    const material = {
       authority: input.authority,
       id: draft.id,
-      kind: draft.photo ? 'photo' : 'text',
+      kind: draft.photo ? ('photo' as const) : ('text' as const),
       text: draft.photo ? JSON.stringify(draft.photo.content) : input.text,
-    });
+    };
+    draft.encryption = input.pilot
+      ? await input.pilot.create(material)
+      : await StatusEncryption.create(material);
     return draft;
   }
   async publish(input: {
@@ -115,12 +122,17 @@ export class StatusPublication {
         throw new Error(
           'A contact still needs to open Conversations to prepare their account.',
         );
+      const authority = { authority: input.authority, history: data.events };
       envelopes.push(
-        await this.encryption.recipient({
-          authority: input.authority,
-          history: data.events,
-          recovery: recoveryKey(data.recovery),
-        }),
+        this.encryption instanceof ProtectedStatusEncryption
+          ? await this.encryption.recipient({
+              ...authority,
+              material: data.recovery,
+            })
+          : await this.encryption.recipient({
+              ...authority,
+              recovery: recoveryKey(data.recovery),
+            }),
       );
     }
     return envelopes;
@@ -154,7 +166,7 @@ export class StatusPublication {
         input.authority.session.accountId,
       ]),
     };
-    await this.append(input.api, this.pending.envelopes);
+    await this.sendPending(input.api);
     this.pending = null;
     this.ownSaved = true;
   }
@@ -179,11 +191,32 @@ export class StatusPublication {
         envelopes: accounts.length ? await this.envelopes(input, accounts) : [],
       };
     }
-    if (this.pending.envelopes.length)
-      await this.append(input.api, this.pending.envelopes);
+    await this.sendPending(input.api);
     this.after = this.pending.after;
     this.audienceComplete = this.after === null;
     this.pending = null;
+  }
+  /** Keep the existing request budget with device-rich protected recipient pages. */
+  private async sendPending(api: AttachmentApi): Promise<void> {
+    const pending = this.pending;
+    if (!pending) throw new Error('Missing publication audience page.');
+    while (pending.envelopes.length) {
+      const batch: StatusEnvelope[] = [];
+      let bytes = 1024;
+      for (const envelope of pending.envelopes) {
+        const size =
+          new TextEncoder().encode(JSON.stringify(envelope)).length + 1;
+        if (bytes + size > 190000) break;
+        batch.push(envelope);
+        bytes += size;
+      }
+      if (!batch.length)
+        throw new Error(
+          'Protected status recipient exceeds the request budget.',
+        );
+      await this.append(api, batch);
+      pending.envelopes.splice(0, batch.length);
+    }
   }
   close(): void {
     this.encryption?.close();

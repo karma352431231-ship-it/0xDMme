@@ -36,6 +36,8 @@ import {
   isCommunityMediaPath,
 } from '../../shared/community-media/transfer.ts';
 import { reserveOperationMemory } from '../memory-admission/index.ts';
+import { createOpenMlsPilotHttp } from './openmls-pilot-http.ts';
+import type { OpenMlsPilotOperation } from './openmls-pilot-http.ts';
 
 import {
   approvalDocumentUrl,
@@ -110,8 +112,14 @@ export function createAccountHandler(options: {
   publicProfiles?: PublicProfileService;
   communities?: CommunityService;
   isolatedCommunityUploads?: boolean;
+  openMlsPilot?: OpenMlsPilotOperation;
 }) {
   const cookies = new AccountHttpCookies(options.origin);
+  const pilotPost = createOpenMlsPilotHttp({
+    service: options.service,
+    cookies,
+    operate: options.openMlsPilot,
+  });
   // Normal API reads/writes and upload parts have no per-minute transport quota.
   // Login challenges retain their independent protection.
   const limit = new AccountRateLimit({ requests: null });
@@ -151,6 +159,7 @@ export function createAccountHandler(options: {
   ): Promise<void> {
     if (request.headers.origin !== options.origin)
       throw new AccountError(403, 'Invalid origin.');
+    if (await pilotPost(request, response)) return;
     if (await earlyVaultPost(request, response)) return;
     if (await messages.post(request, response)) return;
     const input = await body(request);

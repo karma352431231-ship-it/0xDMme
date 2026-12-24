@@ -1,3 +1,4 @@
+import { addOpenMlsTestAssets } from './openmls-test-assets.ts';
 import { readFile } from 'node:fs/promises';
 import {
   appExternalContent,
@@ -10,12 +11,16 @@ import { frontendAssets } from './frontend-assets.ts';
  */
 export async function mobileProductAssets(
   root: URL,
+  options: { recoveryCodeTest?: boolean } = {},
 ): Promise<ReadonlyMap<string, Uint8Array>> {
   const files = new Map(
     await frontendAssets(root, {
       application: 'src/client/mobile-entry/index.ts',
       recovery: 'src/client/recovery-return/mobile-entry.ts',
-      defines: { INSTALLED_APP: 'true' },
+      defines: {
+        INSTALLED_APP: 'true',
+        OPENMLS_RECOVERY_TEST: options.recoveryCodeTest ? 'true' : 'false',
+      },
     }),
   );
   for (const [name, bytes] of files) {
@@ -36,5 +41,6 @@ export async function mobileProductAssets(
       new URL('mobile/ios/licenses/CAPACITOR_KEYBOARD_MIT.txt', root),
     ),
   );
+  if (options.recoveryCodeTest) await addOpenMlsTestAssets(root, files);
   return files;
 }

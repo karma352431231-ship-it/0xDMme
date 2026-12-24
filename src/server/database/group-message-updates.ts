@@ -316,9 +316,11 @@ function currentCut(
     scope.cut.invalidation === current.invalidation
   );
 }
+type GroupActionPacket = Pick<GroupPacket, 'groupId' | 'sender' | 'relation'>;
+
 export async function assertGroupEdit(
   client: pg.PoolClient,
-  packet: GroupPacket,
+  packet: GroupActionPacket,
   state: GroupEvent,
 ): Promise<void> {
   const relation = packet.relation;
@@ -370,7 +372,7 @@ function editableRoot(
   return root;
 }
 /** Only the owner and administrators pin or unpin for the whole group. */
-function assertGroupPinner(packet: GroupPacket, state: GroupEvent): void {
+function assertGroupPinner(packet: GroupActionPacket, state: GroupEvent): void {
   const role = state.members.find(
     (member) => member.accountId === packet.sender,
   )?.role;
@@ -380,7 +382,7 @@ function assertGroupPinner(packet: GroupPacket, state: GroupEvent): void {
 function assertEditOwner(
   root: EditRoot,
   input: {
-    packet: GroupPacket;
+    packet: GroupActionPacket;
     relation: NonNullable<GroupPacket['relation']>;
     state: GroupEvent;
   },

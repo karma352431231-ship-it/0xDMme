@@ -1,3 +1,5 @@
+import type { PilotBindingLoader } from '../openmls-pilot/index.ts';
+declare const OPENMLS_WORKER_BINDINGS: PilotBindingLoader | undefined;
 import { privateNotificationDetails } from '../notification-private/index.ts';
 import { NotificationDelivery } from './notification.ts';
 import {
@@ -229,7 +231,13 @@ async function focusedAppWindow(): Promise<boolean> {
   }
 }
 const notifications = new NotificationDelivery({
-  details: privateNotificationDetails,
+  details: (input) =>
+    privateNotificationDetails({
+      ...input,
+      ...(typeof OPENMLS_WORKER_BINDINGS === 'function'
+        ? { bindings: OPENMLS_WORKER_BINDINGS }
+        : {}),
+    }),
   wake: wakeOpenClients,
   focusedApp: focusedAppWindow,
   show: (title, options) => scope.registration.showNotification(title, options),

@@ -64,6 +64,7 @@ export type { GroupSummary, GroupView };
 export { showGroupDirectoryPhoto } from './directory-photo.ts';
 export { GroupBackups } from './backup.ts';
 interface GroupOptions {
+  protectedGroups?: import('../openmls-pilot/index.ts').PilotGroups;
   externalMedia?: ExternalMediaConsent | undefined;
   playback: VoicePlayback;
   daily: Daily;
@@ -111,7 +112,12 @@ export function startGroups(
     sync,
     () =>
       document.visibilityState === 'visible' && !!host?.getClientRects().length,
-    () => options.changed(),
+    {
+      directoryChanged: () => options.changed(),
+      ...(options.protectedGroups
+        ? { protectedGroups: options.protectedGroups }
+        : {}),
+    },
   );
   let session: AccountSession | null = null,
     host: HTMLElement | null = null,
@@ -505,6 +511,9 @@ export function startGroups(
             group: group.state.groupId,
             localOnly: !!group.localOnly,
             initial: group,
+            ...(options.protectedGroups
+              ? { protectedGroups: options.protectedGroups }
+              : {}),
           }),
         { conversation, rows },
       );

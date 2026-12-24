@@ -17,6 +17,7 @@ import type { AttachmentApi } from '../attachments/index.ts';
 import type { VaultAuthority } from '../vault-authority/index.ts';
 import { GroupCache } from './cache.ts';
 import { GroupGovernance } from './governance.ts';
+import type { GroupState } from './governance.ts';
 import { changeGroupEvent } from './transitions.ts';
 
 export interface AdmissionContext {
@@ -30,7 +31,7 @@ export class GroupAdmissions {
   constructor(context: AdmissionContext) {
     this.c = context;
   }
-  async add(groupId: string, target: string): Promise<void> {
+  async add(groupId: string, target: string): Promise<GroupState> {
     const c = this.c,
       group = await c.governance.verify(groupId);
     const history = await peerHistory(
@@ -46,7 +47,7 @@ export class GroupAdmissions {
       kind: 'add',
       target,
     });
-    await this.commit(event);
+    return this.commit(event);
   }
   async link(groupId: string): Promise<string> {
     const c = this.c,
@@ -171,18 +172,17 @@ export class GroupAdmissions {
       throw new Error('The administrator must renew the link.');
     await verifyGroupLink(link, directory);
   }
-  private async commit(event: GroupEvent, token?: string): Promise<void> {
+  private async commit(event: GroupEvent, token?: string): Promise<GroupState> {
+    const head = await groupEventHash(event);
     const result = object(
       await this.c.api(token ? 'group-link-join' : 'group-commit', {
         event,
         ...(token ? { token } : {}),
       }),
     );
-    if (
-      result['status'] !== 'saved' ||
-      result['head'] !== (await groupEventHash(event))
-    )
+    if (result['status'] !== 'saved' || result['head'] !== head)
       throw new Error('Joining the group was not confirmed.');
     await new GroupCache(this.c.authority, event.groupId).preserve(event);
+    return { state: event, head };
   }
 }

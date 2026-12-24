@@ -5,7 +5,8 @@ import { mobileProductAssets } from './mobile-product-assets.ts';
 
 const root = new URL('../../', import.meta.url);
 const directory = new URL('dist/mobile/', root);
-const files = await mobileProductAssets(root);
+const recoveryCodeTest = process.env['OPENMLS_RECOVERY_TEST'] === '1';
+const files = await mobileProductAssets(root, { recoveryCodeTest });
 const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], {
   cwd: root,
   encoding: 'utf8',
@@ -74,6 +75,7 @@ await writeFile(
   JSON.stringify(
     {
       kind: 'native-product-v1',
+      ...(recoveryCodeTest ? { recoveryCodeTest: true } : {}),
       sourceCommit,
       sourceDirty,
       serviceOrigin: 'https://0xdmme.app',

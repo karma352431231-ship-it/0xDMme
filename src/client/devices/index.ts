@@ -794,3 +794,4 @@ export function startDevices(options: {
     },
   };
 }
+export { fetchDirectory as readVerifiedDeviceDirectory } from './controller.ts';

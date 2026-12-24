@@ -935,6 +935,37 @@ await test('persistent governance: atomic creation, invitations, transfer, remov
         profile.packet.id,
       );
       assert.equal(JSON.stringify(page).includes('Grupo sintético'), false);
+      // The latest profile must be selected by the numeric identity even when
+      // its textual representation crosses a decimal boundary.
+      const serial = await inspector.query<{ sequence: string }>(
+        "SELECT nextval(pg_get_serial_sequence('hash_talk.group_packets','sequence')::regclass)::text AS sequence",
+      );
+      const nextBoundary =
+        10 ** String(Number(serial.rows[0]!.sequence) + 2).length;
+      await inspector.query(
+        "SELECT setval(pg_get_serial_sequence('hash_talk.group_packets','sequence')::regclass,$1,false)",
+        [nextBoundary - 1],
+      );
+      const before = await make(owner, sender);
+      await message(messages, owner, 'group-message-publish', {
+        packet: before.packet,
+        keys: before.keys,
+      });
+      const after = await make(owner, sender);
+      await message(messages, owner, 'group-message-publish', {
+        packet: after.packet,
+        keys: after.keys,
+      });
+      const latest = object(
+        await message(messages, member, 'group-profile', {
+          groupId: joined.groupId,
+          head: groupHead,
+        }),
+      );
+      assert.equal(
+        (latest['items'] as { id: string }[])[0]?.id,
+        after.packet.id,
+      );
     },
   );
   await t.test(

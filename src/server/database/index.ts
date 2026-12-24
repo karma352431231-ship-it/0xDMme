@@ -5,6 +5,7 @@ export type { OperationalDatabaseSnapshot } from './operational-health.ts';
 import { DatabaseAdmission } from './admission.ts';
 import { claimCommunityMediaOwner } from './community-media-owner.ts';
 import { communityUploadConnections, databasePool } from './pool.ts';
+export { databasePool } from './pool.ts';
 export { CommunityUploadDatabase } from './community-uploads.ts';
 export type { DatabaseAdmission } from './admission.ts';
 export { physicalAllocationBytesSql } from './content-allocation-scopes.ts';
@@ -48,7 +49,7 @@ export type {
   PushJobCursor,
   PushJobPage,
 } from './push-jobs.ts';
-export type { BackupStore } from './backups.ts';
+export type { BackupStore, ProtectedBackupCleanup } from './backups.ts';
 import { AttachmentStore } from './attachments.ts';
 export type { AttachmentStore } from './attachments.ts';
 import { createHash } from 'node:crypto';
@@ -723,3 +724,25 @@ export class Database {
     await this.contentAllocations?.close();
   }
 }
+
+export {
+  attachProtectedDirectOnce,
+  attachProtectedHandleOnce,
+  removeProtectedDirectOnce,
+} from './view-once-protected.ts';
+export type { ViewOnceStore } from './view-once.ts';
+
+export { assertDirectRelationTarget } from './direct-message-relation.ts';
+export type { RelationTarget } from './direct-message-relation.ts';
+
+export type { ProtectedDailyActivity } from './protected-daily.ts';
+export { enqueuePush } from './daily.ts';
+
+export type { ProtectedStatusAuthority } from './protected-status.ts';
+
+export { admitSocialAction } from './social-actions.ts';
+
+export type {
+  LinkedEphemeralLookup,
+  LinkedEphemeralCopy,
+} from './linked-ephemerals.ts';

@@ -13,6 +13,10 @@ const adapters = new Map([
   ['../messages/index.ts', ['notificationMessages']],
   ['../groups/index.ts', ['readGroupNotification']],
   ['../contacts/index.ts', ['Contacts', 'AddressBook']],
+  [
+    '../openmls-pilot/index.ts',
+    ['installedPilotPort', 'PilotConversations', 'PilotGroups'],
+  ],
 ]);
 const bundle = await build({
   entryPoints: ['src/client/notification-private/index.ts'],
@@ -83,6 +87,10 @@ await test('a private DM notification identifies the approved sender only in the
       Contacts: LocalReader,
       AddressBook: LocalReader,
       notificationMessages: () => new LocalReader(),
+      // The regular build carries no protected messaging port.
+      installedPilotPort: () => undefined,
+      PilotConversations: LocalReader,
+      PilotGroups: LocalReader,
       readGroupNotification: () => {
         throw new Error('Unexpected group read.');
       },

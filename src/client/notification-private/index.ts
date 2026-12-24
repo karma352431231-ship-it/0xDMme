@@ -1,3 +1,9 @@
+import type { PilotBindingLoader } from '../openmls-pilot/index.ts';
+import {
+  installedPilotPort,
+  PilotConversations,
+  PilotGroups,
+} from '../openmls-pilot/index.ts';
 import { accountSession, encode } from '../../shared/account/index.ts';
 import { digest } from '../../shared/devices/index.ts';
 import type { PrivatePushCandidate } from '../../shared/private-notification/index.ts';
@@ -21,6 +27,7 @@ export async function privateNotificationDetails(input: {
   candidates: PrivatePushCandidate[];
   scope: string;
   signal: AbortSignal;
+  bindings?: PilotBindingLoader;
 }): Promise<PrivateNotificationDetail[]> {
   const response = await fetchApi('account/session', '/api/account/session', {
     credentials: 'same-origin',
@@ -37,7 +44,14 @@ export async function privateNotificationDetails(input: {
   const access = new BackgroundVaultAccess(session, input.signal),
     sync = new VaultSync(access);
   sync.setSession(session);
-  const messages = notificationMessages({ ...input, session, access, sync });
+  const protectedMessaging = notificationPilot(input.bindings);
+  const messages = notificationMessages({
+    ...input,
+    session,
+    access,
+    sync,
+    ...protectedMessaging.direct,
+  });
   const contacts = new Contacts(access),
     book = new AddressBook(sync);
   contacts.setSession(session);
@@ -46,7 +60,16 @@ export async function privateNotificationDetails(input: {
     for (const candidate of input.candidates) {
       input.signal.throwIfAborted();
       const detail = await availableDetail(
-        { ...input, session, access, sync, messages, contacts, book },
+        {
+          ...input,
+          session,
+          access,
+          sync,
+          messages,
+          contacts,
+          book,
+          ...protectedMessaging.group,
+        },
         candidate,
       );
       if (detail) details.push(detail);
@@ -54,11 +77,27 @@ export async function privateNotificationDetails(input: {
     return details;
   } finally {
     messages.close();
+    protectedMessaging.close();
     contacts.setSession(null);
     sync.setSession(null);
     access.close();
   }
 }
+function notificationPilot(bindings?: PilotBindingLoader) {
+  const port = installedPilotPort(bindings);
+  if (!port) return { direct: {}, group: {}, close() {} };
+  const conversations = new PilotConversations(port);
+  const groups = new PilotGroups(port, conversations);
+  return {
+    direct: { protectedText: conversations },
+    group: { protectedGroups: groups },
+    close() {
+      groups.clear();
+      conversations.clear();
+    },
+  };
+}
+
 type DetailContext = {
   session: ReturnType<typeof accountSession>;
   access: BackgroundVaultAccess;
@@ -67,6 +106,7 @@ type DetailContext = {
   contacts: Contacts;
   book: AddressBook;
   signal: AbortSignal;
+  protectedGroups?: PilotGroups;
 };
 async function availableDetail(
   c: DetailContext,

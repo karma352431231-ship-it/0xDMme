@@ -1,3 +1,4 @@
+import type { ProtectedDirectOncePayload } from '../openmls-pilot/index.ts';
 import { refreshSendMaterial } from '../send-material/index.ts';
 import {
   privateSendContext,
@@ -111,6 +112,7 @@ interface SendAuthority {
 interface OutboxEntry {
   viewOnce?: boolean;
   viewOncePayload?: PreparedViewOnce;
+  protectedOnce?: ProtectedDirectOncePayload;
   outboxOrder?: string;
   createdAt?: number;
   relation?: MessageRelation;
@@ -121,6 +123,7 @@ interface OutboxEntry {
   packet: MessagePacket | null;
   transferStarted?: boolean;
 }
+type PilotText = import('../openmls-pilot/index.ts').PilotConversations;
 interface OutboxTransmission {
   batch: PinnedSendBatch;
   attempt: number;
@@ -146,12 +149,15 @@ export class MessageOutbox {
   private readonly access: VaultAccess;
   private readonly authority: SendAuthority;
   private readonly published: (value: { id: string; peer: string }) => void;
+  private readonly protectedText: PilotText | undefined;
   constructor(options: {
     access: VaultAccess;
     authority: SendAuthority;
     published: MessageOutbox['published'];
+    protectedText?: PilotText;
   }) {
     this.access = options.access;
+    this.protectedText = options.protectedText;
     this.authority = options.authority;
     this.published = options.published;
   }
@@ -376,6 +382,8 @@ export class MessageOutbox {
     return (
       value.draft.reduce((total, part) => total + part.bytes.length + 128, 0) +
       (value.viewOncePayload?.bytes.length ?? 0) +
+      (value.protectedOnce?.bytes.length ?? 0) +
+      JSON.stringify(value.protectedOnce?.manifest ?? null).length +
       JSON.stringify(value.viewOncePayload?.header ?? null).length +
       new TextEncoder().encode(JSON.stringify(value.packet)).length +
       512
@@ -397,7 +405,9 @@ export class MessageOutbox {
       generation = this.authority.current();
     if (!session) return;
     const serialized = encodeProfileCard(card),
-      hash = await digest(serialized),
+      hash = await digest(
+        this.protectedText ? canonical([2, serialized]) : serialized,
+      ),
       name = `profile-sent:${peer}`;
     const sent = await localGet<string>(session.accountId, name);
     this.authority.guard(generation);
@@ -405,7 +415,7 @@ export class MessageOutbox {
     const key = await digest(
       canonical([
         '0xdmme-profile-card',
-        1,
+        this.protectedText ? 2 : 1,
         session.accountId,
         peer,
         card.revision,
@@ -416,9 +426,16 @@ export class MessageOutbox {
     await this.authority.loadPins();
     this.authority.guard(generation);
     const known = await this.access.withVault(false, (a) =>
-      messageApi(a, 'profile-known', { id, peer }, () =>
-        this.authority.guard(generation),
-      ),
+      this.protectedText
+        ? this.protectedText.acceptedProfile(
+            a,
+            peer,
+            id,
+            AbortSignal.timeout(45000),
+          )
+        : messageApi(a, 'profile-known', { id, peer }, () =>
+            this.authority.guard(generation),
+          ),
     );
     if (!known) {
       await this.compose(peer, serialized, 'profile', id);
@@ -597,6 +614,16 @@ export class MessageOutbox {
   }
   private async sendVerified(context: SendContext): Promise<void> {
     try {
+      const value = context.value;
+      if (this.protectedText) {
+        if (value.packet && (await this.alreadyAccepted(context.api, value))) {
+          await this.sendOne(context);
+          return;
+        }
+        value.packet = null;
+        await this.sendProtected(context, this.protectedText);
+        return;
+      }
       await this.sendOne(context);
     } catch (error: unknown) {
       if (refreshSendMaterial(error)) {
@@ -673,6 +700,86 @@ export class MessageOutbox {
     );
     this.notifyPublished(value, generation);
     await this.retainOutbox(a, value);
+    await removeOutbox(a.session.accountId, name);
+  }
+
+  private async sendProtected(
+    context: SendContext,
+    pilot: PilotText,
+  ): Promise<void> {
+    const { a, api, generation, name, value, preparation } = context;
+    if (value.viewOnce) {
+      await this.sendProtectedOnce(context, pilot);
+      return;
+    }
+    const payload = (
+      await Promise.all(value.draft.map((chunk) => openLocal(a, chunk)))
+    ).join('');
+    this.authority.guard(generation);
+    await pilot.send({
+      authority: a,
+      peer: value.peer,
+      peerHistory: preparation.history,
+      id: value.id,
+      ...(value.relation ? { relation: value.relation } : {}),
+      ...(value.kind === 'attachment'
+        ? {
+            attachment: attachmentContent(JSON.parse(payload) as unknown),
+            upload: (signal: AbortSignal) =>
+              this.transferOutbox(
+                a,
+                async (operation, data) => {
+                  signal.throwIfAborted();
+                  const result = await api(operation, data);
+                  signal.throwIfAborted();
+                  return result;
+                },
+                value,
+              ),
+          }
+        : value.kind === 'profile'
+          ? { profile: payload, signal: AbortSignal.timeout(45000) }
+          : { text: payload, signal: AbortSignal.timeout(45_000) }),
+    });
+    this.authority.guard(generation);
+    await this.retainOutbox(a, value);
+    this.notifyPublished(value, generation);
+    await removeOutbox(a.session.accountId, name);
+  }
+  private async sendProtectedOnce(
+    context: SendContext,
+    pilot: PilotText,
+  ): Promise<void> {
+    const { a, api, generation, name, value, preparation } = context;
+    if (value.viewOncePayload) {
+      await this.cancelViewOnceUpload(a, value, generation, false);
+      delete value.viewOncePayload;
+      delete value.transferStarted;
+    }
+    await pilot.send({
+      authority: a,
+      peer: value.peer,
+      peerHistory: preparation.history,
+      id: value.id,
+      signal: AbortSignal.timeout(45_000),
+      once: {
+        content: () => openViewOnceDraft(a, value.draft, { id: value.id }),
+        ...(value.protectedOnce ? { previous: value.protectedOnce } : {}),
+        api,
+        save: async (payload) => {
+          value.protectedOnce = payload;
+          value.transferStarted = true;
+          await localPut(
+            a.session.accountId,
+            name,
+            value,
+            this.entrySize(value),
+          );
+        },
+      },
+    });
+    this.authority.guard(generation);
+    this.notifyPublished(value, generation);
     await removeOutbox(a.session.accountId, name);
   }
   private async preparePacket(context: SendContext): Promise<MessagePacket> {
@@ -860,13 +967,29 @@ export class MessageOutbox {
       await this.cancelViewOnceUpload(a, row, generation, accepted);
       if (row.kind === 'attachment') {
         if (!a.offline && !accepted)
-          await messageApi(a, 'attachment-cancel', { message: id }, () =>
-            this.authority.guard(generation),
-          );
+          await this.cancelAttachmentUpload(a, row, generation);
         await forgetAttachment(a.session.accountId, id);
       }
       await removeOutbox(a.session.accountId, `outbox:${id}`);
     });
+  }
+  private async cancelAttachmentUpload(
+    authority: VaultAuthority,
+    row: OutboxEntry,
+    generation: number,
+  ): Promise<void> {
+    const cancelUpload = () =>
+      messageApi(authority, 'attachment-cancel', { message: row.id }, () =>
+        this.authority.guard(generation),
+      );
+    if (this.protectedText && !row.viewOnce && !row.packet && !row.relation)
+      await this.protectedText.discardAttachment({
+        authority,
+        peer: row.peer,
+        id: row.id,
+        cancelUpload,
+      });
+    else await cancelUpload();
   }
   private async cancelViewOnceUpload(
     a: VaultAuthority,
@@ -874,6 +997,22 @@ export class MessageOutbox {
     generation: number,
     accepted: boolean,
   ): Promise<void> {
+    if (row.protectedOnce && !accepted) {
+      if (a.offline || !this.protectedText)
+        throw new Error(
+          'Reconnect to cancel the pending protected view-once upload.',
+        );
+      await this.protectedText.discardOnce({
+        authority: a,
+        peer: row.peer,
+        id: row.id,
+        payload: row.protectedOnce,
+        api: (operation, data) =>
+          messageApi(a, operation, data, () =>
+            this.authority.guard(generation),
+          ),
+      });
+    }
     if (row.viewOncePayload && row.transferStarted && !accepted) {
       if (a.offline)
         throw new Error('Reconnect to cancel the pending view-once upload.');

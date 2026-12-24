@@ -26,6 +26,11 @@ interface CleanupAuthority {
   contacts: ContactStore;
   authority: ContactAuthority;
   items: BackupTarget[];
+  protectedParticipants?: (
+    client: pg.PoolClient,
+    account: string,
+    ids: string[],
+  ) => Promise<string[]>;
   socialParticipants: (
     client: pg.PoolClient,
     account: string,
@@ -58,6 +63,11 @@ export function withPersonalCleanupAuthority<T>(
     ).rows;
   const participantsFor = async (client: pg.PoolClient) => {
     const privateRows = await rows(client);
+    const protectedOwners = await input.protectedParticipants?.(
+      client,
+      account,
+      items.filter((item) => item.kind === 'message').map((item) => item.id),
+    );
     const socialOwners = await socialParticipants(
       client,
       account,
@@ -66,6 +76,7 @@ export function withPersonalCleanupAuthority<T>(
     return [
       ...privateRows.flatMap((row) => [row.sender, row.recipient]),
       ...socialOwners,
+      ...(protectedOwners ?? []),
     ];
   };
   return contacts.withMessageParticipants(

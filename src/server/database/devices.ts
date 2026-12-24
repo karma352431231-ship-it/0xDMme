@@ -89,6 +89,22 @@ export class DeviceStore {
     if (!row) throw new AccountError(403, 'Historical authority unavailable.');
     return directoryEvent(row.event);
   }
+
+  /** The signed transition that gave this device its authority. */
+  async firstAuthorizationInTransaction(
+    client: pg.PoolClient,
+    accountId: string,
+    deviceId: string,
+  ): Promise<DirectoryEvent | null> {
+    const { rows } = await client.query<{ event: unknown }>(
+      `SELECT event FROM hash_talk.device_events
+       WHERE account_id = $1
+         AND event->'devices' @> jsonb_build_array(jsonb_build_object('id', $2::text))
+       ORDER BY revision LIMIT 1`,
+      [accountId, deviceId],
+    );
+    return rows[0] ? directoryEvent(rows[0].event) : null;
+  }
   /** The coordinating caller authorizes these accounts before this bounded public-key read. */
   async historyBatch(
     client: pg.PoolClient,

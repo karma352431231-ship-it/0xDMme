@@ -8,7 +8,7 @@ import {
 } from '../../shared/vault/index.ts';
 import type { VaultChange, VaultCommit } from '../../shared/vault/index.ts';
 const encoder = new TextEncoder();
-async function encrypt(
+export async function sealAuthenticatedBytes(
   key: CryptoKey,
   bytes: Uint8Array,
   context: Uint8Array,
@@ -31,7 +31,7 @@ async function encrypt(
   output.set(encrypted, 12);
   return output;
 }
-async function decrypt(
+export async function openAuthenticatedBytes(
   key: CryptoKey,
   bytes: Uint8Array,
   context: Uint8Array,
@@ -58,7 +58,11 @@ export async function sealBlock(
   try {
     if (!plaintext.length || plaintext.length > blockLimit - 28)
       throw new Error('Content must be no larger than 3 MB.');
-    return await encrypt(key, plaintext, vaultContext(identity, 'block'));
+    return await sealAuthenticatedBytes(
+      key,
+      plaintext,
+      vaultContext(identity, 'block'),
+    );
   } finally {
     plaintext.fill(0);
   }
@@ -73,7 +77,11 @@ export async function openBlock(
     (await bytesHash(bytes)) !== commit.block.hash
   )
     throw new Error('Block incomplete or corrupted.');
-  const plaintext = await decrypt(key, bytes, vaultContext(commit, 'block'));
+  const plaintext = await openAuthenticatedBytes(
+    key,
+    bytes,
+    vaultContext(commit, 'block'),
+  );
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(plaintext);
   } finally {
@@ -88,7 +96,7 @@ export async function sealCommit(input: {
 }): Promise<VaultCommit> {
   const plaintext = encoder.encode(JSON.stringify(vaultChange(input.change)));
   try {
-    const envelope = await encrypt(
+    const envelope = await sealAuthenticatedBytes(
       input.key,
       plaintext,
       vaultContext(input.unsigned, 'manifest'),
@@ -116,7 +124,7 @@ export async function openManifest(
   const envelope = new Uint8Array(iv.length + ciphertext.length);
   envelope.set(iv);
   envelope.set(ciphertext, 12);
-  const plaintext = await decrypt(
+  const plaintext = await openAuthenticatedBytes(
     key,
     envelope,
     vaultContext(commit, 'manifest'),

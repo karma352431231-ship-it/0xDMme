@@ -1,5 +1,14 @@
+import {
+  groupIndexPacket,
+  protectedGroupIndex,
+} from '../../shared/openmls-pilot/group-index.ts';
+import type {
+  GroupIndexPacket,
+  ProtectedGroupIndexRecord,
+} from '../../shared/openmls-pilot/group-index.ts';
 import type { HistorySlice } from '../../shared/messages/index.ts';
 import { attachGroupViewOnce } from './group-view-once.ts';
+import type { ProtectedOnceAudience } from './group-view-once-protected.ts';
 import type { ContentCapacity } from './content-capacity.ts';
 import {
   GroupMessageUpdates,
@@ -107,27 +116,65 @@ export class GroupMessageStore {
         await this.saveBundle(client, bundle);
         await attachGroupViewOnce(client, packet);
         await this.savePacket(client, { packet, hash, state });
-        if (!packet.relation)
-          await admitGroupNotification(client, {
-            groupId: packet.groupId,
-            sender: packet.sender,
-            kind: packet.kind,
-            accounts: state.members.map((m) => m.accountId),
-          });
-        await assertGroupContentQuota(client, packet.groupId);
-        await assertContentCapacity(client, this.capacity);
-        this.contacts.changed(
-          client,
-          state.members.map((m) => m.accountId),
-          { category: 'group-messages' },
-        );
+        await this.completeAdmission(client, packet, state);
         return { status: 'accepted', hash };
       },
     );
   }
+  /** The protected history store invokes this inside its verified acceptance transaction. */
+  async admitProtectedIndex(
+    client: pg.PoolClient,
+    input: {
+      packet: ProtectedGroupIndexRecord;
+      hash: string;
+      state: GroupEvent;
+      onceAudience?: ProtectedOnceAudience;
+    },
+  ): Promise<void> {
+    const { hash, state } = input;
+    const packet = protectedGroupIndex(input.packet);
+    if (
+      packet.proofHash !== hash ||
+      packet.groupId !== state.groupId ||
+      packet.epoch !== state.epoch ||
+      packet.head !== (await groupEventHash(state)) ||
+      !state.members.some(({ accountId }) => accountId === packet.sender)
+    )
+      unavailable();
+    if (await this.accepted(client, { packet, hash, state })) return;
+    if (packet.kind === 'profile' && !groupManager(state, packet.sender))
+      unavailable();
+    await assertGroupEdit(client, packet, state);
+    await this.media.admit(client, packet);
+    await attachGroupViewOnce(client, packet, input.onceAudience);
+    await this.savePacket(client, { packet, hash, state });
+    await this.completeAdmission(client, packet, state);
+  }
+
+  private async completeAdmission(
+    client: pg.PoolClient,
+    packet: GroupIndexPacket,
+    state: GroupEvent,
+  ): Promise<void> {
+    if (!packet.relation)
+      await admitGroupNotification(client, {
+        groupId: packet.groupId,
+        sender: packet.sender,
+        kind: packet.kind,
+        accounts: state.members.map((m) => m.accountId),
+      });
+    await assertGroupContentQuota(client, packet.groupId);
+    await assertContentCapacity(client, this.capacity);
+    this.contacts.changed(
+      client,
+      state.members.map((m) => m.accountId),
+      { category: 'group-messages' },
+    );
+  }
+
   private async accepted(
     client: pg.PoolClient,
-    input: { packet: GroupPacket; hash: string; state: GroupEvent },
+    input: { packet: GroupIndexPacket; hash: string; state: GroupEvent },
   ): Promise<boolean> {
     const rows = await client.query<{
       hash: string;
@@ -242,7 +289,7 @@ export class GroupMessageStore {
   }
   private async savePacket(
     client: pg.PoolClient,
-    input: { packet: GroupPacket; hash: string; state: GroupEvent },
+    input: { packet: GroupIndexPacket; hash: string; state: GroupEvent },
   ): Promise<void> {
     const body = JSON.stringify(input.packet),
       charge = Buffer.byteLength(body) + 512 + input.state.members.length * 16;
@@ -258,7 +305,7 @@ export class GroupMessageStore {
         input.packet.groupId,
         input.packet.epoch,
         input.packet.sender,
-        input.packet.keyHash,
+        input.packet.version === 1 ? input.packet.keyHash : null,
         input.hash,
         body,
         charge,
@@ -357,7 +404,7 @@ export class GroupMessageStore {
           (m) => m.accountId === authority.session.accountId,
         )?.joined;
         const rows = await client.query<PacketRow>(
-          "SELECT id,epoch,sequence::text,hash,body,deletion,key_hash,sender,relation FROM hash_talk.group_packets WHERE group_id=$1 AND epoch>=$2 AND epoch<=$3 AND kind='profile' AND body IS NOT NULL ORDER BY sequence DESC LIMIT 1",
+          "SELECT id,epoch,sequence::text,hash,body,deletion,key_hash,sender,relation FROM hash_talk.group_packets WHERE group_id=$1 AND epoch>=$2 AND epoch<=$3 AND kind='profile' AND body IS NOT NULL ORDER BY group_packets.sequence DESC LIMIT 1",
           [input.groupId, joined, state.epoch],
         );
         return this.pageContext(client, input.groupId, rows.rows);
@@ -506,7 +553,7 @@ export class GroupMessageStore {
         unavailableMedia:
           r.body === null
             ? []
-            : (groupPacket(r.body).attachments ?? [])
+            : (groupIndexPacket(r.body).attachments ?? [])
                 .filter((ref) => !available.has(ref.id))
                 .map((ref) => ref.id),
       })),

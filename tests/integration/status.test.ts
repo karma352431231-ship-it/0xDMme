@@ -230,6 +230,7 @@ await test('persistent status: frozen audience, new contact, blocking, encrypted
   assert.deepEqual(await op(author, 'status-publish', { packet }), published);
   const data = object(await op(viewer, 'status-read', { id })),
     recipient = statusEnvelope(data['envelope']);
+  assert.equal(recipient.version, 1);
   assert.ok(!canonical(recipient).includes(newContact.accountId));
   const secret = await openRecoveryKey(viewer.recovery, viewer.authority);
   try {

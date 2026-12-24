@@ -1,0 +1,194 @@
+import type { PoolClient } from 'pg';
+import { AccountError, keys } from '../../shared/account/index.ts';
+import type { AccountSession } from '../../shared/account/index.ts';
+import {
+  directoryEvent,
+  eventHash,
+  fingerprint,
+} from '../../shared/devices/index.ts';
+import { archiveAccessStatement } from '../../shared/openmls-pilot/archive-access.ts';
+import type { ArchiveAccess } from '../../shared/openmls-pilot/archive-access.ts';
+import {
+  pilotDeviceBinding,
+  verifyDeviceProofs,
+  verifyPilotDeviceBinding,
+} from '../../shared/openmls-pilot/device-binding.ts';
+import type {
+  PilotDeviceBinding,
+  PilotSignatureVerifier,
+} from '../../shared/openmls-pilot/device-binding.ts';
+import type { PilotDeviceIdentity } from '../../shared/openmls-pilot/device-binding.ts';
+import type {
+  ContactStore,
+  DeviceStore,
+  MessageStore,
+} from '../database/index.ts';
+import type { PilotStore } from './store.ts';
+import { syncDevicePackages } from './device-package-store.ts';
+import {
+  offeredPackageLimit,
+  packageHashes,
+  retainedPackageLimit,
+} from '../../shared/openmls-pilot/device-package-pool.ts';
+
+interface BindingAuthority {
+  contacts: Pick<ContactStore, 'withMessageAuthority'>;
+  devices: Pick<DeviceStore, 'current' | 'firstAuthorizationInTransaction'>;
+  store: Pick<PilotStore, 'hasDeviceInTransaction'>;
+  verify: PilotSignatureVerifier;
+  quota: Pick<MessageStore, 'assertProtectedQuota'>;
+}
+
+async function requirePilotEnrollment(
+  { devices, store }: Pick<BindingAuthority, 'devices' | 'store'>,
+  client: PoolClient,
+  { accountId, deviceId }: PilotDeviceIdentity,
+): Promise<void> {
+  if (await store.hasDeviceInTransaction(client, accountId, deviceId)) return;
+  const event = await devices.firstAuthorizationInTransaction(
+    client,
+    accountId,
+    deviceId,
+  );
+  if (event?.kind === 'initialize') return;
+  if (
+    event?.kind === 'link' &&
+    (await store.hasDeviceInTransaction(client, accountId, event.signer))
+  )
+    return;
+  throw new AccountError(403, 'Messaging recovery code proof is required.');
+}
+
+async function bindingDirectory(
+  devices: BindingAuthority['devices'],
+  session: AccountSession,
+  body: PilotDeviceIdentity,
+) {
+  if (
+    body.accountId !== session.accountId ||
+    body.deviceId !== session.deviceId
+  )
+    throw new AccountError(403, 'Experimental device binding scope mismatch.');
+  const row = await devices.current(session.accountId);
+  if (!row)
+    throw new AccountError(403, 'Experimental device directory missing.');
+  return directoryEvent(row.event);
+}
+
+export function registerPilotDevices({
+  contacts,
+  devices,
+  store,
+  verify,
+  quota,
+}: BindingAuthority & { store: Pick<PilotStore, 'bindDevice'> }) {
+  return async (session: AccountSession, binding: PilotDeviceBinding) => {
+    const { body } = binding;
+    const directory = await bindingDirectory(devices, session, body);
+    await verifyPilotDeviceBinding(binding, directory, verify);
+    await contacts.withMessageAuthority(
+      { session, directory: body.directory },
+      async (client) => {
+        await requirePilotEnrollment({ devices, store }, client, body);
+        if (await store.bindDevice(client, binding))
+          await quota.assertProtectedQuota(
+            client,
+            session.accountId,
+            session.accountId,
+          );
+      },
+    );
+    return { status: 'bound' };
+  };
+}
+
+export function registerPilotArchive({
+  contacts,
+  devices,
+  store,
+  verify,
+  quota,
+}: BindingAuthority & { store: Pick<PilotStore, 'bindArchive'> }) {
+  return async (session: AccountSession, access: ArchiveAccess) => {
+    const directory = await bindingDirectory(devices, session, access.body);
+    if (access.body.directory !== (await eventHash(directory)))
+      throw new AccountError(
+        409,
+        'Experimental device binding directory changed.',
+      );
+    await verifyDeviceProofs(
+      access,
+      directory,
+      verify,
+      await archiveAccessStatement(access.body),
+    );
+    await contacts.withMessageAuthority(
+      { session, directory: access.body.directory },
+      async (client) => {
+        await requirePilotEnrollment({ devices, store }, client, access.body);
+        if (await store.bindArchive(client, access))
+          await quota.assertProtectedQuota(
+            client,
+            session.accountId,
+            session.accountId,
+          );
+      },
+    );
+    return { status: 'bound' };
+  };
+}
+
+export function registerPilotDevicePool({
+  contacts,
+  devices,
+  verify,
+  quota,
+}: BindingAuthority) {
+  return async (session: AccountSession, data: Record<string, unknown>) => {
+    keys(data, ['operation', 'directory', 'known', 'bindings']);
+    const directory = fingerprint(data['directory']);
+    const known = packageHashes(data['known'], retainedPackageLimit);
+    const raw = data['bindings'];
+    if (!Array.isArray(raw) || raw.length > offeredPackageLimit)
+      throw new AccountError(400, 'Invalid experimental KeyPackage pool.');
+    const bindings = raw.map(pilotDeviceBinding);
+    if (bindings.length) {
+      const current = await bindingDirectory(
+        devices,
+        session,
+        bindings[0]!.body,
+      );
+      for (const binding of bindings) {
+        const { body } = binding;
+        if (
+          body.deviceId !== session.deviceId ||
+          body.accountId !== session.accountId ||
+          body.directory !== directory
+        )
+          throw new AccountError(
+            403,
+            'Experimental device binding scope mismatch.',
+          );
+        await verifyPilotDeviceBinding(binding, current, verify);
+      }
+    }
+    return contacts.withMessageAuthority(
+      { session, directory },
+      async (client) => {
+        const result = await syncDevicePackages(client, {
+          session,
+          directory,
+          known,
+          bindings,
+        });
+        if (result.added)
+          await quota.assertProtectedQuota(
+            client,
+            session.accountId,
+            session.accountId,
+          );
+        return { active: result.active, consumed: result.consumed };
+      },
+    );
+  };
+}

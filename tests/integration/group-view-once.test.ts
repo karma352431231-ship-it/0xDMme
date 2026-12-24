@@ -119,6 +119,7 @@ await test('group delivery grants exactly one opening per member account and pre
       await c.inspector.query('BEGIN');
       try {
         await attachGroupViewOnce(c.inspector, {
+          version: 1,
           id,
           groupId: group,
           sender: sender.session.accountId,

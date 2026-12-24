@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import {
   AccountError,
   base64,
-  encode,
   keys,
   uuid,
 } from '../../shared/account/index.ts';
@@ -24,6 +23,8 @@ import { socialMedia } from '../../shared/social-media/index.ts';
 import type { SocialMedia } from '../../shared/social-media/index.ts';
 import type { AttachmentRef } from '../../shared/attachments/index.ts';
 import { reserveOperationMemory } from '../memory-admission/index.ts';
+import { readAcceptedAttachmentPart } from './read-part.ts';
+export { readAcceptedAttachmentPart } from './read-part.ts';
 export interface AttachmentStorage extends Pick<
   AttachmentStore,
   | 'begin'
@@ -197,15 +198,14 @@ export class AttachmentService {
     };
     if (this.messages && snapshot)
       await this.messages.confirmSnapshot(a, snapshot);
-    const ref = await this.store.readable(a, input),
-      part = ref.parts[input.index];
-    if (!part) throw new AccountError(400, 'Part does not exist.');
-    const bytes = await (
-      await this.objects.readAttachment(input.id)
-    ).read(part.hash);
-    await this.store.readable(a, input);
+    const result = await readAcceptedAttachmentPart({
+      store: this.store,
+      objects: this.objects,
+      authority: a,
+      part: input,
+    });
     if (this.messages && snapshot)
       await this.messages.confirmSnapshot(a, snapshot);
-    return { ciphertext: encode(bytes) };
+    return result;
   }
 }

@@ -130,15 +130,17 @@ function readPage(value: unknown): {
     serverTime: boundedText(data['serverTime'], 32),
   };
 }
-async function fetchDirectory(
+export async function fetchDirectory(
   session: AccountSession,
   cached: DirectoryEvent[],
+  signal?: AbortSignal,
 ) {
   let current = await verifyHistory(cached, session.accountId);
   const events = [...cached];
   for (let page = 0; page <= directoryLimit / 8; page++) {
+    signal?.throwIfAborted();
     const result = readPage(
-      await api(session, 'devices/read', { after: events.length }),
+      await api(session, 'devices/read', { after: events.length }, signal),
     );
     for (const candidate of result.events) {
       current = await verifyTransition(current, candidate);
@@ -160,6 +162,7 @@ async function api(
   session: Pick<AccountSession, 'csrf'>,
   path: string,
   input?: unknown,
+  signal?: AbortSignal,
 ): Promise<unknown> {
   const response = await fetchApi(`account/${path}`, `/api/account/${path}`, {
     method: input === undefined ? 'GET' : 'POST',
@@ -174,7 +177,9 @@ async function api(
             'X-Hash-Talk-CSRF': session.csrf,
           },
     ...(input === undefined ? {} : { body: JSON.stringify(input) }),
-    signal: AbortSignal.timeout(8000),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(8000)])
+      : AbortSignal.timeout(8000),
   });
   const data = await readApiJson(response, `account/${path}`);
   return data;

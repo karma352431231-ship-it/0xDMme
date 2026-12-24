@@ -1,3 +1,7 @@
+import type { GroupArchiveRecipient } from '../openmls-pilot/group-archive.ts';
+import { encodedBytes, pilotSignatureBytes } from '../openmls-pilot/index.ts';
+import { recipientGrantBundle } from '../openmls-pilot/recipient-grants.ts';
+import type { RecipientGrantBundle } from '../openmls-pilot/recipient-grants.ts';
 import { AccountError, base64, keys, object, uuid } from '../account/index.ts';
 import {
   canonical,
@@ -16,8 +20,7 @@ import {
   megolmContent,
   matrixBase64,
 } from '../messages/index.ts';
-export interface StatusPacket {
-  version: 1;
+interface StatusPacketBody {
   id: string;
   author: string;
   deviceId: string;
@@ -26,29 +29,50 @@ export interface StatusPacket {
   kind: 'text' | 'photo';
   publishedAt: number;
   audienceHead: string;
-  senderKey: string;
-  signingKey: string;
   content: Record<string, unknown>;
   attachments?: AttachmentRef[];
   signature: string;
 }
-export interface StatusRecipient {
+export interface ClassicalStatusPacket extends StatusPacketBody {
+  version: 1;
+  senderKey: string;
+  signingKey: string;
+}
+export interface ProtectedStatusPacket extends StatusPacketBody {
+  version: 2;
+  pqSignature: string;
+}
+export type StatusPacket = ClassicalStatusPacket | ProtectedStatusPacket;
+interface StatusRecipientBody {
   accountId: string;
   directory: string;
   authorityRevision: number;
+}
+export interface StatusRecipient extends StatusRecipientBody {
   archive: RoomKeyArchive;
 }
-export interface StatusEnvelope {
-  version: 1;
+export interface ProtectedStatusRecipient extends StatusRecipientBody {
+  grants: RecipientGrantBundle;
+}
+interface StatusEnvelopeBody {
   id: string;
   author: string;
   deviceId: string;
   directory: string;
   authorityRevision: number;
   contentHash: string;
-  recipient: StatusRecipient;
   signature: string;
 }
+export interface ClassicalStatusEnvelope extends StatusEnvelopeBody {
+  version: 1;
+  recipient: StatusRecipient;
+}
+export interface ProtectedStatusEnvelope extends StatusEnvelopeBody {
+  version: 2;
+  recipient: ProtectedStatusRecipient;
+  pqSignature: string;
+}
+export type StatusEnvelope = ClassicalStatusEnvelope | ProtectedStatusEnvelope;
 function positive(input: unknown, max = Number.MAX_SAFE_INTEGER): number {
   const result = integer(input, max);
   if (!result) throw new AccountError(400, 'Invalid status revision.');
@@ -59,9 +83,38 @@ function bytes(input: unknown, size: number): string {
     throw new AccountError(400, 'Invalid status key or signature.');
   return input as string;
 }
+function packetBody(d: Record<string, unknown>): StatusPacketBody {
+  if (d['kind'] !== 'text' && d['kind'] !== 'photo')
+    throw new AccountError(400, 'Invalid status.');
+  return {
+    id: uuid(d['id']),
+    author: uuid(d['author']),
+    deviceId: uuid(d['deviceId']),
+    directory: fingerprint(d['directory']),
+    authorityRevision: positive(d['authorityRevision'], 128),
+    kind: d['kind'],
+    publishedAt: integer(d['publishedAt'], Number.MAX_SAFE_INTEGER),
+    audienceHead: fingerprint(d['audienceHead']),
+    content: object(d['content']),
+    ...(d['kind'] === 'photo'
+      ? { attachments: attachmentRefs(d['attachments']) }
+      : {}),
+    signature: bytes(d['signature'], 64),
+  };
+}
+function protectedContent(input: unknown) {
+  const data = object(input);
+  keys(data, ['iv', 'ciphertext']);
+  if (
+    base64(data['iv'], 12).length !== 12 ||
+    base64(data['ciphertext'], 3000016).length < 16
+  )
+    throw new AccountError(400, 'Invalid protected status content.');
+  return { iv: data['iv'] as string, ciphertext: data['ciphertext'] as string };
+}
 export function statusPacket(input: unknown): StatusPacket {
   const d = object(input);
-  keys(d, [
+  const fields = [
     'version',
     'id',
     'author',
@@ -71,14 +124,21 @@ export function statusPacket(input: unknown): StatusPacket {
     'kind',
     'publishedAt',
     'audienceHead',
-    'senderKey',
-    'signingKey',
     'content',
     'signature',
     ...(d['kind'] === 'photo' ? ['attachments'] : []),
-  ]);
-  if (d['version'] !== 1 || (d['kind'] !== 'text' && d['kind'] !== 'photo'))
-    throw new AccountError(400, 'Invalid status.');
+  ];
+  if (d['version'] === 2) {
+    keys(d, [...fields, 'pqSignature']);
+    return {
+      ...packetBody(d),
+      version: 2,
+      content: protectedContent(d['content']),
+      pqSignature: encodedBytes(d['pqSignature'], pilotSignatureBytes, true),
+    };
+  }
+  if (d['version'] !== 1) throw new AccountError(400, 'Invalid status.');
+  keys(d, [...fields, 'senderKey', 'signingKey']);
   const content = megolmContent(d['content']);
   if (
     content['sender_key'] !== matrixBase64(d['senderKey'], 32) ||
@@ -86,27 +146,34 @@ export function statusPacket(input: unknown): StatusPacket {
   )
     throw new AccountError(400, 'Status origin does not match.');
   return {
+    ...packetBody(d),
     version: 1,
+    senderKey: matrixBase64(d['senderKey'], 32),
+    signingKey: matrixBase64(d['signingKey'], 32),
+    content,
+  };
+}
+function envelopeBody(d: Record<string, unknown>): StatusEnvelopeBody {
+  return {
     id: uuid(d['id']),
     author: uuid(d['author']),
     deviceId: uuid(d['deviceId']),
     directory: fingerprint(d['directory']),
     authorityRevision: positive(d['authorityRevision'], 128),
-    kind: d['kind'],
-    publishedAt: integer(d['publishedAt'], Number.MAX_SAFE_INTEGER),
-    audienceHead: fingerprint(d['audienceHead']),
-    senderKey: matrixBase64(d['senderKey'], 32),
-    signingKey: matrixBase64(d['signingKey'], 32),
-    content,
-    ...(d['kind'] === 'photo'
-      ? { attachments: attachmentRefs(d['attachments']) }
-      : {}),
+    contentHash: fingerprint(d['contentHash']),
     signature: bytes(d['signature'], 64),
+  };
+}
+function recipientBody(r: Record<string, unknown>): StatusRecipientBody {
+  return {
+    accountId: uuid(r['accountId']),
+    directory: fingerprint(r['directory']),
+    authorityRevision: positive(r['authorityRevision'], 128),
   };
 }
 export function statusEnvelope(input: unknown): StatusEnvelope {
   const d = object(input);
-  keys(d, [
+  const fields = [
     'version',
     'id',
     'author',
@@ -116,30 +183,30 @@ export function statusEnvelope(input: unknown): StatusEnvelope {
     'contentHash',
     'recipient',
     'signature',
-  ]);
+  ];
+  const raw = object(d['recipient']);
+  const r = recipientBody(raw);
+  if (d['version'] === 2) {
+    keys(d, [...fields, 'pqSignature']);
+    keys(raw, ['accountId', 'directory', 'authorityRevision', 'grants']);
+    const grants = recipientGrantBundle(raw['grants']);
+    if (grants.accountId !== r.accountId)
+      throw new AccountError(400, 'Status recipient does not match.');
+    return {
+      ...envelopeBody(d),
+      version: 2,
+      recipient: { ...r, grants },
+      pqSignature: encodedBytes(d['pqSignature'], pilotSignatureBytes, true),
+    };
+  }
   if (d['version'] !== 1)
     throw new AccountError(400, 'Invalid status recipient.');
-  const r = object(d['recipient']);
-  keys(r, ['accountId', 'directory', 'authorityRevision', 'archive']);
-  const recipient = {
-    accountId: uuid(r['accountId']),
-    directory: fingerprint(r['directory']),
-    authorityRevision: positive(r['authorityRevision'], 128),
-    archive: roomKeyArchive(r['archive']),
-  };
-  if (recipient.accountId !== recipient.archive.accountId)
+  keys(d, fields);
+  keys(raw, ['accountId', 'directory', 'authorityRevision', 'archive']);
+  const archive = roomKeyArchive(raw['archive']);
+  if (archive.accountId !== r.accountId)
     throw new AccountError(400, 'Status recipient does not match.');
-  return {
-    version: 1,
-    id: uuid(d['id']),
-    author: uuid(d['author']),
-    deviceId: uuid(d['deviceId']),
-    directory: fingerprint(d['directory']),
-    authorityRevision: positive(d['authorityRevision'], 128),
-    contentHash: fingerprint(d['contentHash']),
-    recipient,
-    signature: bytes(d['signature'], 64),
-  };
+  return { ...envelopeBody(d), version: 1, recipient: { ...r, archive } };
 }
 export function statusEnvelopes(input: unknown): StatusEnvelope[] {
   if (!Array.isArray(input) || !input.length || input.length > 16)
@@ -152,7 +219,7 @@ export function statusEnvelopes(input: unknown): StatusEnvelope[] {
 function proof(domain: string, input: StatusPacket | StatusEnvelope): string {
   const { signature: ignored, ...body } = input;
   void ignored;
-  return canonical([domain, 1, body]);
+  return canonical([domain, input.version, body]);
 }
 export function statusPacketProof(packet: StatusPacket): string {
   return proof('0xdmme-status', packet);
@@ -214,4 +281,38 @@ export async function verifyStatusEnvelope(
 }
 export function statusRoom(id: string): string {
   return `!status_${uuid(id)}:0xdmme.app`;
+}
+
+export function protectedStatusStatement(
+  input: ProtectedStatusPacket | ProtectedStatusEnvelope,
+): Uint8Array<ArrayBuffer> {
+  const { signature, pqSignature, ...body } = input;
+  void signature;
+  void pqSignature;
+  return new TextEncoder().encode(
+    canonical(['0xDMme protected status v2', body]),
+  );
+}
+
+export function protectedStatusGrantContext(
+  envelope: Pick<
+    ProtectedStatusEnvelope,
+    'id' | 'author' | 'deviceId' | 'directory' | 'contentHash'
+  >,
+  recipient: { accountId: string; directory: string },
+  device: GroupArchiveRecipient,
+) {
+  return new TextEncoder().encode(
+    canonical([
+      '0xDMme protected status grant v2',
+      envelope.id,
+      envelope.author,
+      envelope.deviceId,
+      envelope.directory,
+      envelope.contentHash,
+      recipient.accountId,
+      recipient.directory,
+      { accountId: device.accountId, deviceId: device.deviceId },
+    ]),
+  );
 }

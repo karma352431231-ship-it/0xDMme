@@ -8,12 +8,14 @@ import type { Contacts } from '../contacts/index.ts';
 import type { Peer } from '../../shared/contacts/index.ts';
 import type { ContactDirectory } from '../contacts/index.ts';
 import type { Messages } from './controller.ts';
+import type { ContactAvailability } from './contact-availability.ts';
 
 export type ConversationPeer = Peer & { localOnly?: boolean };
 interface DirectorySources {
   agenda: Pick<ContactDirectory, 'load' | 'prepare' | 'clear' | 'more'>;
   contacts: Pick<Contacts, 'list'>;
   archivedPeers: Messages['archivedPeers'];
+  availability?: Pick<ContactAvailability, 'listed' | 'clear'>;
   changed: (peers: readonly ConversationPeer[]) => void;
 }
 /** Bounded directory pages. The agenda never grants conversation authority. */
@@ -42,6 +44,7 @@ export class MessageDirectory {
     this.loading.cancel();
     this.generation++;
     this.sources.agenda.clear();
+    this.sources.availability?.clear();
     this.values = [];
     this.archivedAfter = null;
     this.remoteMore = this.archivedMore = true;
@@ -98,9 +101,28 @@ export class MessageDirectory {
     this.guard(current);
     this.archivedAfter = local.next;
     this.archivedMore = local.next !== null;
-    if (online) this.remoteMore = page.next !== null;
+    if (online) {
+      this.remoteMore = page.next !== null;
+      this.reportApproved(page, more);
+    }
     this.values = peers;
     return peers.length;
+  }
+  /** A first page without continuation is the whole approved list. */
+  private reportApproved(
+    page: {
+      items: readonly Peer[];
+      next: string | null;
+    },
+    more: boolean,
+  ): void {
+    this.sources.availability?.listed({
+      known: this.values
+        .filter((peer) => !peer.localOnly)
+        .map((peer) => peer.accountId),
+      approved: page.items.map((peer) => peer.accountId),
+      complete: !more && page.next === null,
+    });
   }
   private approvedPage(
     more: boolean,

@@ -75,22 +75,37 @@ export function t(
   );
 }
 
-/** Server/library errors stay in their wire format until they reach the UI. */
-export function translatedError(message: string): string {
-  const source = Object.hasOwn(catalog, message)
-    ? message
-    : (sourceByTranslation.get(message) ?? legacyErrorSource(message));
-  if (source) return t(source);
-  for (const entry of errorPatterns) {
-    const match = entry.pattern.exec(message);
-    if (match) return t(entry.source, [match[1]]);
-  }
+/** An expected answer about the other person, not a fault to diagnose. It never
+ * says why, so a block is not disclosed. */
+const contactUnavailable = 'Contact unavailable for this operation.';
+
+function translatedDiagnostic(message: string): string | undefined {
   // API diagnostics append only fixed operation/status identifiers.
   const diagnostic =
     /^(.*) (\[[a-z]+(?:[/-][a-z]+)* · (?:HTTP [1-5][0-9]{2}|no HTTP response|无 HTTP 响应) · (?:http|non-json|invalid-json|network|timeout|cancelled) · (?:json|html|other|missing)\])$/u.exec(
       message,
     );
-  if (diagnostic) return `${translatedError(diagnostic[1]!)} ${diagnostic[2]}`;
+  if (!diagnostic) return;
+  const reason = translatedError(diagnostic[1]!);
+  return diagnostic[1] === contactUnavailable
+    ? reason
+    : `${reason} ${diagnostic[2]}`;
+}
+
+/** Server/library errors stay in their wire format until they reach the UI. */
+export function translatedError(message: string): string {
+  const source = Object.hasOwn(catalog, message)
+    ? message
+    : (sourceByTranslation.get(message) ?? legacyErrorSource(message));
+  if (source === contactUnavailable)
+    return t('This contact is no longer available.');
+  if (source) return t(source);
+  for (const entry of errorPatterns) {
+    const match = entry.pattern.exec(message);
+    if (match) return t(entry.source, [match[1]]);
+  }
+  const diagnostic = translatedDiagnostic(message);
+  if (diagnostic) return diagnostic;
   return active === 'en'
     ? 'The operation could not be completed. Please try again.'
     : '操作未能完成。请重试。';

@@ -13,6 +13,7 @@ import type { GroupContext } from './authority.ts';
 import type { GroupState } from './governance.ts';
 import type { PeerIdentity } from '../peer-identity/index.ts';
 import type { MessageCrypto } from '../message-crypto/index.ts';
+import type { PilotGroups } from '../openmls-pilot/index.ts';
 interface ProfilePatch {
   photo?: GroupPhoto | null;
   description?: string;
@@ -20,6 +21,7 @@ interface ProfilePatch {
 interface EditContext extends GroupContext {
   group: GroupState;
   machine: MessageCrypto;
+  protectedGroups?: PilotGroups;
   identities: PeerIdentity;
   id: string;
   patch: ProfilePatch;
@@ -71,7 +73,16 @@ export async function publishGroupProfile(c: EditContext): Promise<void> {
       throw new Error('Invalid group draft.');
     assertPatch(JSON.parse(draft['text']) as unknown, c.patch);
   }
-  await sendGroupPending(c);
+  if (c.protectedGroups)
+    await sendGroupPending({
+      ...c,
+      protectedGroups: c.protectedGroups,
+    });
+  else {
+    const { protectedGroups: _protectedGroups, ...legacy } = c;
+    void _protectedGroups;
+    await sendGroupPending(legacy);
+  }
   await readGroupPage(
     c,
     await c.api('group-profile', {

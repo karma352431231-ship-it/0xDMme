@@ -1,3 +1,5 @@
+import type { AttachmentRef } from '../../shared/attachments/index.ts';
+import { statusContentRefs } from '../../shared/status/index.ts';
 import {
   OlmMachine,
   UserId,
@@ -14,11 +16,6 @@ import type { DirectoryEvent } from '../../shared/devices/index.ts';
 import { matrixUser } from '../../shared/messages/index.ts';
 import type { RecoveryKey } from '../../shared/messages/index.ts';
 import {
-  attachmentContent,
-  contentRefs,
-} from '../../shared/attachments/index.ts';
-import type { AttachmentRef } from '../../shared/attachments/index.ts';
-import {
   statusPacket,
   statusPacketProof,
   statusEnvelope,
@@ -31,6 +28,8 @@ import {
 import type {
   StatusPacket,
   StatusEnvelope,
+  ClassicalStatusEnvelope,
+  ClassicalStatusPacket,
 } from '../../shared/status/index.ts';
 import {
   archiveRoomKey,
@@ -55,18 +54,6 @@ interface SealedStatus {
   signingKey: string;
   attachments?: AttachmentRef[];
 }
-function statusText(
-  kind: StatusPacket['kind'],
-  text: string,
-): AttachmentRef[] | undefined {
-  if (!text.trim() || new TextEncoder().encode(text).length > 3_000_000)
-    throw new Error('Status empty or exceeds the permitted size.');
-  if (kind === 'text') return undefined;
-  const photo = attachmentContent(JSON.parse(text) as unknown);
-  if (!photo.image || photo.voice)
-    throw new Error('Statuses accept a photo or text.');
-  return contentRefs(photo);
-}
 /** A fresh SDK Megolm session per post. Exported keys exist only in memory, never in the chat SDK store or a backup. */
 export class StatusEncryption {
   private readonly sealed: SealedStatus;
@@ -81,7 +68,7 @@ export class StatusEncryption {
     kind: StatusPacket['kind'];
     text: string;
   }): Promise<StatusEncryption> {
-    const refs = statusText(input.kind, input.text);
+    const refs = statusContentRefs(input.kind, input.text);
     await initAsync('/matrix-crypto-18.9.0.wasm');
     const { authority, id, kind } = input;
     const machine = await OlmMachine.initialize(
@@ -161,7 +148,7 @@ export class StatusEncryption {
     authority: VaultAuthority;
     history: DirectoryEvent[];
     recovery: RecoveryKey;
-  }): Promise<StatusEnvelope> {
+  }): Promise<ClassicalStatusEnvelope> {
     this.assertAuthority(input.authority);
     const { recovery, history } = input;
     const current = history.at(-1);
@@ -183,6 +170,8 @@ export class StatusEncryption {
       },
       signature: 'A'.repeat(86) + '==',
     });
+    if (envelope.version !== 1)
+      throw new Error('Invalid classical status envelope.');
     envelope.signature = await input.authority.sign(
       statusEnvelopeProof(envelope),
     );
@@ -192,7 +181,7 @@ export class StatusEncryption {
     authority: VaultAuthority;
     publishedAt: number;
     audienceHead: string;
-  }): Promise<StatusPacket> {
+  }): Promise<ClassicalStatusPacket> {
     this.assertAuthority(input.authority);
     const packet = statusPacket({
       version: 1,
@@ -201,6 +190,8 @@ export class StatusEncryption {
       audienceHead: input.audienceHead,
       signature: 'A'.repeat(86) + '==',
     });
+    if (packet.version !== 1)
+      throw new Error('Invalid classical status packet.');
     packet.signature = await input.authority.sign(statusPacketProof(packet));
     return packet;
   }
@@ -219,6 +210,8 @@ export async function openStatus(input: {
   const packet = await verifyStatusPacket(input.packet, input.origin),
     envelope = await verifyStatusEnvelope(input.envelope, input.origin);
   if (
+    packet.version !== 1 ||
+    envelope.version !== 1 ||
     !statusIsActive({ publishedAt: packet.publishedAt, now: input.now }) ||
     envelope.id !== packet.id ||
     envelope.author !== packet.author ||
@@ -267,7 +260,10 @@ export async function openStatus(input: {
     machine.close();
   }
 }
-function openedStatusText(packet: StatusPacket, event: string): string {
+function openedStatusText(
+  packet: ClassicalStatusPacket,
+  event: string,
+): string {
   const payload = object(object(JSON.parse(event) as unknown)['content']),
     identity = object(payload['org.0xdmme.status']);
   if (
@@ -277,7 +273,7 @@ function openedStatusText(packet: StatusPacket, event: string): string {
     typeof payload['body'] !== 'string'
   )
     throw new Error('Status content does not match.');
-  const refs = statusText(packet.kind, payload['body']);
+  const refs = statusContentRefs(packet.kind, payload['body']);
   if (canonical(refs ?? null) !== canonical(packet.attachments ?? null))
     throw new Error('Status media does not match.');
   return payload['body'];

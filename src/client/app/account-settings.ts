@@ -15,6 +15,7 @@ import { currentLanguage } from '../../shared/i18n/index.ts';
 
 /** Connects Initial settings to the modules that own each setting. */
 export function startAccountSettings(input: {
+  recoveryCode?: NonNullable<SettingsPorts['recoveryCode']>;
   languageBlocked: () => string | null;
   access: VaultAccess;
   sync: SettingsPorts['sync'] & ConstructorParameters<typeof Daily>[1];
@@ -35,6 +36,7 @@ export function startAccountSettings(input: {
 }): AccountSettingsController {
   const { access, sync, appearance, externalMedia, account, contacts } = input;
   return new AccountSettingsController({
+    ...(input.recoveryCode ? { recoveryCode: input.recoveryCode } : {}),
     sync,
     language: {
       set: async (language) => {

@@ -16,7 +16,11 @@ import type {
   MessagePacket,
   RecoveryKey,
 } from '../../shared/messages/index.ts';
-import { socialDirectory, socialPacket } from '../../shared/social-dm/index.ts';
+import {
+  socialDirectory,
+  socialPacket,
+  socialWirePacket,
+} from '../../shared/social-dm/index.ts';
 import type { ContactAuthority } from './contacts.ts';
 import type { PublicProfileStore } from './public-profile.ts';
 import type { SocialMediaStore } from './social-media.ts';
@@ -29,6 +33,15 @@ export class SocialCryptoStore {
   private readonly social: SocialDmStore;
   private readonly profiles: PublicProfileStore;
   private media: SocialMediaStore | null = null;
+  private protectedPolicy: {
+    register(context: SocialContext): Promise<void>;
+    publish(context: SocialContext, peer: string): Promise<void>;
+  } = { register: () => Promise.resolve(), publish: () => Promise.resolve() };
+  setProtectedPolicy(
+    policy: NonNullable<SocialCryptoStore['protectedPolicy']>,
+  ): void {
+    this.protectedPolicy = policy;
+  }
   constructor(social: SocialDmStore, profiles: PublicProfileStore) {
     this.social = social;
     this.profiles = profiles;
@@ -119,6 +132,7 @@ export class SocialCryptoStore {
         );
       const previous = await this.current(context.client, context.actor.id);
       if (previous && canonical(previous) === canonical(event)) return event;
+      await this.protectedPolicy.register(context);
       await verifyTransition(previous, event);
       const privateRow = await context.client.query<{ event: unknown }>(
         'SELECT event FROM hash_talk.device_directories WHERE account_id=$1',
@@ -315,6 +329,7 @@ export class SocialCryptoStore {
             throw new AccountError(409, 'DM identifier already used.');
           return { status: 'accepted', hash };
         }
+        await this.protectedPolicy.publish(context, packet.recipient);
         await admitSocialAction(context, packet);
         await attachViewOncePayload(context.client, packet, 'public');
         await this.admitMedia(context, packet);
@@ -406,7 +421,7 @@ export class SocialCryptoStore {
         sequence: string;
         body: MessagePacket;
       }>(
-        `SELECT sequence::text,body FROM hash_talk.social_messages WHERE ((sender=$1 AND recipient=$2) OR (sender=$2 AND recipient=$1)) AND ($3::bigint IS NULL OR sequence<$3) AND body IS NOT NULL AND body->>'kind'<>'deleted' AND body->'relation' IS NULL AND NOT EXISTS(SELECT 1 FROM hash_talk.personal_removals r WHERE r.account_id=$4 AND r.kind='dm-message' AND r.id=hash_talk.social_messages.id) ORDER BY sequence DESC LIMIT 17`,
+        `SELECT sequence::text,body FROM hash_talk.social_messages WHERE ((sender=$1 AND recipient=$2) OR (sender=$2 AND recipient=$1)) AND ($3::bigint IS NULL OR sequence<$3) AND body IS NOT NULL AND body->>'kind'<>'deleted' AND body->'relation' IS NULL AND NOT EXISTS(SELECT 1 FROM hash_talk.personal_removals r WHERE r.account_id=$4 AND r.kind='dm-message' AND r.id=hash_talk.social_messages.id) ORDER BY social_messages.sequence DESC LIMIT 17`,
         [
           context.actor.id,
           input.peer,
@@ -418,7 +433,7 @@ export class SocialCryptoStore {
       return {
         items: page.map((row) => ({
           sequence: Number(row.sequence),
-          packet: socialPacket(row.body),
+          packet: socialWirePacket(row.body),
         })),
         next: rows.rows.length > 16 ? Number(page.at(-1)?.sequence) : null,
       };

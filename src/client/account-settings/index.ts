@@ -25,6 +25,10 @@ import { LanguageRecord } from '../language-record/index.ts';
 
 /** What each owning module lets account-settings read and apply. */
 export interface SettingsPorts {
+  recoveryCode?: {
+    setSession(session: AccountSession | null): void;
+    afterPrivacy(session: AccountSession, signal: AbortSignal): Promise<void>;
+  };
   language?: {
     set: (value: AppLanguage) => Promise<void>;
     blocked?: () => string | null;
@@ -129,6 +133,7 @@ export class AccountSettingsController {
       this.pending = [];
     }
     this.session = session;
+    this.ports.recoveryCode?.setSession(session);
     this.ports.push.setSession(session);
   }
   /** Called whenever the account and device are ready; starts once per account. */
@@ -159,6 +164,8 @@ export class AccountSettingsController {
       if (language) await this.ports.language?.set(language);
       if (generation !== this.generation) return;
       await this.initializeChoices(session, generation, value);
+      this.guard(generation);
+      await this.ports.recoveryCode?.afterPrivacy(session, this.context.signal);
       if (generation === this.generation) this.state = 'done';
     } catch (error: unknown) {
       if (generation !== this.generation) return;
@@ -266,6 +273,9 @@ export class AccountSettingsController {
   private async offerWizard(session: AccountSession, generation: number) {
     this.pending = [];
     await openSettingsWizard({
+      ...(this.ports.recoveryCode
+        ? { stepLabel: t('Step 1 of 2 · Privacy settings') }
+        : {}),
       initial: await this.currentPack(),
       confirm: (pack) => this.confirm(session, generation, pack),
       saveLanguage: (language) => this.saveLanguage(language),

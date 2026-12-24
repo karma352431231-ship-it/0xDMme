@@ -650,6 +650,9 @@
   font-size: var(--fs-input);
   line-height: 20px;
 }
+.chat-panel .compose-input textarea:disabled {
+  opacity: 0.6;
+}
 .compose-input:has(textarea:focus) {
   border-color: var(--line-strong);
 }

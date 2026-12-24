@@ -28,6 +28,8 @@ import type { MediaSubmission } from './attachment-submissions.ts';
 interface ComposerAvailability {
   peer: string | null;
   localOnly: boolean;
+  /** The server no longer accepts this contact. */
+  contactUnavailable?: boolean;
   authenticated: boolean;
   busy: boolean;
   draftAvailable?: boolean;
@@ -140,10 +142,13 @@ export class MessageComposer {
     showRecording(this.node('[data-message-form]'), this.voice.state);
     updateChatComposer(this.node('[data-message-form]'), {
       blocked: !this.draftAvailable(state),
+      unavailable: !!state.contactUnavailable,
       textSendBlocked: this.sendBlocked(state),
       recording: this.voice.active,
       attachment: this.hasAttachment,
     });
+    const call = this.node<HTMLButtonElement>('[data-call-start]');
+    if (call) call.disabled = !!state.contactUnavailable;
     this.focus();
     this.voiceButtons(state);
     const file = this.node<HTMLInputElement>('[data-attachment-file]');
@@ -162,7 +167,7 @@ export class MessageComposer {
     );
   }
   private sendBlocked(state: ComposerAvailability): boolean | undefined {
-    if (this.attachments.preparing) return true;
+    if (this.attachments.preparing || state.contactUnavailable) return true;
     return this.acceptsQueuedText ? state.textSendBlocked : state.mediaFull;
   }
   private voiceButtons(state: ComposerAvailability): void {
@@ -484,13 +489,18 @@ export class MessageComposer {
   /** Whether the open conversation can start a voice call now. */
   get canCall(): boolean {
     const state = this.options.availability();
-    return !!state.peer && !state.localOnly && !!this.options.call;
+    return (
+      !!state.peer &&
+      !state.localOnly &&
+      !state.contactUnavailable &&
+      !!this.options.call
+    );
   }
   /** Calls the open conversation; the header button and contact info share it. */
   startCall(): void {
     const state = this.options.availability();
-    if (state.peer && !state.localOnly && this.options.call)
-      void this.options.call(state.peer).catch((error: unknown) => {
+    if (state.peer && this.canCall)
+      void this.options.call?.(state.peer).catch((error: unknown) => {
         this.options.report(
           error instanceof Error
             ? translatedError(error.message)

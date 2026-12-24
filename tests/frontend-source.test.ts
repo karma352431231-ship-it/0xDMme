@@ -154,3 +154,49 @@ await test('source files above 2 MiB are packaged and served without relaxing ot
   await writeFile(join(temporary, 'assets.json'), JSON.stringify(manifest));
   await assert.rejects(loadWebAssets(root), /Asset exceeds the limit/u);
 });
+
+await test('only the isolated recovery build has a larger bounded OpenMLS asset budget', async (t) => {
+  const temporary = await mkdtemp(join(tmpdir(), '0xdmme-openmls-assets-'));
+  t.after(() => rm(temporary, { recursive: true, force: true }));
+  await writeFile(join(temporary, 'index.html'), '<!doctype html>');
+  await writeFile(join(temporary, 'sw.js'), '// synthetic shell');
+  const approved = [
+    'openmls-pilot.wasm',
+    'openmls-legacy.wasm',
+    'app-1234567890abcdef.js',
+  ];
+  const manifest = [
+    { path: '/index.html', type: 'text/html' },
+    { path: '/sw.js', type: 'text/javascript' },
+    ...approved.map((name) => ({
+      path: `/${name}`,
+      type: name.endsWith('.wasm') ? 'application/wasm' : 'text/javascript',
+    })),
+  ];
+  for (const name of approved)
+    await writeFile(join(temporary, name), Buffer.alloc(3 * 1024 * 1024));
+  const root = pathToFileURL(temporary + '/');
+  await writeFile(join(temporary, 'assets.json'), JSON.stringify(manifest));
+  await assert.rejects(loadWebAssets(root), /Asset exceeds the limit/u);
+  const options = { recoveryCodeTest: true };
+  assert.equal((await loadWebAssets(root, options)).size, manifest.length);
+  await writeFile(
+    join(temporary, approved[0]!),
+    Buffer.alloc(4 * 1024 * 1024 + 1),
+  );
+  await assert.rejects(
+    loadWebAssets(root, options),
+    /Asset exceeds the limit/u,
+  );
+  await writeFile(join(temporary, approved[0]!), Buffer.alloc(3 * 1024 * 1024));
+  await writeFile(
+    join(temporary, 'oversized.js'),
+    Buffer.alloc(3 * 1024 * 1024),
+  );
+  manifest.push({ path: '/oversized.js', type: 'text/javascript' });
+  await writeFile(join(temporary, 'assets.json'), JSON.stringify(manifest));
+  await assert.rejects(
+    loadWebAssets(root, options),
+    /Asset exceeds the limit/u,
+  );
+});

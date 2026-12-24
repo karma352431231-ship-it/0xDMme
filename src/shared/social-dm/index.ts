@@ -1,3 +1,8 @@
+import { protectedHandlePacket } from './protected.ts';
+import type { ProtectedHandlePacket } from './protected.ts';
+export type { ProtectedHandlePacket } from './protected.ts';
+export { handlePacket, protectedHandlePacket } from './protected.ts';
+export type SocialMessagePacket = MessagePacket | ProtectedHandlePacket;
 import { AccountError, keys, object, uuid } from '../account/index.ts';
 import { directoryEvent } from '../devices/index.ts';
 import type { DirectoryEvent } from '../devices/index.ts';
@@ -98,4 +103,10 @@ export function socialPacket(input: unknown): MessagePacket {
   )
     throw new AccountError(400, 'Invalid public-identity message or action.');
   return packet;
+}
+
+export function socialWirePacket(input: unknown): SocialMessagePacket {
+  return object(input)['version'] === 2
+    ? protectedHandlePacket(input)
+    : socialPacket(input);
 }

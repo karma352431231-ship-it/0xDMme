@@ -1,13 +1,11 @@
+import type { ProtectedDailyActivity } from './protected-daily.ts';
 import {
   publicNotificationCandidates,
   readPublicNotificationPreview,
 } from './public-notification-preview.ts';
 import type { PublicProfileStore } from './public-profile.ts';
 import type { PrivatePushCandidate } from '../../shared/private-notification/index.ts';
-import {
-  privatePushEligible,
-  privatePushRows,
-} from './push-private-activity.ts';
+import { privatePushQueries } from './push-private-activity.ts';
 import type { ContentCapacity } from './content-capacity.ts';
 import type pg from 'pg';
 import { AccountError } from '../../shared/account/index.ts';
@@ -29,10 +27,18 @@ import type {
 } from './push-jobs.ts';
 const messagesEnabled = `NOT EXISTS(SELECT 1 FROM hash_talk.push_controls pc WHERE pc.account_id=s.account_id AND pc.device_id=s.device_id AND NOT pc.messages)`;
 const callsEnabled = `NOT EXISTS(SELECT 1 FROM hash_talk.push_controls pc WHERE pc.account_id=s.account_id AND pc.device_id=s.device_id AND NOT pc.calls)`;
-const eligible = `(${messagesEnabled} AND (${privatePushEligible} OR EXISTS(${publicNotificationCandidates('s.account_id')})))`;
 const authorizedDevice = `EXISTS(SELECT 1 FROM hash_talk.device_directories d,jsonb_array_elements(d.event->'devices') member WHERE d.account_id=s.account_id AND member->>'id'=s.device_id::text)`;
 export class DailyStore {
   private readonly pool: pg.Pool;
+  private protectedDirect?: ProtectedDailyActivity;
+  private pushQueries = privatePushQueries();
+  setProtectedDaily(activity: ProtectedDailyActivity): void {
+    this.protectedDirect = activity;
+    this.pushQueries = privatePushQueries(activity.pushSource);
+  }
+  private get pushEligible(): string {
+    return `(${messagesEnabled} AND (${this.pushQueries.eligible} OR EXISTS(${publicNotificationCandidates('s.account_id')})))`;
+  }
   private readonly contacts: ContactStore;
   private readonly capacity: ContentCapacity;
   private readonly readAllocations: MessageReadAllocations | undefined;
@@ -96,7 +102,9 @@ export class DailyStore {
   }
   async states(a: ContactAuthority, peers: string[]): Promise<unknown[]> {
     return this.contacts.withMessageRead(a, async (c) => {
-      const rows = await c.query(
+      const rows = await c.query<
+        { peer: string; unread: number } & Record<string, unknown>
+      >(
         `SELECT root.peer,coalesce(cc.revision,0) AS revision,coalesce(cc.muted_until,0)::text AS "mutedUntil",
         (SELECT count(*)::integer FROM hash_talk.message_packets m WHERE m.sender=root.peer AND m.recipient=$1 AND m.sequence>coalesce(cc.notifications_through,0) AND m.kind<>'profile' AND m.relation IS NULL AND m.body IS NOT NULL AND NOT EXISTS(SELECT 1 FROM hash_talk.message_reads mr WHERE mr.account_id=m.recipient AND mr.message_id=m.id) AND NOT EXISTS(SELECT 1 FROM hash_talk.personal_removals pr WHERE pr.account_id=$1 AND pr.kind='message' AND pr.id=m.id)) AS unread,
         coalesce(dc.online,false) AND EXISTS(SELECT 1 FROM hash_talk.device_presence p JOIN hash_talk.device_directories d ON d.account_id=p.account_id WHERE p.account_id=root.peer AND p.expires_at>now() AND EXISTS(SELECT 1 FROM jsonb_array_elements(d.event->'devices') member WHERE member->>'id'=p.device_id::text)) AS online,
@@ -104,7 +112,15 @@ export class DailyStore {
         FROM unnest($2::uuid[]) root(peer) LEFT JOIN hash_talk.conversation_controls cc ON cc.account_id=$1 AND cc.peer=root.peer LEFT JOIN hash_talk.daily_controls dc ON dc.account_id=root.peer WHERE EXISTS(SELECT 1 FROM hash_talk.contact_relations cr WHERE cr.lo=least($1::uuid,root.peer) AND cr.hi=greatest($1::uuid,root.peer) AND cr.state='approved')`,
         [a.session.accountId, peers],
       );
-      return rows.rows as unknown[];
+      const protectedUnread = await this.protectedDirect?.unread(
+        c,
+        a.session.accountId,
+        rows.rows.map(({ peer }) => peer),
+      );
+      return rows.rows.map((row) => ({
+        ...row,
+        unread: row.unread + (protectedUnread?.get(row.peer) ?? 0),
+      }));
     });
   }
   async mute(
@@ -162,7 +178,12 @@ export class DailyStore {
          WHERE hash_talk.conversation_controls.notifications_through<excluded.notifications_through`,
         [a.session.accountId, peer],
       );
-      if (!result.rowCount) return;
+      const protectedChanged = await this.protectedDirect?.dismiss(
+        client,
+        a.session.accountId,
+        peer,
+      );
+      if (!result.rowCount && !protectedChanged) return;
       await this.budget(client, a.session.accountId);
       this.contacts.changed(client, [a.session.accountId], {
         category: 'private-receipts',
@@ -172,37 +193,68 @@ export class DailyStore {
   async read(a: ContactAuthority, peer: string, ids: string[]): Promise<void> {
     ids = [...new Set(ids)];
     return this.contacts.withMessageConsent(a, peer, async (c) => {
-      const m = await c.query(
+      const m = await c.query<{ id: string }>(
         `SELECT m.id FROM hash_talk.message_packets m JOIN hash_talk.message_references r ON r.message_id=m.id AND r.account_id=$1 AND r.device_id=$3 AND r.status='received' WHERE m.id=ANY($4::uuid[]) AND m.sender=$2 AND m.recipient=$1 AND m.body IS NOT NULL AND m.relation IS NULL AND m.kind<>'profile' AND NOT EXISTS(SELECT 1 FROM hash_talk.personal_removals pr WHERE pr.account_id=$1 AND pr.kind='message' AND pr.id=m.id)`,
         [a.session.accountId, peer, a.session.deviceId, ids],
       );
-      if (m.rows.length !== new Set(ids).size)
-        throw new AccountError(
-          409,
-          'Read receipt requires messages received and preserved on this device.',
-        );
-      if (
-        this.readAllocations &&
-        !(await this.readAllocations.prepare(c, {
-          accountId: a.session.accountId,
-          peer,
-          deviceId: a.session.deviceId,
-          ids,
-        }))
-      )
-        return;
-      const updated = await c.query<{ share_epoch: number | null }>(
-        `INSERT INTO hash_talk.message_reads(account_id,message_id,share_epoch) SELECT $1,unnest($2::uuid[]),CASE WHEN dc.read_receipts THEN dc.receipt_epoch ELSE NULL END FROM (SELECT 1) root LEFT JOIN hash_talk.daily_controls dc ON dc.account_id=$1 ON CONFLICT(account_id,message_id) DO UPDATE SET share_epoch=excluded.share_epoch WHERE hash_talk.message_reads.share_epoch IS DISTINCT FROM excluded.share_epoch RETURNING share_epoch`,
-        [a.session.accountId, ids],
-      );
-      await this.budget(c, a.session.accountId);
-      if (updated.rowCount)
+      const nativeIds = new Set(m.rows.map(({ id }) => id));
+      const protectedIds = ids.filter((id) => !nativeIds.has(id));
+      const protectedRead = await this.readProtected(c, a, {
+        peer,
+        ids: protectedIds,
+      });
+      const nativeRead = await this.readNative(c, a, {
+        peer,
+        ids: [...nativeIds],
+      });
+      if (protectedRead.changed || nativeRead.changed) {
+        await this.budget(c, a.session.accountId);
         this.contacts.changed(c, [a.session.accountId], {
           category: 'private-receipts',
         });
-      if (updated.rows.some((row) => row.share_epoch !== null))
+      }
+      if (protectedRead.shared || nativeRead.shared)
         this.contacts.changed(c, [peer], { category: 'private-receipts' });
     });
+  }
+  private async readProtected(
+    client: pg.PoolClient,
+    authority: ContactAuthority,
+    input: { peer: string; ids: string[] },
+  ) {
+    if (!input.ids.length) return { changed: false, shared: false };
+    if (!this.protectedDirect)
+      throw new AccountError(
+        409,
+        'Read receipt requires messages received and preserved on this device.',
+      );
+    return this.protectedDirect.read(client, authority, input.peer, input.ids);
+  }
+  private async readNative(
+    c: pg.PoolClient,
+    a: ContactAuthority,
+    input: { peer: string; ids: string[] },
+  ) {
+    const { ids, peer } = input;
+    if (!ids.length) return { changed: false, shared: false };
+    if (
+      this.readAllocations &&
+      !(await this.readAllocations.prepare(c, {
+        accountId: a.session.accountId,
+        peer,
+        deviceId: a.session.deviceId,
+        ids,
+      }))
+    )
+      return { changed: false, shared: false };
+    const updated = await c.query<{ share_epoch: number | null }>(
+      `INSERT INTO hash_talk.message_reads(account_id,message_id,share_epoch) SELECT $1,unnest($2::uuid[]),CASE WHEN dc.read_receipts THEN dc.receipt_epoch ELSE NULL END FROM (SELECT 1) root LEFT JOIN hash_talk.daily_controls dc ON dc.account_id=$1 ON CONFLICT(account_id,message_id) DO UPDATE SET share_epoch=excluded.share_epoch WHERE hash_talk.message_reads.share_epoch IS DISTINCT FROM excluded.share_epoch RETURNING share_epoch`,
+      [a.session.accountId, ids],
+    );
+    return {
+      changed: !!updated.rowCount,
+      shared: updated.rows.some(({ share_epoch }) => share_epoch !== null),
+    };
   }
   async receipts(a: ContactAuthority, ids: string[]): Promise<string[]> {
     return this.contacts.withMessageRead(a, async (c) => {
@@ -210,7 +262,10 @@ export class DailyStore {
         `SELECT m.id FROM hash_talk.message_packets m JOIN hash_talk.message_reads r ON r.message_id=m.id AND r.account_id=m.recipient JOIN hash_talk.daily_controls dc ON dc.account_id=m.recipient AND dc.read_receipts AND dc.receipt_epoch=r.share_epoch WHERE m.sender=$1 AND m.id=ANY($2::uuid[]) AND m.body IS NOT NULL AND EXISTS(SELECT 1 FROM hash_talk.contact_relations cr WHERE cr.lo=least(m.sender,m.recipient) AND cr.hi=greatest(m.sender,m.recipient) AND cr.state='approved')`,
         [a.session.accountId, ids],
       );
-      return rows.rows.map((row) => row.id);
+      const protectedIds =
+        (await this.protectedDirect?.receipts(c, a.session.accountId, ids)) ??
+        [];
+      return [...rows.rows.map((row) => row.id), ...protectedIds];
     });
   }
   async subscribe(
@@ -256,7 +311,7 @@ export class DailyStore {
   ): Promise<PrivatePushCandidate[]> {
     return this.contacts.withMessageRead(a, async (c) => {
       const result = await c.query<{ value: PrivatePushCandidate }>(
-        `SELECT candidate.* FROM hash_talk.push_subscriptions s CROSS JOIN LATERAL (${privatePushRows}) candidate WHERE s.account_id=$1 AND s.device_id=$2 AND ${authorizedDevice} AND ${messagesEnabled} LIMIT 2`,
+        `SELECT candidate.* FROM hash_talk.push_subscriptions s CROSS JOIN LATERAL (${this.pushQueries.rows}) candidate WHERE s.account_id=$1 AND s.device_id=$2 AND ${authorizedDevice} AND ${messagesEnabled} LIMIT 2`,
         [a.session.accountId, a.session.deviceId],
       );
       return result.rows.map((row) => row.value);
@@ -265,7 +320,7 @@ export class DailyStore {
   async check(a: ContactAuthority): Promise<boolean> {
     return this.contacts.withMessageRead(a, async (c) => {
       const r = await c.query(
-        `SELECT 1 FROM hash_talk.push_subscriptions s WHERE s.account_id=$1 AND s.device_id=$2 AND ${authorizedDevice} AND ${eligible}`,
+        `SELECT 1 FROM hash_talk.push_subscriptions s WHERE s.account_id=$1 AND s.device_id=$2 AND ${authorizedDevice} AND ${this.pushEligible}`,
         [a.session.accountId, a.session.deviceId],
       );
       return Boolean(r.rowCount);
@@ -385,7 +440,7 @@ export class DailyStore {
     return Boolean(
       (
         await this.pool.query(
-          `SELECT 1 FROM hash_talk.push_subscriptions s WHERE s.account_id=$1 AND s.device_id=$2 AND s.generation=$3 AND ${authorizedDevice} AND ${eligible}`,
+          `SELECT 1 FROM hash_talk.push_subscriptions s WHERE s.account_id=$1 AND s.device_id=$2 AND s.generation=$3 AND ${authorizedDevice} AND ${this.pushEligible}`,
           [job.account_id, job.device_id, job.generation],
         )
       ).rowCount,

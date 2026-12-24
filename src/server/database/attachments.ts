@@ -139,8 +139,12 @@ export class AttachmentStore {
   async cancel(a: ContactAuthority, message: string): Promise<void> {
     return this.contacts.withMessageAuthority(a, async (c) => {
       const sent = await c.query(
-        'SELECT 1 FROM hash_talk.message_packets WHERE id=$1',
-        [message],
+        `SELECT 1 FROM hash_talk.message_packets WHERE id=$1
+         UNION ALL
+         SELECT 1 FROM hash_talk.message_attachments
+         WHERE message_id=$1 AND sender=$2 AND status='accepted'
+         LIMIT 1`,
+        [message, a.session.accountId],
       );
       if (sent.rowCount)
         throw new AccountError(409, 'Send accepted: use bilateral deletion.');
@@ -157,7 +161,10 @@ export class AttachmentStore {
     });
   }
   /** Called inside message admission: preserve the exact signed objects atomically. */
-  async admit(c: pg.PoolClient, packet: MessagePacket): Promise<void> {
+  async admit(
+    c: pg.PoolClient,
+    packet: Pick<MessagePacket, 'id' | 'sender' | 'recipient' | 'attachments'>,
+  ): Promise<void> {
     for (const ref of packet.attachments ?? []) {
       const row = await this.row(c, ref.id);
       if (
@@ -174,6 +181,17 @@ export class AttachmentStore {
         [ref.id],
       );
     }
+  }
+  /** Called in the transaction that removes the accepted message. */
+  async markAcceptedForDeletion(
+    c: Pick<pg.PoolClient, 'query'>,
+    input: { id: string; sender: string; recipient: string },
+  ): Promise<void> {
+    await c.query(
+      `UPDATE hash_talk.message_attachments SET status='deleting'
+       WHERE message_id=$1 AND sender=$2 AND recipient=$3 AND status='accepted'`,
+      [input.id, input.sender, input.recipient],
+    );
   }
   async readable(
     a: ContactAuthority,

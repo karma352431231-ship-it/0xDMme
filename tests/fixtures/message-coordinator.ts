@@ -52,6 +52,7 @@ const real = new Set([
   './composer.ts',
   './attachment-submissions.ts',
   './interaction-availability.ts',
+  './contact-availability.ts',
   './synchronization.ts',
   './live-updates.ts',
   './preview-admission.ts',

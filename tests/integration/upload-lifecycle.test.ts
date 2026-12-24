@@ -197,6 +197,44 @@ for (const domain of [
   });
 }
 
+await test('accepted private media stays readable and cannot be cancelled with a separate message transport', async (t) => {
+  const c = await uploadLifecycleFixture(t, 'private');
+  const { input, id } = await transfer(c);
+  const ready = await c.rows();
+  const publication = {
+    id: input.message,
+    sender: c.authority.session.accountId,
+    recipient: c.peer,
+    attachments: input.refs,
+  };
+  const admit = (rollback: boolean) =>
+    c.db.contacts.withMessageParticipants(
+      c.authority,
+      () => Promise.resolve(c.peer),
+      async (client) => {
+        await c.db.attachments.admit(client, publication);
+        if (rollback) throw new Error('Synthetic publication failure');
+      },
+    );
+
+  await assert.rejects(admit(true), /Synthetic publication failure/u);
+  assert.deepEqual(await c.rows(), ready);
+  await admit(false);
+  assert.deepEqual(
+    await c.db.attachments.readable(c.pair.recipient, {
+      message: input.message,
+      id,
+      index: 0,
+    }),
+    input.refs[0],
+  );
+  await assert.rejects(c.db.attachments.cancel(c.authority, input.message), {
+    status: 409,
+  });
+  assert.equal((await c.rows())[0]!.body['status'], 'accepted');
+  await c.reconcile();
+});
+
 await test('social ready-media admission rolls back atomically and accepted media neither cancels nor expires', async (t) => {
   const c = await uploadLifecycleFixture(t, 'social');
   // Synthetic SQL fixture; the social-DM integration separately verifies signed directory and packet bytes.
