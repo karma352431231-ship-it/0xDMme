@@ -1,0 +1,21 @@
+name: Reproducible release
+
+# Kept apart from the checks that deployment requires: hosted Mac runners are
+# sometimes unavailable, and this comparison does not test the application.
+# Publishing a release proof still repeats it and requires it to pass.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  reproducible-release:
+    uses: ./.github/workflows/release-build.yml
