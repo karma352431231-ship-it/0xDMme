@@ -130,6 +130,19 @@ export class SocialDmStore {
     );
     this.contacts.changed(context.client, accounts, { category });
   }
+  /** Tells the profiles in this one's conversations, after COMMIT, that it can
+   * receive again. The hint names nobody and never crosses a block. */
+  async announceRecipient(context: SocialContext): Promise<void> {
+    const { rows } = await context.client.query<{ account_id: string }>(
+      `SELECT p.account_id FROM hash_talk.social_relations r JOIN hash_talk.public_profiles p ON p.id=CASE WHEN r.lo=$1 THEN r.hi ELSE r.lo END WHERE (r.lo=$1 OR r.hi=$1) AND r.state='approved' AND NOT EXISTS(SELECT 1 FROM hash_talk.social_blocks b WHERE b.blocked AND ((b.actor=r.lo AND b.target=r.hi) OR (b.actor=r.hi AND b.target=r.lo)))`,
+      [context.actor.id],
+    );
+    this.contacts.changed(
+      context.client,
+      rows.map((row) => row.account_id),
+      { category: 'contacts' },
+    );
+  }
   async deliveryBatch(
     context: SocialContext,
     peers: string[],

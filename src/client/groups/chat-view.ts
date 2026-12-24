@@ -319,6 +319,9 @@ export class GroupChatView {
   get sendPending(): boolean {
     return this.composer.sendPending;
   }
+  retryRefused(): void {
+    this.composer.retryRefused();
+  }
   get recording(): boolean {
     return this.composer.recording;
   }

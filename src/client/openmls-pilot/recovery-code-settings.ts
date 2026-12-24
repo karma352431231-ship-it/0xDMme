@@ -133,30 +133,33 @@ export class RecoveryCodeSettings {
     button.textContent = t('Restore message history');
     button.addEventListener('click', () => {
       if (signal.aborted) return;
-      if (!this.session?.walletConfirmed) {
-        this.confirmWallet();
-        return;
-      }
-      const active = this.session;
-      const restoration = this.restoration;
-      if (!restoration) return;
       button.disabled = true;
-      void showRestoreMessaging(
-        (code) => restoration.restore(active, code, signal),
-        signal,
-      )
-        .then((restored) => {
-          if (restored && !signal.aborted) this.ready(signal);
-        })
-        .catch(() => {
-          if (!signal.aborted)
-            showToast(t('Could not open recovery code settings.'));
-        })
-        .finally(() => {
-          button.disabled = false;
-        });
+      void this.openRestore().finally(() => {
+        button.disabled = false;
+      });
     });
     host.replaceChildren(button);
+  }
+
+  /** Asks for the recovery code of the current session, from any screen. */
+  async openRestore(): Promise<void> {
+    const { session, restoration } = this;
+    const signal = this.context.signal;
+    if (!session || !restoration) return;
+    if (!session.walletConfirmed) {
+      this.confirmWallet();
+      return;
+    }
+    try {
+      const restored = await showRestoreMessaging(
+        (code) => restoration.restore(session, code, signal),
+        signal,
+      );
+      if (restored && !signal.aborted) this.ready(signal);
+    } catch {
+      if (!signal.aborted)
+        showToast(t('Could not open recovery code settings.'));
+    }
   }
 
   private mountButton(

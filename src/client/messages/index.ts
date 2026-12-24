@@ -123,6 +123,8 @@ import { ConversationPreviewLoader } from '../conversation-preview/index.ts';
 import { uploadStatus } from '../upload-progress/index.ts';
 import { MessageComposer } from './composer.ts';
 import { ContactAvailability } from './contact-availability.ts';
+import { RefusedSends } from './refused-sends.ts';
+import { RecoveryNotice } from './recovery-notice.ts';
 import { ProtectedHistory } from './protected-history.ts';
 import { ProtectedMedia } from './protected-media.ts';
 import { removeProtectedMessages } from './protected-removal.ts';
@@ -132,6 +134,7 @@ export function startMessages(
   options: {
     protectedText?: import('../openmls-pilot/index.ts').PilotConversations;
     protectedGroups?: import('../openmls-pilot/index.ts').PilotGroups;
+    enterRecoveryCode?: () => void;
     externalMedia?: ExternalMediaConsent;
     calls?: { start: (peer: string) => Promise<void>; active: () => boolean };
     playback: VoicePlayback;
@@ -214,6 +217,7 @@ export function startMessages(
     options.protectedText && protectedHistory
       ? new ProtectedMedia(access, options.protectedText, protectedHistory)
       : undefined;
+  const recoveryNotice = new RecoveryNotice(options, recoveryChanged);
   let settingsHost: HTMLElement | null = null;
   let pushSettings: ReturnType<typeof mountPushSettings> | null = null;
   let message = t('Sign in and authorize this device to chat.');
@@ -543,6 +547,7 @@ export function startMessages(
     projection: (work, scope) => synchronization.requestProjection(work, scope),
     counters: (scope) => synchronization.requestCounters(scope),
     previews: refreshDirectoryPreviews,
+    recipients: () => refusedSends.recipientsChanged(),
     external: (event) => options.liveEvent?.(event),
   });
   // Confirmed contacts get the new card after a profile change, not only on open.
@@ -697,6 +702,12 @@ export function startMessages(
       synchronization.resume();
       if (!textQueue.pending) broadcastProfile();
     },
+    failed: reportTextSaveError,
+  });
+  const refusedSends = new RefusedSends({
+    pending: async () => (session ? controller.pending() : []),
+    queues: [mediaSubmissions, outgoing, textQueue],
+    groups,
     failed: reportTextSaveError,
   });
   const usefulStartup = new UsefulStartup({
@@ -1113,7 +1124,7 @@ export function startMessages(
   function renderChatStatus(): void {
     const text = node('[data-message-status]');
     if (!text) return;
-    if (renderUploadStatus(text)) return;
+    if (renderUploadStatus(text) || recoveryNotice.show(text)) return;
     const upToDate =
       !synchronization.failed && message === t('Conversations updated.');
     // Initial loading belongs to the selected history gate. Ordinary sends,
@@ -1567,6 +1578,17 @@ export function startMessages(
       read: (ids) => controller.pendingTexts(peer, ids),
     });
     if (restored) renderHistory();
+  }
+  /** Sends and reads refused before the recovery code continue at once. */
+  function recoveryChanged(required: boolean): void {
+    if (required) {
+      status();
+      return;
+    }
+    message = t('Conversations updated.');
+    void protectedHistory?.refresh().catch(reportTextSaveError);
+    refusedSends.retry();
+    requestRefresh();
   }
   function reportTextSaveError(error: unknown): void {
     message =

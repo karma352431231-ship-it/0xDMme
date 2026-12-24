@@ -49,10 +49,12 @@ export function startOpenMlsRecovery(
     confirmWallet,
     {
       hasLocalMaterial: hasRecoveryMaterial,
-      ready: (signal) =>
-        access.withVault(false, (authority) =>
+      ready: (signal) => {
+        conversations.recovery.release();
+        return access.withVault(false, (authority) =>
           conversations.activate(authority, signal),
-        ),
+        );
+      },
       restore: (session, code, signal) =>
         restoreMessaging({
           session,

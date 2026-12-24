@@ -29,6 +29,7 @@ export class TextSendQueue {
   private sending = false;
   private saveFailed = false;
   private sendFailed = false;
+  private retryAsked = false;
   private dirty = false;
   private version = 0;
   private batch = 0;
@@ -79,6 +80,10 @@ export class TextSendQueue {
       this.sending
     );
   }
+  /** The last transmission failed, or the one running still may. */
+  get refusable(): boolean {
+    return this.sendFailed || this.sending;
+  }
   get full(): boolean {
     return this.drafts.length >= 32;
   }
@@ -100,7 +105,10 @@ export class TextSendQueue {
     this.sendFailed = false;
     this.changed('input');
   }
+  /** A transmission still running may carry the refusal this retry answers,
+   * so its failure cannot end the turn. */
   retry(): void {
+    this.retryAsked = this.sending;
     this.saveFailed = false;
     this.sendFailed = false;
     this.dirty = true;
@@ -132,6 +140,7 @@ export class TextSendQueue {
     this.dirty = false;
     this.saveFailed = false;
     this.sendFailed = false;
+    this.retryAsked = false;
   }
   resume(trigger: QueueWakeup = 'status'): void {
     if (this.notifying) return;
@@ -219,10 +228,18 @@ export class TextSendQueue {
     } finally {
       this.activeTrace = [];
       this.sending = false;
+      this.answerRetry();
       const deferred = this.awaitingAdmission(result, turn);
       this.changed('transmission-complete', !deferred);
       if (deferred) this.observeGate('transmission-complete');
     }
+  }
+  private answerRetry(): void {
+    if (this.retryAsked && this.sendFailed) {
+      this.sendFailed = false;
+      this.dirty = true;
+    }
+    this.retryAsked = false;
   }
   private awaitingAdmission(
     result: TextTransmitResult | undefined,

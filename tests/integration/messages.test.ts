@@ -1170,6 +1170,40 @@ await test('persistent messages: Olm/Megolm, recovery, idempotence, deletion, bl
     },
   );
   await t.test(
+    'a device that becomes ready is announced to approved contacts and nobody else',
+    async () => {
+      const observed: unknown[] = [],
+        stop = db.changes.subscribe({
+          notify: ({ accounts, categories, authorization, removed }) =>
+            observed.push({ accounts, categories, authorization, removed }),
+          failed: () => assert.fail('Observer must not fail'),
+        });
+      try {
+        const announce = async (user: typeof alice) => {
+          const { directory } = await authority(user);
+          await db.contacts.withMessageAuthority(
+            { session: user.session, directory },
+            (client) =>
+              db.contacts.announceRecipient(client, user.session.accountId),
+          );
+        };
+        await announce(alice);
+        assert.deepEqual(observed, [
+          {
+            accounts: [bob.session.accountId],
+            categories: ['contacts'],
+            authorization: false,
+            removed: false,
+          },
+        ]);
+        await announce(outsider);
+        assert.equal(observed.length, 1);
+      } finally {
+        stop();
+      }
+    },
+  );
+  await t.test(
     'notification registration in a discarded transaction publishes no events',
     async () => {
       const observed: unknown[] = [],

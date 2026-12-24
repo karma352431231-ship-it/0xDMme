@@ -2,6 +2,11 @@
   min-width: 0;
 }
 
+.account-section[data-reconnecting='true']
+  :is([data-account-intro], .enrollment-login) {
+  display: none;
+}
+
 .account-section .account-card {
   border: 0;
   border-radius: 0;

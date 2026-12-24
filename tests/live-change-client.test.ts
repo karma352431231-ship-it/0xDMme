@@ -170,6 +170,7 @@ function routingFixture() {
       operations.push('projection:' + String(work.priority)),
     counters: (scope) => operations.push('counts:' + scope),
     previews: () => operations.push('previews'),
+    recipients: () => operations.push('recipients'),
     external: (event) => external.push(event),
   });
   return { router, operations, external, state };
@@ -210,4 +211,19 @@ await test('authorization closes visible history immediately while full reconcil
   f.router.event('authorization');
   assert.deepEqual(f.operations, ['invalidate:authorization', 'refresh::']);
   assert.deepEqual(f.external, ['authorization']);
+});
+
+await test('only a contact change or a new connection says that a refusing recipient may be ready', () => {
+  for (const [event, expected] of [
+    ['contacts', true],
+    ['ready', true],
+    ['vault', false],
+    ['private-messages', false],
+    ['changed', false],
+    ['authorization', false],
+  ] as const) {
+    const f = routingFixture();
+    f.router.event(event);
+    assert.equal(f.operations.includes('recipients'), expected, event);
+  }
 });

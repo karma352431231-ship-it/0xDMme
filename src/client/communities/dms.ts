@@ -1004,6 +1004,7 @@ export function startSocialDmUi(
       }
     },
     event(signal: LiveEvent): void {
+      if (signal === 'contacts' || signal === 'ready') texts.retryRefused();
       const event = scopedLiveEvent(signal, [
         'handle-messages',
         'handle-receipts',

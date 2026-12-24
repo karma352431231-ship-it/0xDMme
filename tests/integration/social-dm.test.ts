@@ -1092,6 +1092,17 @@ await test('cuts 7–8: direct DMs, blocking, E2EE, media and social vault', asy
             categories: ['handle-receipts'],
           },
         ]);
+        receiptSignals.length = 0;
+        await db.socialDm.withActor(
+          { session: bob.login.session, directory: bob.directory },
+          (context) => db.socialDm.announceRecipient(context),
+        );
+        assert.deepEqual(receiptSignals, [
+          {
+            accounts: [alice.login.session.accountId],
+            categories: ['contacts'],
+          },
+        ]);
       } finally {
         stopReceiptSignals();
       }

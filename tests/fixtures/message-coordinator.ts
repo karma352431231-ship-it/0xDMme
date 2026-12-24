@@ -53,6 +53,8 @@ const real = new Set([
   './attachment-submissions.ts',
   './interaction-availability.ts',
   './contact-availability.ts',
+  './recovery-notice.ts',
+  './refused-sends.ts',
   './synchronization.ts',
   './live-updates.ts',
   './preview-admission.ts',
@@ -492,6 +494,7 @@ export function coordinatorFixture(
     next: null,
     removed: () => calls.push('groups-removed'),
     suspend: () => calls.push('suspend-groups'),
+    retryRefused: () => {},
     deselect: noop,
     pauseSynchronization: noop,
     refresh: () => {

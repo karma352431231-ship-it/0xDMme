@@ -29,7 +29,10 @@ import type {
 } from '../database/index.ts';
 
 interface HandleIdentityAuthority {
-  social: Pick<SocialDmStore, 'withActor' | 'withActorRead' | 'limits'>;
+  social: Pick<
+    SocialDmStore,
+    'withActor' | 'withActorRead' | 'limits' | 'announceRecipient'
+  >;
   crypto: Pick<SocialCryptoStore, 'ready' | 'ownDevice'>;
   verifier: PilotSignatureVerifier;
 }
@@ -167,7 +170,10 @@ async function bindArchive(
       canonical([body.archiveKey, body.signingKey])
   )
     throw new AccountError(409, 'Handle device identity is already bound.');
-  if (changed.rowCount) await dependencies.social.limits(context);
+  if (changed.rowCount) {
+    await dependencies.social.limits(context);
+    await dependencies.social.announceRecipient(context);
+  }
   return { status: 'bound' };
 }
 

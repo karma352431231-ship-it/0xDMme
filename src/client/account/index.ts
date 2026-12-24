@@ -24,6 +24,10 @@ import { WalletLogin } from './login.ts';
 import { AccountPrivateProfile } from './private-profile.ts';
 import type { ProfileOptions } from './private-profile.ts';
 import { createSessionDeadline } from './session-deadline.ts';
+import {
+  SessionRestoreRetry,
+  sessionUnanswered,
+} from './session-restore-retry.ts';
 import { accountTemplate } from './template.ts';
 import { AccountView } from './view.ts';
 import { WalletPicker } from './wallet-picker.ts';
@@ -112,6 +116,10 @@ export function startAccount(
       render();
     },
   });
+  const restoreRetry = new SessionRestoreRetry({
+    ready: () => !core.busy && !core.session && !approval.only,
+    restore: () => void operation(restore),
+  });
   const walletReturn = createWalletReturn({
     expectedAccount: () => core.session,
     api,
@@ -164,7 +172,9 @@ export function startAccount(
     wallets,
     {
       visible: () =>
-        (core.session === null || core.forcePicker) && !approval.only,
+        (core.session === null || core.forcePicker) &&
+        !approval.only &&
+        !restoreRetry.waiting,
       choose: (id) => void operation(() => login.login(id)),
       render,
     },
@@ -178,6 +188,7 @@ export function startAccount(
       disposed: core.disposed,
       mounted: core.mounted,
       mountMode: core.mountMode,
+      reconnecting: restoreRetry.waiting,
     }),
     copied: (message) => {
       core.status = core.profileStatus = message;
@@ -216,8 +227,10 @@ export function startAccount(
     core.forcePicker = false;
     if (value) localStorage.setItem('hash-talk:login-device', value.deviceId);
     picker.close();
-    if (value) deadline.track(value);
-    else deadline.stop();
+    if (value) {
+      restoreRetry.stop();
+      deadline.track(value);
+    } else deadline.stop();
     options.changed(value);
   }
   /** The session as the server holds it now, or null when signed out there. */
@@ -302,6 +315,7 @@ export function startAccount(
       if (!restoreContextIsCurrent(current)) return;
       if (response.status === 401) {
         trace?.point('complete', { loadOutcome: 'unavailable' });
+        restoredSignedOut();
         if (!approval.incoming) await walletReturn.refresh();
         return;
       }
@@ -317,14 +331,30 @@ export function startAccount(
       await timedLoad(trace, 'profile', () => profile.load(restored));
     } catch (error: unknown) {
       trace?.point('failed', { loadOutcome: 'failed' });
-      core.status =
-        error instanceof AccountError
-          ? translatedError(error.message)
-          : t(
-              'Could not recover the session or open the private profile. Check your connection.',
-            );
+      restoreFailed(error, current);
     }
     render();
+  }
+  /** Without an answer the page keeps asking; it never claims to be signed out. */
+  function restoreFailed(error: unknown, current: number): void {
+    const unanswered = !core.session && sessionUnanswered(error);
+    if (unanswered && restoreContextIsCurrent(current)) {
+      restoreRetry.start();
+      core.status = t('Could not connect. Trying again automatically…');
+      return;
+    }
+    restoreRetry.stop();
+    core.status =
+      error instanceof AccountError
+        ? translatedError(error.message)
+        : t(
+            'Could not recover the session or open the private profile. Check your connection.',
+          );
+  }
+  function restoredSignedOut(): void {
+    if (!restoreRetry.waiting) return;
+    restoreRetry.stop();
+    core.status = t('Connect your wallet to sign in.');
   }
   function restoreContextIsCurrent(current: number): boolean {
     return current === core.epoch && !approval.only && !core.disposed;
@@ -336,6 +366,7 @@ export function startAccount(
     core.disposed = true;
     core.epoch++;
     deadline.stop();
+    restoreRetry.stop();
     approval.close();
     profile.clear();
     login.stopObserving();

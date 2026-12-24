@@ -875,6 +875,16 @@ await test('persistent governance: atomic creation, invitations, transfer, remov
       [[owner.accountId]],
       'ACK repetido não gera novo aviso',
     );
+    wakeups.length = 0;
+    for (const user of [member, outsider])
+      await db.contacts.withMessageAuthority(authority(user), (client) =>
+        db.groups.announceRecipient(client, user.accountId),
+      );
+    assert.deepEqual(
+      wakeups,
+      [[owner.accountId]],
+      'A ready device is announced to fellow members only.',
+    );
   } finally {
     unobserve();
   }

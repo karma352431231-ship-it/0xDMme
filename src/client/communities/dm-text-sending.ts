@@ -132,6 +132,10 @@ export class DmTextSending {
     this.outgoing.retry();
     this.queue.retry();
   }
+  /** A profile may be able to receive what it refused before. */
+  retryRefused(): void {
+    if (this.queue.refusable) this.retry();
+  }
   resume(): void {
     this.queue.resume();
   }

@@ -174,6 +174,7 @@ async function assembled(
     projection: (work, scope) => sync.requestProjection(work, scope),
     counters: (scope) => sync.requestCounters(scope),
     previews() {},
+    recipients() {},
     external() {},
   });
   t.after(() => {

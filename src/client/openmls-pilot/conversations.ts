@@ -20,6 +20,7 @@ import {
   sendConversationMessage,
 } from './conversation-send.ts';
 import type { ConversationMessage } from './conversation-send.ts';
+import { RecoveryRequirement } from './recovery-requirement.ts';
 
 /** Owns runtime activation and the protected conversation operations. */
 export class PilotConversations {
@@ -31,21 +32,31 @@ export class PilotConversations {
   private lifecycle = new AbortController();
   private readonly port: ConversationPort;
 
-  constructor(port: ConversationPort) {
+  /** Forks act for the same device, so they share the answer they received. */
+  readonly recovery: RecoveryRequirement;
+  private readonly forked: boolean;
+
+  constructor(port: ConversationPort, shared?: RecoveryRequirement) {
     this.port = port;
+    this.recovery = shared ?? new RecoveryRequirement();
+    this.forked = shared !== undefined;
   }
 
   fork(): PilotConversations {
-    return new PilotConversations(this.port);
+    return new PilotConversations(this.port, this.recovery);
   }
 
   clear(): void {
     this.lifecycle.abort();
     this.lifecycle = new AbortController();
     this.preparation = null;
+    if (!this.forked) this.recovery.clear();
   }
 
-  activate(authority: VaultAuthority, signal: AbortSignal): Promise<void> {
+  async activate(
+    authority: VaultAuthority,
+    signal: AbortSignal,
+  ): Promise<void> {
     const { accountId, deviceId } = authority.session;
     const key = `${accountId}/${deviceId}/${authority.directory}`;
     if (
@@ -53,6 +64,7 @@ export class PilotConversations {
       Date.now() < this.preparation.validUntil
     )
       return this.preparation.work;
+    this.recovery.assertOpen(key);
     const current = AbortSignal.any([signal, this.lifecycle.signal]);
     const work = this.port
       .runtime()
@@ -67,10 +79,11 @@ export class PilotConversations {
       .then(() => {
         if (this.preparation?.work === work)
           this.preparation.validUntil = Date.now() + 30_000;
+        this.recovery.accepted();
       })
       .catch((error: unknown) => {
         if (this.preparation?.work === work) this.preparation = null;
-        throw error;
+        throw current.aborted ? error : this.recovery.refused(key, error);
       });
     this.preparation = { key, work, validUntil: Infinity };
     return work;

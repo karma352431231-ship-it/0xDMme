@@ -72,6 +72,22 @@ export class ContactStore {
   ): void {
     this.admission.changed(client, accounts, details);
   }
+  /** Tells approved contacts, after COMMIT, that this account can receive again.
+   * The hint is empty: whoever kept a refused message asks and sends it. */
+  async announceRecipient(
+    client: pg.PoolClient,
+    accountId: string,
+  ): Promise<void> {
+    const { rows } = await client.query<{ id: string }>(
+      "SELECT CASE WHEN lo=$1 THEN hi ELSE lo END AS id FROM hash_talk.contact_relations WHERE (lo=$1 OR hi=$1) AND state='approved'",
+      [accountId],
+    );
+    this.changed(
+      client,
+      rows.map(({ id }) => id),
+      { category: 'contacts' },
+    );
+  }
   /** A removal is a closing signal, published only after this transaction commits. */
   removed(
     client: pg.PoolClient,

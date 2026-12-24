@@ -711,6 +711,11 @@ export function startGroups(
       turn?: GroupPreparationTurn,
     ) => controller.synchronizeAll(signal, work, turn),
     pauseSynchronization: () => controller.pauseSynchronization(),
+    /** A member may be able to receive what the group refused before. */
+    retryRefused: (): void => {
+      controller.allowPendingRetry();
+      chat.retryRefused();
+    },
     resumePending,
     pendingWork: () => controller.pendingWork(),
     open,

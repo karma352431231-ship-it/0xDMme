@@ -63,6 +63,33 @@
   font-size: var(--fs-caption);
   line-height: 1.5;
 }
+.chat-recovery-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.chat-panel .chat-feedback:has(.chat-recovery-notice) {
+  padding-bottom: 8px;
+}
+.chat-feedback:has(.chat-recovery-notice) p {
+  flex: 1;
+}
+/* Nothing can sync until the code is entered, so only that action is offered. */
+.chat-feedback:has(.chat-recovery-notice) .chat-options {
+  display: none;
+}
+.chat-panel .chat-recovery-notice button {
+  flex: none;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
 .chat-panel .chat-layout {
   display: flex;
   flex: 1;

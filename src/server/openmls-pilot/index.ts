@@ -164,7 +164,10 @@ export async function openRecoveryPilot({
   };
   groups?: Pick<
     GroupStore,
-    'withGroupAuthority' | 'assertGroupControlCapacity' | 'writable'
+    | 'withGroupAuthority'
+    | 'assertGroupControlCapacity'
+    | 'writable'
+    | 'announceRecipient'
   >;
   media?: {
     store: Pick<
@@ -257,7 +260,13 @@ export async function openRecoveryPilot({
         : {}),
       store,
       verify,
-      register: registerPilotArchive(binding),
+      register: registerPilotArchive({
+        ...binding,
+        announce: async (client, accountId) => {
+          await contacts.announceRecipient(client, accountId);
+          await groups?.announceRecipient(client, accountId);
+        },
+      }),
       remove: createProtectedRemoval({
         contacts,
         devices,

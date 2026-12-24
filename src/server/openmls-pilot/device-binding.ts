@@ -7,6 +7,7 @@ import {
   fingerprint,
 } from '../../shared/devices/index.ts';
 import { archiveAccessStatement } from '../../shared/openmls-pilot/archive-access.ts';
+import { recoveryProofRequired } from '../../shared/openmls-pilot/index.ts';
 import type { ArchiveAccess } from '../../shared/openmls-pilot/archive-access.ts';
 import {
   pilotDeviceBinding,
@@ -56,7 +57,7 @@ async function requirePilotEnrollment(
     (await store.hasDeviceInTransaction(client, accountId, event.signer))
   )
     return;
-  throw new AccountError(403, 'Messaging recovery code proof is required.');
+  throw new AccountError(403, recoveryProofRequired);
 }
 
 async function bindingDirectory(
@@ -108,7 +109,12 @@ export function registerPilotArchive({
   store,
   verify,
   quota,
-}: BindingAuthority & { store: Pick<PilotStore, 'bindArchive'> }) {
+  announce,
+}: BindingAuthority & {
+  store: Pick<PilotStore, 'bindArchive'>;
+  /** Everyone whose messages waited for this device. */
+  announce: (client: PoolClient, accountId: string) => Promise<void>;
+}) {
   return async (session: AccountSession, access: ArchiveAccess) => {
     const directory = await bindingDirectory(devices, session, access.body);
     if (access.body.directory !== (await eventHash(directory)))
@@ -126,12 +132,13 @@ export function registerPilotArchive({
       { session, directory: access.body.directory },
       async (client) => {
         await requirePilotEnrollment({ devices, store }, client, access.body);
-        if (await store.bindArchive(client, access))
-          await quota.assertProtectedQuota(
-            client,
-            session.accountId,
-            session.accountId,
-          );
+        if (!(await store.bindArchive(client, access))) return;
+        await quota.assertProtectedQuota(
+          client,
+          session.accountId,
+          session.accountId,
+        );
+        await announce(client, session.accountId);
       },
     );
     return { status: 'bound' };

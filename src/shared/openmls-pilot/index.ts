@@ -12,6 +12,9 @@ export const pilotLargeBodyLimit = 7_500_000;
 export const pilotBodyLimit = 1_350_000;
 export const pilotPublicKeyBytes = 1312;
 export const pilotSignatureBytes = 2420;
+/** The server's answer to a device authorized only by a wallet. */
+export const recoveryProofRequired =
+  'Messaging recovery code proof is required.';
 
 export interface ConversationScope {
   suite: PilotSuite;

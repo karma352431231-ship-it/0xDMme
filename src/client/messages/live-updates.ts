@@ -24,6 +24,8 @@ interface MessageLivePorts {
   projection: (work: VaultWorkOptions, scope: HistoryKind) => void;
   counters: (scope: HistoryKind) => void;
   previews: () => void;
+  /** A contact may be able to receive what it refused before. */
+  recipients: () => void;
   external: (event: LiveEvent) => void;
 }
 
@@ -62,6 +64,7 @@ export class MessageLiveUpdates {
     if (event === 'contacts' || event === 'vault') {
       this.ports.invalidate('changed');
       this.ports.request('refresh', this.work());
+      if (event === 'contacts') this.ports.recipients();
     }
   }
   private message(scope: HistoryKind): void {
@@ -92,5 +95,7 @@ export class MessageLiveUpdates {
       : 'refresh';
     const work = event === 'changed' || event === 'removed' ? this.work() : {};
     this.ports.request(update, work);
+    // An announcement made while this device was away is not repeated.
+    if (event === 'ready') this.ports.recipients();
   }
 }

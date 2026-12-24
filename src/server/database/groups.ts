@@ -116,6 +116,22 @@ export class GroupStore {
       },
     );
   }
+  /** A member without protected keys yet holds back the group's sends until its
+   * first device is ready. Same empty hint its contacts receive. */
+  async announceRecipient(
+    client: pg.PoolClient,
+    accountId: string,
+  ): Promise<void> {
+    const { rows } = await client.query<{ id: string }>(
+      'SELECT DISTINCT other.account_id AS id FROM hash_talk.group_members own JOIN hash_talk.groups g ON g.id=own.group_id AND NOT g.deleted JOIN hash_talk.group_members other ON other.group_id=own.group_id WHERE own.account_id=$1 AND other.account_id<>$1',
+      [accountId],
+    );
+    this.contacts.changed(
+      client,
+      rows.map(({ id }) => id),
+      { category: 'contacts' },
+    );
+  }
   /** An experimental group protocol reserves its control bytes in the same ledger
    * before admitting data. The caller already holds this group's authority lock. */
   async assertGroupControlCapacity(

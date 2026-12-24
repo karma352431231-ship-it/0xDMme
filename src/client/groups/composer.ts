@@ -169,6 +169,10 @@ export class GroupComposer {
   retryTexts(): void {
     this.texts.retry();
   }
+  retryRefused(): void {
+    this.submissions.retry();
+    if (this.texts.refusable) this.texts.retry();
+  }
   get recording(): boolean {
     return this.voice.active || !!this.attachments.selected?.voice;
   }

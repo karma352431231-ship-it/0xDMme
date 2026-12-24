@@ -1862,6 +1862,10 @@ export class GroupController {
       priority: 'interactive',
     });
   }
+  /** The next maintenance round may send at once, without its usual pause. */
+  allowPendingRetry(): void {
+    this.retry.clear();
+  }
   async pendingWork(): Promise<boolean> {
     const selected = this.selected;
     return (

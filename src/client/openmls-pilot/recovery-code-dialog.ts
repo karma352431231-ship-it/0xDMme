@@ -17,12 +17,24 @@ function paragraph(text: string): HTMLParagraphElement {
 
 function dialog(title: string): HTMLDialogElement {
   const node = document.createElement('dialog');
-  node.className = 'settings-pack card';
+  node.className = 'settings-pack card recovery-code-dialog';
   node.setAttribute('aria-label', title);
   const heading = document.createElement('h2');
   heading.textContent = title;
   node.append(heading);
   return node;
+}
+
+/** The row that ends every window: a way out first, then the main action. */
+function actions(
+  cancel: HTMLButtonElement,
+  main: HTMLButtonElement,
+): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'recovery-code-actions';
+  main.classList.add('primary');
+  row.append(cancel, main);
+  return row;
 }
 
 function open(
@@ -98,7 +110,7 @@ export function showRestoreMessaging(
     node.addEventListener('cancel', (event) => {
       if (submit.disabled) event.preventDefault();
     });
-    form.append(label, status, cancel, submit);
+    form.append(label, status, actions(cancel, submit));
     node.append(form);
     open(node, signal, () => {
       input.value = '';
@@ -119,11 +131,13 @@ export function confirmRecoveryCodeReplacement(
           'After you save the new code, it replaces the previous one. Your account and message history stay the same. Keep your current code until the change is confirmed.',
         ),
       ),
-      button(t('Cancel'), () => node.close()),
-      button(t('Continue'), () => {
-        confirmed = true;
-        node.close();
-      }),
+      actions(
+        button(t('Cancel'), () => node.close()),
+        button(t('Continue'), () => {
+          confirmed = true;
+          node.close();
+        }),
+      ),
     );
     open(node, signal, () => resolve(confirmed));
   });
@@ -197,8 +211,7 @@ export function showRecoveryCode(input: {
       code,
       label,
       status,
-      cancel,
-      submit,
+      actions(cancel, submit),
     );
     try {
       open(node, signal, () => {

@@ -23,6 +23,15 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Could not recover your messages. Check the code and try again.',
     '无法恢复消息。请检查恢复码后重试。',
   ],
+  'Enter your recovery code to open your messages here.': [
+    'Enter your recovery code to open your messages here.',
+    '请输入恢复码，以便在此设备上打开消息。',
+  ],
+  'Enter code': ['Enter code', '输入恢复码'],
+  'Could not connect. Trying again automatically…': [
+    'Could not connect. Trying again automatically…',
+    '无法连接。正在自动重试…',
+  ],
   'Set up recovery code': ['Set up recovery code', '设置恢复码'],
   'Replace recovery code': ['Replace recovery code', '更换恢复码'],
   'Save your new recovery code': [

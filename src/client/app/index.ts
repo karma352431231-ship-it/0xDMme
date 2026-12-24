@@ -258,7 +258,11 @@ const representatives = startRepresentatives(devices, vault.sync, (message) =>
 );
 const messages = startMessages(devices, vault.sync, {
   ...(openMls
-    ? { protectedText: openMls.conversations, protectedGroups: openMls.groups }
+    ? {
+        protectedText: openMls.conversations,
+        protectedGroups: openMls.groups,
+        enterRecoveryCode: () => void openMls.settings.openRestore(),
+      }
     : {}),
   externalMedia,
   calls,

@@ -21,7 +21,7 @@ export class AccountView {
     | 'disposed'
     | 'mounted'
     | 'mountMode'
-  >;
+  > & { readonly reconnecting: boolean };
   private readonly copied: (message: string) => void;
   private readonly picker: WalletPicker;
   private readonly approval: ApprovalFlow;
@@ -68,6 +68,7 @@ export class AccountView {
     this.renderReturn();
     this.approval.render();
     this.renderPanels();
+    this.renderReconnecting();
     this.renderGreeting();
     if (!core.session) {
       this.clearForm();
@@ -126,13 +127,21 @@ export class AccountView {
         this.render();
       });
   }
+  /** Signing in needs the server, so the card only says it is reconnecting. */
+  private renderReconnecting(): void {
+    const { mounted, session, reconnecting } = this.state;
+    mounted?.setAttribute(
+      'data-reconnecting',
+      String(!session && reconnecting),
+    );
+  }
   /** Signed out, Ping greets; while the account opens, it types. */
   private renderGreeting(): void {
     const card = this.find('.account-card');
     if (!card) return;
     const mood = this.state.session
       ? null
-      : this.state.busy
+      : this.state.busy || this.state.reconnecting
         ? 'typing'
         : 'hello';
     syncPing(card, mood);

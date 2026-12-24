@@ -321,6 +321,7 @@ function scope(options: {
     clearTimeout,
     URLSearchParams,
     crypto,
+    AbortController,
     AbortSignal,
     Response,
     location,
@@ -457,6 +458,8 @@ function scope(options: {
       return next[1];
     },
     resume: () => window.dispatchEvent(new Event('focus')),
+    networkReturned: () =>
+      window.dispatchEvent(new Event('0xdmme-network-online')),
     dispose: () => window.dispatchEvent(new Event('pagehide')),
   };
 }
@@ -493,6 +496,53 @@ await test('400-day session stays connected across timers and, when the server s
   assert.equal(clock.now, expiresAt);
   assert.equal(browser.attributes.get('data-connected'), 'false');
   assert.match(browser.status.textContent, /Session expired/u);
+  browser.dispose();
+});
+
+await test('opening without a connection keeps trying and signs in by itself instead of asking for the wallet', async () => {
+  const browser = scope({
+    sessionResponse: Promise.reject(new TypeError('Synthetic offline start')),
+    privateKey: () => Promise.resolve(null),
+  });
+  const asked = () =>
+    browser.requests.filter((path) => path === '/api/account/session').length;
+  await until(() => browser.attributes.get('data-reconnecting') === 'true');
+  assert.equal(browser.attributes.get('data-reconnecting'), 'true');
+  assert.equal(browser.picker.hidden, true);
+  assert.equal(
+    browser.status.textContent,
+    'Could not connect. Trying again automatically…',
+  );
+  browser.nextTimer().callback();
+  await until(() => asked() === 2 && browser.account.canActivate());
+  assert.equal(browser.attributes.get('data-reconnecting'), 'true');
+
+  browser.responses.set('/api/account/session', () =>
+    Promise.resolve(Response.json(browser.session)),
+  );
+  browser.networkReturned();
+  await until(() => browser.attributes.get('data-connected') === 'true');
+  assert.equal(browser.attributes.get('data-connected'), 'true');
+  assert.equal(browser.attributes.get('data-reconnecting'), 'false');
+  assert.equal(asked(), 3);
+  browser.networkReturned();
+  await tick();
+  assert.equal(asked(), 3);
+  browser.dispose();
+});
+
+await test('when the connection returns to a signed-out device, the wallet is offered again', async () => {
+  const browser = scope({
+    sessionResponse: Promise.reject(new TypeError('Synthetic offline start')),
+  });
+  await until(() => browser.attributes.get('data-reconnecting') === 'true');
+  browser.responses.set('/api/account/session', () =>
+    Promise.resolve(new Response('{}', { status: 401 })),
+  );
+  browser.networkReturned();
+  await until(() => browser.attributes.get('data-reconnecting') === 'false');
+  assert.equal(browser.picker.hidden, false);
+  assert.equal(browser.status.textContent, 'Connect your wallet to sign in.');
   browser.dispose();
 });
 

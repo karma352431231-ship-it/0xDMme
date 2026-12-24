@@ -341,3 +341,34 @@ for (const reset of [false, true]) {
     assert.equal(q.working, false);
   });
 }
+
+await test('a retry asked while a transmission runs survives the refusal that transmission brings back', async (t) => {
+  const running = deferred<TextTransmitResult>();
+  const failures: unknown[] = [];
+  let sends = 0;
+  const q = new TextSendQueue({
+    save: () => Promise.resolve(),
+    available: () => true,
+    transmit: () => {
+      sends++;
+      return sends === 1
+        ? running.promise
+        : Promise.reject(new Error('Still refused.'));
+    },
+    changed: () => {},
+    failed: (error) => failures.push(error),
+  });
+  t.after(() => q.reset());
+  q.enqueue(draft('waiting'));
+  await turn();
+  assert.equal(sends, 1);
+  q.retry();
+  running.reject(new Error('Refused before the recipient was ready.'));
+  await turn();
+  await turn();
+  assert.equal(sends, 2);
+  for (let n = 0; n < 20; n++) q.resume();
+  await turn();
+  assert.equal(sends, 2, 'The second refusal waits for a new announcement.');
+  assert.equal(failures.length, 2);
+});
