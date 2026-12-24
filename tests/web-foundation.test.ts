@@ -33,7 +33,7 @@ await test('the packaged emoji picker imports the shared real catalog', async ()
   );
 });
 
-await test('main source package above 2 MiB loads completely', async (t) => {
+await test('main source package and application bundle load above 2 MiB', async (t) => {
   const directory = await mkdtemp(resolve(tmpdir(), '0xdmme-source-size-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const source = '/source-0123456789abcdef.tar.gz';
@@ -52,7 +52,13 @@ await test('main source package above 2 MiB loads completely', async (t) => {
   assert.deepEqual(assets.get(source)?.content, bytes);
   manifest[2] = { path: '/app-0123456789abcdef.js', type: 'text/javascript' };
   await writeFile(resolve(directory, 'assets.json'), JSON.stringify(manifest));
-  await writeFile(resolve(directory, 'app-0123456789abcdef.js'), bytes);
+  const application = resolve(directory, 'app-0123456789abcdef.js');
+  await writeFile(application, bytes);
+  assert.equal(
+    (await loadWebAssets(root)).get('/app-0123456789abcdef.js')?.content.length,
+    bytes.length,
+  );
+  await writeFile(application, Buffer.alloc(3 * 1024 * 1024 + 1, 0x61));
   await assert.rejects(loadWebAssets(root), /Asset exceeds the limit/u);
 });
 

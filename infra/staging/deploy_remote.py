@@ -229,12 +229,21 @@ def own_state():
     return {'files': hashes, 'postgres': postgres}
 
 
-def fetch(path, expected=None):
-    limit = 8 * 1024 * 1024 if path == '/matrix-crypto-18.9.0.wasm' else 2 * 1024 * 1024
+def response_limit(path):
+    if path == '/matrix-crypto-18.9.0.wasm':
+        return 8 * 1024 * 1024
+    # Keep in step with assetSizeLimit in src/server/web-host/index.ts.
+    if re.fullmatch(r'/app-[a-f0-9]{16}\.js', path):
+        return 3 * 1024 * 1024
     # Main corresponding sources have no separate 2 MiB ceiling. Their download
     # remains bounded by the existing budget for the entire extracted release.
     if re.fullmatch(r'/source-[a-f0-9]{16}\.tar\.gz', path):
-        limit = MAX_RELEASE
+        return MAX_RELEASE
+    return 2 * 1024 * 1024
+
+
+def fetch(path, expected=None):
+    limit = response_limit(path)
     args = ['curl', '--silent', '--fail', '--max-time', '10', '--max-filesize', str(limit)]
     if expected:
         args += ['--header', 'If-None-Match: "' + expected + '"', '--write-out', '\n%{http_code}']

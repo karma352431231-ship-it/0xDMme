@@ -650,6 +650,7 @@ print('restored')
             self.assertIn('If-None-Match: "'+expected+'"',command.call_args.args[0])
         for path,limit in [('/matrix-crypto-18.9.0.wasm',8*1024*1024),
                            ('/source-'+'a'*16+'.tar.gz',remote.MAX_RELEASE),
+                           ('/app-'+'a'*16+'.js',3 * 1024 * 1024),
                            ('/source-invalid.tar.gz',2*1024*1024),
                            ('/asset.bin',2*1024*1024)]:
             with patch.object(remote,'run',return_value=b'public\n200') as command:

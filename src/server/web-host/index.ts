@@ -37,16 +37,30 @@ function assetEntry(entry: unknown): { path: string; type: string } {
   return { path: entry.path, type: entry.type };
 }
 
-function checkAssetSize(path: string, size: number): void {
+function checkAssetSize(
+  path: string,
+  size: number,
+  recoveryCodeTest: boolean,
+): void {
   // Corresponding source downloads grow with the app and are not PWA assets.
   if (/^\/source-[a-f0-9]{16}\.tar\.gz$/u.test(path)) return;
-  const maximum =
-    path === '/matrix-crypto-18.9.0.wasm' ? 8 * 1024 * 1024 : 2 * 1024 * 1024;
+  const maximum = assetSizeLimit(path, recoveryCodeTest);
   if (size > maximum) throw new Error('Asset exceeds the limit.');
+}
+
+function assetSizeLimit(path: string, recoveryCodeTest: boolean): number {
+  if (path === '/matrix-crypto-18.9.0.wasm') return 8 * 1024 * 1024;
+  // Keep in step with the deployment check in infra/staging/deploy_remote.py.
+  if (/^\/app-[a-f0-9]{16}\.js$/u.test(path)) return 3 * 1024 * 1024;
+  // Only the isolated OpenMLS build can serve the additional WASM modules.
+  if (recoveryCodeTest && /^\/openmls-(?:pilot|legacy)\.wasm$/u.test(path))
+    return 4 * 1024 * 1024;
+  return 2 * 1024 * 1024;
 }
 
 export async function loadWebAssets(
   root = new URL('../../../dist/web/', import.meta.url),
+  options: { recoveryCodeTest?: boolean } = {},
 ): Promise<ReadonlyMap<string, WebAsset>> {
   const manifest: unknown = JSON.parse(
     await readFile(new URL('assets.json', root), 'utf8'),
@@ -60,7 +74,11 @@ export async function loadWebAssets(
     const br = brotliPath(value, entry.path);
     if (br) encodings.push({ path: entry.path, br });
     const content = await readFile(new URL(entry.path.slice(1), root));
-    checkAssetSize(entry.path, content.length);
+    checkAssetSize(
+      entry.path,
+      content.length,
+      options.recoveryCodeTest === true,
+    );
     assets.set(entry.path === '/index.html' ? '/' : entry.path, {
       content,
       type: entry.type,
