@@ -200,6 +200,17 @@ const gif = (name: string) =>
   new File([crypto.getRandomValues(new Uint8Array(10))], name, {
     type: 'image/gif',
   });
+/** The server's ids in the order the files were chosen. Simultaneous uploads
+ * reach the server in any order, so each is recognized by its content. */
+const idsInOrder = (server: ReturnType<typeof mediaServer>, files: File[]) =>
+  Promise.all(
+    files.map(async (file) => {
+      const hash = await bytesHash(new Uint8Array(await file.arrayBuffer()));
+      const id = server.ids().find((value) => server.hash(value) === hash);
+      assert.ok(id);
+      return id;
+    }),
+  );
 /** Uploads hash on the thread pool, so a busy runner needs real time. */
 const settle = async (done: () => boolean) => {
   const deadline = Date.now() + 10_000;
@@ -209,7 +220,8 @@ const settle = async (done: () => boolean) => {
 
 await test('chosen pictures upload before Publish, which then only waits for what is left', async () => {
   await withEditor(async ({ send, choose, server }) => {
-    choose([gif('a.gif'), gif('b.gif')]);
+    const files = [gif('a.gif'), gif('b.gif')];
+    choose(files);
     await settle(
       () => server.operations.filter((op) => op === 'media-finish').length > 1,
     );
@@ -219,16 +231,17 @@ await test('chosen pictures upload before Publish, which then only waits for wha
       'Both files were sent while the post was still being written',
     );
     const before = server.operations.length;
-    assert.deepEqual(await send(), server.ids());
+    assert.deepEqual(await send(), await idsInOrder(server, files));
     assert.equal(server.operations.length, before, 'Publish sent nothing new');
   });
 });
 
 await test('a removed picture and an unpublished draft are cancelled, a published upload is kept', async () => {
   await withEditor(async ({ send, choose, host, close, server }) => {
-    choose([gif('a.gif'), gif('b.gif')]);
+    const files = [gif('a.gif'), gif('b.gif')];
+    choose(files);
     await settle(() => server.ids().length === 2);
-    const [first, second] = server.ids();
+    const [first, second] = await idsInOrder(server, files);
     host.querySelectorAll('.media-picker-remove')[0]!.click();
     await settle(() => server.cancelled.length > 0);
     assert.deepEqual(server.cancelled, [first]);
