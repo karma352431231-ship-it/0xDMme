@@ -1,3 +1,10 @@
+import { ProtectedStatusEncryption } from '../../src/client/openmls-pilot/status.ts';
+import {
+  protectedStatusGrantContext,
+  statusEnvelope,
+} from '../../src/shared/status/index.ts';
+import type { StatusEnvelope } from '../../src/shared/status/index.ts';
+import type { VaultAuthority } from '../../src/client/vault-authority/index.ts';
 import { vaultQuota } from '../../src/shared/vault/index.ts';
 import { StatusService } from '../../src/server/status/index.ts';
 import assert from 'node:assert/strict';
@@ -3389,6 +3396,147 @@ async function exerciseUnreadyGroupDevice({
   }
 }
 
+/** A story reaches every contact, including one whose new device cannot
+ * receive protected keys yet. */
+async function exerciseUnreadyStatusAudience(
+  origin: string,
+  statuses: Database['statuses'],
+): Promise<void> {
+  const authorize = async () =>
+    authorizeDirectory(await actor(origin, Wallet.createRandom()));
+  const [owner, member] = await Promise.all([authorize(), authorize()]);
+  const ownerArchive = await readyGroupFixtureDevice(owner);
+  const memberArchive = await readyGroupFixtureDevice(member);
+  const seed = crypto.getRandomValues(new Uint8Array(48));
+  const raw = crypto.getRandomValues(new Uint8Array(32));
+  let linked: AuthorizedActor | undefined;
+  try {
+    await changeContact(member, 'configure', {
+      mode: 'wallet',
+      inviteHash: null,
+    });
+    await requestConsent(owner, member);
+    await acceptConsent(owner, member);
+    linked = await linkDirectory(origin, member);
+    const { accountId, deviceId } = linked.session;
+    const authority = {
+      session: owner.session,
+      directory: owner.directory,
+      events: [owner.event],
+      sign: (statement: string) => sign(owner.identity.signing, statement),
+    } as unknown as VaultAuthority;
+    const content = {
+      iv: encode(new Uint8Array(12)),
+      ciphertext: encode(new Uint8Array(32)),
+    };
+    const draft = async () => {
+      const id = crypto.randomUUID();
+      await statuses.begin(owner, id);
+      // The device store used by `create` exists only in a browser.
+      const encryption = Reflect.construct(ProtectedStatusEncryption, [
+        runtime,
+        owner.device,
+        {
+          id,
+          author: owner.session.accountId,
+          deviceId: owner.session.deviceId,
+          directory: owner.directory,
+          authorityRevision: 1,
+          kind: 'text',
+          content,
+        },
+        raw,
+      ]) as ProtectedStatusEncryption;
+      const recipient = async (user: string, history: DirectoryEvent[]) => {
+        const data = object(
+          await statuses.recipientDirectory(owner, {
+            id,
+            accounts: [{ accountId: user, after: 0 }],
+          }),
+        );
+        assert.ok(Array.isArray(data['recovery']));
+        return encryption.recipient({
+          authority,
+          history,
+          material: data['recovery'][0],
+        });
+      };
+      return { id, encryption, recipient };
+    };
+    const history = [memberArchive.participant.directory, linked.event];
+    const story = await draft();
+    const own = await story.recipient(owner.session.accountId, [owner.event]);
+    const waiting = await story.recipient(accountId, history);
+    const covers = (envelope: typeof waiting) =>
+      envelope.recipient.grants.grants.some(
+        (grant) => grant.deviceId === deviceId,
+      );
+    assert.equal(covers(waiting), false);
+    const page = await statuses.append(owner, {
+      id: story.id,
+      page: 1,
+      previous: null,
+      envelopes: [own, waiting],
+    });
+    const ready = object(await statuses.ready(owner, story.id));
+    const packet = await story.encryption.publish({
+      authority,
+      publishedAt: Number(ready['publishedAt']),
+      audienceHead: String(object(page)['head']),
+    });
+    await statuses.publish(owner, packet, () => Promise.resolve());
+    // The account key opens what was published while the device was not ready.
+    const delivered = object(await statuses.read(linked, story.id));
+    const envelope = statusEnvelope(delivered['envelope']);
+    assert.ok(envelope.version === 2);
+    const root = envelope.recipient.grants.grants.find(
+      (grant) => grant.deviceId === null,
+    );
+    assert.ok(root);
+    await withOpenedRecovery(
+      {
+        runtime,
+        capsule: memberArchive.capsule,
+        credential: memberArchive.credential,
+      },
+      (material) => {
+        assert.deepEqual(
+          runtime.open_archive_key(
+            material.seed,
+            protectedStatusGrantContext(envelope, envelope.recipient, {
+              accountId,
+              deviceId: null,
+            }),
+            base64(root.envelope, 2048),
+          ),
+          raw,
+        );
+        return Promise.resolve();
+      },
+    );
+    const next = await draft();
+    const outdated = await next.recipient(accountId, history);
+    await bindArchiveUser(linked, seed);
+    const append = (envelopes: StatusEnvelope[]) =>
+      statuses.append(owner, {
+        id: next.id,
+        page: 1,
+        previous: null,
+        envelopes,
+      });
+    await assert.rejects(append([outdated]), { status: 409 });
+    const current = await next.recipient(accountId, history);
+    assert.ok(covers(current));
+    await append([current]);
+  } finally {
+    for (const archive of [ownerArchive, memberArchive]) {
+      archive.credential.fill(0);
+      archive.seed.fill(0);
+    }
+    for (const user of [owner, member, linked]) user?.device.free();
+  }
+}
+
 async function bindTestPackagePool(user: AuthorizedActor, count: number) {
   const bindings = await Promise.all(
     Array.from({ length: count }, () =>
@@ -5321,6 +5469,9 @@ async function runHttpRegression(): Promise<void> {
     );
     await withPilotHttp(services, (origin) =>
       exerciseUnreadyGroupDevice({ origin, groups: database.groups, pool }),
+    );
+    await withPilotHttp(services, (origin) =>
+      exerciseUnreadyStatusAudience(origin, database.statuses),
     );
     await withPilotHttp(services, (origin) =>
       exerciseSignedGroupMembership(origin, database.groups),

@@ -19,7 +19,8 @@ export async function wrapRecipientGrants(input: {
   ) => Bytes;
   participant: ArchiveParticipant;
   raw: Bytes;
-  /** Groups pass the check that leaves out devices without a key yet. */
+  /** Groups and stories pass the check that leaves out devices without a key
+   * yet, so one person's new device does not stop everyone else. */
   accesses?: typeof verifiedArchiveAccesses;
 }): Promise<RecipientGrantBundle> {
   const { runtime, context, participant, raw } = input;

@@ -14,7 +14,7 @@ import type {
   ProtectedStatusEnvelope,
 } from '../../shared/status/index.ts';
 import type { ProtectedStatusAuthority } from '../database/index.ts';
-import { accountArchiveMaterial } from './archive-material.ts';
+import { readyArchiveMaterial } from './archive-material.ts';
 
 const stale = () =>
   new AccountError(
@@ -50,7 +50,7 @@ function verifyProof(
 }
 async function validateRecipient(
   envelope: ProtectedStatusEnvelope,
-  material: Awaited<ReturnType<typeof accountArchiveMaterial>>[number],
+  material: Awaited<ReturnType<typeof readyArchiveMaterial>>[number],
   directory: { head: string; revision: number },
 ) {
   if (
@@ -73,7 +73,7 @@ export function createProtectedStatusAuthority(
   verify: PilotSignatureVerifier,
 ): ProtectedStatusAuthority {
   return {
-    material: accountArchiveMaterial,
+    material: readyArchiveMaterial,
     publisher,
     async verifyPacket(client, packet) {
       verifyProof(verify, await publisher(client, packet), packet);
@@ -94,7 +94,7 @@ export function createProtectedStatusAuthority(
       const first = envelopes[0];
       if (!first) throw stale();
       const access = await publisher(client, first);
-      const materials = await accountArchiveMaterial(
+      const materials = await readyArchiveMaterial(
         client,
         envelopes.map(({ recipient }) => recipient.accountId),
       );

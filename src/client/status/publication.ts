@@ -1,6 +1,6 @@
 import { ProtectedStatusEncryption } from '../openmls-pilot/index.ts';
 import type { PilotStatus } from '../openmls-pilot/index.ts';
-import { object, uuid } from '../../shared/account/index.ts';
+import { AccountError, object, uuid } from '../../shared/account/index.ts';
 import { fingerprint } from '../../shared/devices/index.ts';
 import { integer } from '../../shared/vault/index.ts';
 import { recoveryKey } from '../../shared/messages/index.ts';
@@ -22,6 +22,31 @@ import type {
 } from '../attachments/index.ts';
 import { sealStatusPhoto, uploadStatusPhoto } from './media.ts';
 import type { StatusPhoto } from './media.ts';
+interface PublicationInput {
+  authority: VaultAuthority;
+  identities: PeerIdentity;
+  api: AttachmentApi;
+}
+
+function recipientsChanged(error: unknown): boolean {
+  return error instanceof AccountError && error.code === 'stale-send-material';
+}
+
+/** Keep the existing request budget with device-rich protected recipient pages. */
+function requestBatch(envelopes: readonly StatusEnvelope[]): StatusEnvelope[] {
+  const batch: StatusEnvelope[] = [];
+  let bytes = 1024;
+  for (const envelope of envelopes) {
+    const size = new TextEncoder().encode(JSON.stringify(envelope)).length + 1;
+    if (bytes + size > 190000) break;
+    batch.push(envelope);
+    bytes += size;
+  }
+  if (!batch.length)
+    throw new Error('Protected status recipient exceeds the request budget.');
+  return batch;
+}
+
 /** A repeatable in-memory draft retains the exact signed pages through network retries. */
 export class StatusPublication {
   readonly id = crypto.randomUUID();
@@ -63,11 +88,7 @@ export class StatusPublication {
       : await StatusEncryption.create(material);
     return draft;
   }
-  async publish(input: {
-    authority: VaultAuthority;
-    identities: PeerIdentity;
-    api: AttachmentApi;
-  }): Promise<void> {
+  async publish(input: PublicationInput): Promise<void> {
     const saved = object(await input.api('status-begin', { id: this.id }));
     if (!['draft', 'published'].includes(String(saved['state'])))
       throw new Error('Publication ended or removed.');
@@ -98,11 +119,7 @@ export class StatusPublication {
     });
   }
   private async envelopes(
-    input: {
-      authority: VaultAuthority;
-      identities: PeerIdentity;
-      api: AttachmentApi;
-    },
+    input: PublicationInput,
     accounts: string[],
   ): Promise<StatusEnvelope[]> {
     const histories = await readDirectories({
@@ -155,26 +172,18 @@ export class StatusPublication {
     this.head = head;
     this.page++;
   }
-  private async saveOwn(input: {
-    authority: VaultAuthority;
-    identities: PeerIdentity;
-    api: AttachmentApi;
-  }): Promise<void> {
+  private async saveOwn(input: PublicationInput): Promise<void> {
     this.pending ??= {
       after: null,
       envelopes: await this.envelopes(input, [
         input.authority.session.accountId,
       ]),
     };
-    await this.sendPending(input.api);
+    await this.sendPending(input);
     this.pending = null;
     this.ownSaved = true;
   }
-  private async saveContacts(input: {
-    authority: VaultAuthority;
-    identities: PeerIdentity;
-    api: AttachmentApi;
-  }): Promise<void> {
+  private async saveContacts(input: PublicationInput): Promise<void> {
     if (!this.pending) {
       const data = object(
         await input.api('status-contacts', { id: this.id, after: this.after }),
@@ -191,30 +200,30 @@ export class StatusPublication {
         envelopes: accounts.length ? await this.envelopes(input, accounts) : [],
       };
     }
-    await this.sendPending(input.api);
+    await this.sendPending(input);
     this.after = this.pending.after;
     this.audienceComplete = this.after === null;
     this.pending = null;
   }
-  /** Keep the existing request budget with device-rich protected recipient pages. */
-  private async sendPending(api: AttachmentApi): Promise<void> {
+  private async sendPending(input: PublicationInput): Promise<void> {
     const pending = this.pending;
     if (!pending) throw new Error('Missing publication audience page.');
+    let refreshed = false;
     while (pending.envelopes.length) {
-      const batch: StatusEnvelope[] = [];
-      let bytes = 1024;
-      for (const envelope of pending.envelopes) {
-        const size =
-          new TextEncoder().encode(JSON.stringify(envelope)).length + 1;
-        if (bytes + size > 190000) break;
-        batch.push(envelope);
-        bytes += size;
-      }
-      if (!batch.length)
-        throw new Error(
-          'Protected status recipient exceeds the request budget.',
+      const batch = requestBatch(pending.envelopes);
+      try {
+        await this.append(input.api, batch);
+      } catch (error) {
+        if (refreshed || !recipientsChanged(error)) throw error;
+        // A device became ready or left meanwhile. The page was not accepted,
+        // so its people are sealed again; the pages already saved stay.
+        refreshed = true;
+        pending.envelopes = await this.envelopes(
+          input,
+          pending.envelopes.map(({ recipient }) => recipient.accountId),
         );
-      await this.append(api, batch);
+        continue;
+      }
       pending.envelopes.splice(0, batch.length);
     }
   }
