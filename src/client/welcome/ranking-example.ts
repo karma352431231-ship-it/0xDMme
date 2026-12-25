@@ -48,12 +48,13 @@ export function standings(step: number): Standing[] {
   }));
 }
 
-function communityPhoto(picture: number): string {
+export function communityPhoto(community: string): string {
+  const { picture } = communities.find(({ name }) => name === community)!;
   return `<span class="welcome-rank-photo" data-picture="${picture}"><img src="/example-communities.webp" alt="" width="230" height="46"/></span>`;
 }
 /** The five photos alone, for the page's last section. */
 export function communityPhotos(): string {
-  return communities.map(({ picture }) => communityPhoto(picture)).join('');
+  return communities.map(({ name }) => communityPhoto(name)).join('');
 }
 function topicName(id: string): string {
   return t(communityTopics.find((topic) => topic.id === id)!.label);
@@ -64,8 +65,8 @@ export function rankingExample(): string {
   });
   return `<div class="welcome-ranking" role="img" aria-label="${t('Example ranking: Sharki Classic has the fewest followers and climbs from last to first place because its people are the most active.')}" data-welcome-ranking>${communities
     .map(
-      ({ name, topic, picture, followers }) =>
-        `<div class="welcome-rank-row" data-topic="${topic}"${name === climber ? ' data-star' : ''}><i></i><b></b>${communityPhoto(picture)}<span class="welcome-rank-name"><strong>${name}</strong><small class="welcome-topic"><span>${topicName(topic)} · </span>${t('ranking.followers {0}', [compact.format(followers)])}</small></span><span class="welcome-rank-numbers"><strong></strong><small></small></span></div>`,
+      ({ name, topic, followers }) =>
+        `<div class="welcome-rank-row" data-topic="${topic}"${name === climber ? ' data-star' : ''}><i></i><b></b>${communityPhoto(name)}<span class="welcome-rank-name"><strong>${name}</strong><small class="welcome-topic"><span>${topicName(topic)} · </span>${t('ranking.followers {0}', [compact.format(followers)])}</small></span><span class="welcome-rank-numbers"><strong></strong><small></small></span></div>`,
     )
     .join('')}</div>`;
 }

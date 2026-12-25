@@ -1,19 +1,96 @@
 /** Authored app text. Tuple order: English, Simplified Chinese. */
 export const catalog: Record<string, readonly [string, string]> = {
-  'Everyone sees': ['Everyone sees', '所有人看到'],
-  'Your contacts see': ['Your contacts see', '你的联系人看到'],
-  'Private chat': ['Private chat', '私密聊天'],
+  'Creating one is free.': ['Creating one is free.', '创建完全免费。'],
+  'X never cared about communities. Here, the active ones climb the ranking and get discovered.':
+    [
+      'X never cared about communities. Here, the active ones climb the ranking and get discovered.',
+      'X 从未在意社区。在这里，活跃的社区会登上排行榜，被更多人发现。',
+    ],
+  'Private chats included, with post-quantum encryption.': [
+    'Private chats included, with post-quantum encryption.',
+    '内置私密聊天，采用后量子加密。',
+  ],
+  'Private chats included, end-to-end encrypted.': [
+    'Private chats included, end-to-end encrypted.',
+    '内置私密聊天，端到端加密。',
+  ],
+  'A small, lively community can pass a huge, quiet one.': [
+    'A small, lively community can pass a huge, quiet one.',
+    '小而活跃的社区，可以超越庞大却安静的社区。',
+  ],
+  'Name, photo, banner and a short link.': [
+    'Name, photo, banner and a short link.',
+    '名称、头像、横幅和短链接。',
+  ],
+  "Posts reach people who don't follow you yet.": [
+    "Posts reach people who don't follow you yet.",
+    '帖子会触达尚未关注你的人。',
+  ],
+  'Anyone can post without asking to join.': [
+    'Anyone can post without asking to join.',
+    '任何人无需申请加入即可发帖。',
+  ],
+  'Moderators, badges and post tags.': [
+    'Moderators, badges and post tags.',
+    '管理员、徽章和帖子标签。',
+  ],
+  'Your device seals each message, and only the devices in the chat can open it.':
+    [
+      'Your device seals each message, and only the devices in the chat can open it.',
+      '你的设备会加密每条消息，只有聊天中的设备才能打开。',
+    ],
+  'Every private message has two protections together. Someone would have to break both.':
+    [
+      'Every private message has two protections together. Someone would have to break both.',
+      '每条私密消息都有双重保护，必须同时攻破两者才行。',
+    ],
+  'Trusted across the internet today': [
+    'Trusted across the internet today',
+    '当今互联网广泛信赖',
+  ],
+  'Designed to resist quantum attacks': [
+    'Designed to resist quantum attacks',
+    '专为抵御量子攻击而设计',
+  ],
+  'Nobody can message you until you accept.': [
+    'Nobody can message you until you accept.',
+    '未经你同意，任何人都无法给你发消息。',
+  ],
+  'Up to 200 people.': ['Up to 200 people.', '最多 200 人。'],
+  'Messages and photos that open a single time.': [
+    'Messages and photos that open a single time.',
+    '只能打开一次的消息和照片。',
+  ],
+  'Gone after 24 hours.': ['Gone after 24 hours.', '24 小时后消失。'],
+  'In every chat and group.': [
+    'In every chat and group.',
+    '所有聊天和群组都能用。',
+  ],
+  'Link them with a QR code.': [
+    'Link them with a QR code.',
+    '扫描二维码即可关联。',
+  ],
+  'Get your messages back if you lose every device.': [
+    'Get your messages back if you lose every device.',
+    '即使所有设备都丢失，也能找回消息。',
+  ],
+  'Communities know your @handle. Your name and wallet stay in your private chats.':
+    [
+      'Communities know your @handle. Your name and wallet stay in your private chats.',
+      '社区只知道你的 @用户名。你的名字和钱包只留在私密聊天中。',
+    ],
+  'Your public handle': ['Your public handle', '你的公开用户名'],
+  'Your name and wallet': ['Your name and wallet', '你的名字和钱包'],
+  'Did you land?': ['Did you land?', '落地了吗？'],
+  'Just now. Call you in 5!': [
+    'Just now. Call you in 5!',
+    '刚到，5 分钟后打给你！',
+  ],
   'Who else is still up?': ['Who else is still up?', '还有谁没睡？'],
-  'Call me when you land!': ['Call me when you land!', '落地后给我打电话！'],
-  'Private name': ['Private name', '私人名称'],
   Wallet: ['Wallet', '钱包'],
   Example: ['Example', '示例'],
   Ideas: ['Ideas', '想法'],
   Team: ['Team', '团队'],
-  'Fewest followers, most activity: Sharki Classic climbs to the top.': [
-    'Fewest followers, most activity: Sharki Classic climbs to the top.',
-    '关注者最少，却最活跃：Sharki Classic 登上榜首。',
-  ],
   'Example ranking: Sharki Classic has the fewest followers and climbs from last to first place because its people are the most active.':
     [
       'Example ranking: Sharki Classic has the fewest followers and climbs from last to first place because its people are the most active.',
@@ -31,21 +108,7 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Active communities deserve the spotlight.',
     '活跃社区，值得被看见。',
   ],
-  'X never cared about communities. Here they come first: the real, active ones climb the ranking, get discovered and bring in new people.':
-    [
-      'X never cared about communities. Here they come first: the real, active ones climb the ranking, get discovered and bring in new people.',
-      'X 从不在乎社区。在这里，社区优先：真实而活跃的社区会登上排行榜，被更多人发现，并吸引新成员。',
-    ],
   'Explore communities': ['Explore communities', '探索社区'],
-  'Private chats and groups are built in, end-to-end encrypted with post-quantum protection.':
-    [
-      'Private chats and groups are built in, end-to-end encrypted with post-quantum protection.',
-      '内置私密聊天和群组，采用端到端加密并具备后量子保护。',
-    ],
-  'Private chats and groups are built in, end-to-end encrypted.': [
-    'Private chats and groups are built in, end-to-end encrypted.',
-    '内置私密聊天和群组，采用端到端加密。',
-  ],
   'Trending communities': ['Trending communities', '热门社区'],
   'See the full ranking': ['See the full ranking', '查看完整排行榜'],
   '{0} active': ['{0} active', '{0} 人活跃'],
@@ -53,16 +116,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     "You can't buy a spot here.",
     '这里的名次买不到。',
   ],
-  "Trending follows what people do in a community. Follower counts don't move it and there are no paid boosts, so a small, lively community can pass a huge, quiet one.":
-    [
-      "Trending follows what people do in a community. Follower counts don't move it and there are no paid boosts, so a small, lively community can pass a huge, quiet one.",
-      '热门榜取决于人们在社区里的实际参与。关注者数量不影响排名，也没有付费推广，所以小而活跃的社区可以超过庞大却冷清的社区。',
-    ],
-  'New communities also get a list of their own in their first week, and the people behind the posts have a ranking too.':
-    [
-      'New communities also get a list of their own in their first week, and the people behind the posts have a ranking too.',
-      '新社区在第一周还有专属榜单，发帖的人也有自己的排行榜。',
-    ],
   'What moves a community up': [
     'What moves a community up',
     '什么能让社区上升',
@@ -83,26 +136,9 @@ export const catalog: Record<string, readonly [string, string]> = {
     '属于你们的真正家园。',
   ],
   'A page of its own': ['A page of its own', '专属页面'],
-  'Your name, photo, banner and a short link to share anywhere.': [
-    'Your name, photo, banner and a short link to share anywhere.',
-    '自定义名称、头像和横幅，还有可随处分享的短链接。',
-  ],
   'Found by new people': ['Found by new people', '被新朋友发现'],
-  'Posts reach the Discover feed, in front of people who do not follow you yet.':
-    [
-      'Posts reach the Discover feed, in front of people who do not follow you yet.',
-      '帖子会出现在“探索”动态中，让尚未关注你们的人也能看到。',
-    ],
   'Open doors': ['Open doors', '大门敞开'],
-  'Anyone with a public profile can post and reply, without asking to join.': [
-    'Anyone with a public profile can post and reply, without asking to join.',
-    '任何拥有公开个人资料的人都可以发帖和回复，无需申请加入。',
-  ],
   'Your team, your rules': ['Your team, your rules', '你的团队，你的规则'],
-  'Name moderators, hand out badges and organize posts with tags.': [
-    'Name moderators, hand out badges and organize posts with tags.',
-    '任命管理员、授予徽章，并用标签整理帖子。',
-  ],
   'Example community page': ['Example community page', '社区页面示例'],
   'Public name, private wallet.': [
     'Public name, private wallet.',
@@ -112,20 +148,7 @@ export const catalog: Record<string, readonly [string, string]> = {
     "Take it private. We can't read it.",
     '转为私聊。我们看不到。',
   ],
-  'Met someone in a community? Keep talking in a private chat or group.': [
-    'Met someone in a community? Keep talking in a private chat or group.',
-    '在社区里认识了新朋友？可以在私密聊天或群组中继续交流。',
-  ],
   'Bring your community.': ['Bring your community.', '把你的社区带来。'],
-  'Creating one is free, and every active community can reach the top.': [
-    'Creating one is free, and every active community can reach the top.',
-    '创建社区完全免费，每个活跃社区都有机会登顶。',
-  ],
-  'Your device seals each message before it leaves, and only the devices in the conversation can open it. Our server delivers the sealed copy. It still sees delivery details, such as when a message was sent.':
-    [
-      'Your device seals each message before it leaves, and only the devices in the conversation can open it. Our server delivers the sealed copy. It still sees delivery details, such as when a message was sent.',
-      '消息在离开你的设备前就已加密，只有对话中的设备才能打开。我们的服务器只传递加密后的副本，但仍能看到投递信息，例如消息的发送时间。',
-    ],
   'Example conversation': ['Example conversation', '对话示例'],
   'On your devices': ['On your devices', '在你们的设备上'],
   'On our server': ['On our server', '在我们的服务器上'],
@@ -143,69 +166,14 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Ready before quantum computers are.',
     '在量子计算机到来之前做好准备。',
   ],
-  'Someone could copy encrypted messages today and wait for a machine strong enough to open them. 0xDMme seals every private message with two methods together, and both would have to be broken.':
-    [
-      'Someone could copy encrypted messages today and wait for a machine strong enough to open them. 0xDMme seals every private message with two methods together, and both would have to be broken.',
-      '有人可能现在就复制加密消息，等待足够强大的机器来破解。0xDMme 同时用两种方法加密每条私密消息，必须两种都被攻破才能打开。',
-    ],
-  'The encryption trusted across the internet today': [
-    'The encryption trusted across the internet today',
-    '当今互联网广泛信赖的加密方法',
-  ],
-  'The standard designed to resist quantum attacks': [
-    'The standard designed to resist quantum attacks',
-    '为抵御量子攻击而设计的标准',
-  ],
-  'Covers private chats, groups and status updates. Wallet signatures, voice calls and public posts are not part of it.':
-    [
-      'Covers private chats, groups and status updates. Wallet signatures, voice calls and public posts are not part of it.',
-      '适用于私密聊天、群组和状态，不包括钱包签名、语音通话和公开帖子。',
-    ],
   'You decide who gets in': ['You decide who gets in', '由你决定谁能联系你'],
-  'Nobody can message you until you accept the request.': [
-    'Nobody can message you until you accept the request.',
-    '在你接受请求之前，任何人都无法给你发消息。',
-  ],
-  'Up to 200 people, sealed like any private chat.': [
-    'Up to 200 people, sealed like any private chat.',
-    '最多 200 人，与私密聊天一样加密。',
-  ],
-  'Messages, photos and files that open a single time.': [
-    'Messages, photos and files that open a single time.',
-    '只能打开一次的消息、照片和文件。',
-  ],
-  'Share with approved contacts. It disappears after 24 hours.': [
-    'Share with approved contacts. It disappears after 24 hours.',
-    '与已批准的联系人分享，24 小时后消失。',
-  ],
   'Voice, stickers and GIFs': ['Voice, stickers and GIFs', '语音、贴纸和 GIF'],
-  'The everyday things, in private chats and groups.': [
-    'The everyday things, in private chats and groups.',
-    '私密聊天和群组中的日常功能一应俱全。',
-  ],
   'All your devices': ['All your devices', '你的所有设备'],
-  'Link a phone or computer with a QR code, and remove it any time.': [
-    'Link a phone or computer with a QR code, and remove it any time.',
-    '用二维码关联手机或电脑，并可随时移除。',
-  ],
-  'Lost every device? Your wallet and a code only you hold bring your messages back.':
-    [
-      'Lost every device? Your wallet and a code only you hold bring your messages back.',
-      '所有设备都丢失了？用你的钱包和仅由你保管的恢复码即可找回消息。',
-    ],
   'Everything a good chat needs.': [
     'Everything a good chat needs.',
     '好聊天所需的一切。',
   ],
-  'Post, reply and vote in open communities under an @handle. Your public profile never shows your wallet or your private name.':
-    [
-      'Post, reply and vote in open communities under an @handle. Your public profile never shows your wallet or your private name.',
-      '以 @用户名 在开放社区发帖、回复和投票。你的公开个人资料绝不会显示你的钱包或私人名称。',
-    ],
   'Example profiles': ['Example profiles', '个人资料示例'],
-  'Your contacts': ['Your contacts', '你的联系人'],
-  Everyone: ['Everyone', '所有人'],
-  'Posts and replies': ['Posts and replies', '帖子和回复'],
   'Step 1 of 2 · Privacy settings': [
     'Step 1 of 2 · Privacy settings',
     '第 1 步（共 2 步）· 隐私设置',

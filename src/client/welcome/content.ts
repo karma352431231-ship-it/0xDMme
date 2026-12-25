@@ -32,11 +32,10 @@ ${protectedMessaging ? quantumSection() : ''}
 ${featureSection(protectedMessaging)}
 <section class="welcome-section welcome-closing" data-welcome-part>
   <h2>${t('Bring your community.')}</h2>
-  <p class="welcome-text">${t('Creating one is free, and every active community can reach the top.')}</p>
+  <p class="welcome-text">${t('Creating one is free.')}</p>
   <a class="welcome-browse" data-strong href="#communities?view=create">${t('Create community')}</a>
   <div class="welcome-stage welcome-crowd" aria-hidden="true">${communityPhotos()}${cheeringPing()}</div>
-</section>
-<footer class="welcome-footer" data-welcome-part data-welcome-links></footer>`;
+</section>`;
 }
 
 function heroSection(protectedMessaging: boolean): string {
@@ -44,7 +43,7 @@ function heroSection(protectedMessaging: boolean): string {
   <div class="welcome-lead">
     <div data-welcome-part>
       <h2 class="welcome-title">${t('Active communities deserve the spotlight.')}</h2>
-      <p class="welcome-intro">${t('X never cared about communities. Here they come first: the real, active ones climb the ranking, get discovered and bring in new people.')}</p>
+      <p class="welcome-intro">${t('X never cared about communities. Here, the active ones climb the ranking and get discovered.')}</p>
     </div>
     <div class="welcome-actions">
       <div class="welcome-sign-in" data-welcome-sign-in></div>
@@ -52,10 +51,8 @@ function heroSection(protectedMessaging: boolean): string {
     </div>
     <p class="welcome-also" data-welcome-part>${
       protectedMessaging
-        ? t(
-            'Private chats and groups are built in, end-to-end encrypted with post-quantum protection.',
-          )
-        : t('Private chats and groups are built in, end-to-end encrypted.')
+        ? t('Private chats included, with post-quantum encryption.')
+        : t('Private chats included, end-to-end encrypted.')
     }</p>
   </div>
   <div class="welcome-stage welcome-podium" data-welcome-part>
@@ -63,7 +60,6 @@ function heroSection(protectedMessaging: boolean): string {
     <div class="welcome-board">
       <p class="welcome-board-head"><strong>${t('Trending communities')}</strong><span>${t('Example')}</span></p>
       ${rankingExample()}
-      <p class="welcome-board-note">${t('Fewest followers, most activity: Sharki Classic climbs to the top.')}</p>
       <a class="welcome-board-more" href="#communities?view=explore">${t('See the full ranking')}</a>
     </div>
   </div>
@@ -80,15 +76,9 @@ function rankingSection(): string {
     ['voices', t('Many voices, not just one')],
   ];
   return `<section class="welcome-section welcome-signals" data-welcome-part>
-  <div>
-    <h2>${t("You can't buy a spot here.")}</h2>
-    <p class="welcome-text">${t("Trending follows what people do in a community. Follower counts don't move it and there are no paid boosts, so a small, lively community can pass a huge, quiet one.")}</p>
-    <p class="welcome-text">${t('New communities also get a list of their own in their first week, and the people behind the posts have a ranking too.')}</p>
-  </div>
-  <div>
-    <p class="welcome-signals-head">${t('What moves a community up')}</p>
-    <ul>${signals.map(([symbol, signal]) => `<li>${icon(symbol)}${signal}</li>`).join('')}</ul>
-  </div>
+  <h2>${t("You can't buy a spot here.")}</h2>
+  <p class="welcome-text">${t('A small, lively community can pass a huge, quiet one.')}</p>
+  <ul aria-label="${t('What moves a community up')}">${signals.map(([symbol, signal]) => `<li>${icon(symbol)}${signal}</li>`).join('')}</ul>
 </section>`;
 }
 
@@ -98,26 +88,18 @@ function homeSection(): string {
     [
       'page',
       t('A page of its own'),
-      t('Your name, photo, banner and a short link to share anywhere.'),
+      t('Name, photo, banner and a short link.'),
     ],
     [
       'discover',
       t('Found by new people'),
-      t(
-        'Posts reach the Discover feed, in front of people who do not follow you yet.',
-      ),
+      t("Posts reach people who don't follow you yet."),
     ],
-    [
-      'door',
-      t('Open doors'),
-      t(
-        'Anyone with a public profile can post and reply, without asking to join.',
-      ),
-    ],
+    ['door', t('Open doors'), t('Anyone can post without asking to join.')],
     [
       'shield',
       t('Your team, your rules'),
-      t('Name moderators, hand out badges and organize posts with tags.'),
+      t('Moderators, badges and post tags.'),
     ],
   ];
   return `<section class="welcome-section" data-welcome-part>
@@ -151,7 +133,7 @@ function sealedSection(): string {
   <div class="welcome-private">
     <div>
       <h2>${t("Take it private. We can't read it.")}</h2>
-      <p class="welcome-text">${t('Met someone in a community? Keep talking in a private chat or group.')} ${t('Your device seals each message before it leaves, and only the devices in the conversation can open it. Our server delivers the sealed copy. It still sees delivery details, such as when a message was sent.')}</p>
+      <p class="welcome-text">${t('Your device seals each message, and only the devices in the chat can open it.')}</p>
     </div>
     <div class="welcome-stage">${secretPing()}</div>
   </div>
@@ -164,12 +146,11 @@ function quantumSection(): string {
   <div class="welcome-stage">${guardingPing()}</div>
   <div>
     <h2>${t('Ready before quantum computers are.')}</h2>
-    <p class="welcome-text">${t('Someone could copy encrypted messages today and wait for a machine strong enough to open them. 0xDMme seals every private message with two methods together, and both would have to be broken.')}</p>
+    <p class="welcome-text">${t('Every private message has two protections together. Someone would have to break both.')}</p>
     <dl class="welcome-keys">
-      <div><dt>X25519</dt><dd>${t('The encryption trusted across the internet today')}</dd></div>
-      <div><dt>ML-KEM-768</dt><dd>${t('The standard designed to resist quantum attacks')}</dd></div>
+      <div><dt>X25519</dt><dd>${t('Trusted across the internet today')}</dd></div>
+      <div><dt>ML-KEM-768</dt><dd>${t('Designed to resist quantum attacks')}</dd></div>
     </dl>
-    <p class="welcome-scope">${t('Covers private chats, groups and status updates. Wallet signatures, voice calls and public posts are not part of it.')}</p>
   </div>
 </section>`;
 }
@@ -179,48 +160,26 @@ function featureSection(protectedMessaging: boolean): string {
     [
       'accept',
       t('You decide who gets in'),
-      t('Nobody can message you until you accept the request.'),
+      t('Nobody can message you until you accept.'),
     ],
-    [
-      'people',
-      t('Groups'),
-      t('Up to 200 people, sealed like any private chat.'),
-    ],
-    [
-      'once',
-      t('View once'),
-      t('Messages, photos and files that open a single time.'),
-    ],
-    [
-      'status',
-      t('Status'),
-      t('Share with approved contacts. It disappears after 24 hours.'),
-    ],
-    [
-      'voice',
-      t('Voice, stickers and GIFs'),
-      t('The everyday things, in private chats and groups.'),
-    ],
-    [
-      'devices',
-      t('All your devices'),
-      t('Link a phone or computer with a QR code, and remove it any time.'),
-    ],
+    ['people', t('Groups'), t('Up to 200 people.')],
+    ['once', t('View once'), t('Messages and photos that open a single time.')],
+    ['status', t('Status'), t('Gone after 24 hours.')],
+    ['voice', t('Voice, stickers and GIFs'), t('In every chat and group.')],
+    ['devices', t('All your devices'), t('Link them with a QR code.')],
   ];
   if (protectedMessaging)
     features.push([
       'key',
       t('Recovery code'),
-      t(
-        'Lost every device? Your wallet and a code only you hold bring your messages back.',
-      ),
+      t('Get your messages back if you lose every device.'),
     ]);
   return `<section class="welcome-section welcome-inside" data-welcome-part>
   <h2>${t('Everything a good chat needs.')}</h2>
   <dl class="welcome-features">${features
     .map(
       ([symbol, name, text]) =>
-        `<div><dt>${icon(symbol)}${name}</dt><dd>${text}</dd></div>`,
+        `<div>${icon(symbol)}<dt>${name}</dt><dd>${text}</dd></div>`,
     )
     .join('')}</dl>
 </section>`;
@@ -230,7 +189,7 @@ function featureSection(protectedMessaging: boolean): string {
 function identitySection(): string {
   return `<section class="welcome-section" data-welcome-part>
   <h2>${t('Public name, private wallet.')}</h2>
-  <p class="welcome-text">${t('Post, reply and vote in open communities under an @handle. Your public profile never shows your wallet or your private name.')}</p>
+  <p class="welcome-text">${t('Communities know your @handle. Your name and wallet stay in your private chats.')}</p>
   ${identityExample()}
 </section>`;
 }

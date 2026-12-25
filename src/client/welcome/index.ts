@@ -66,11 +66,6 @@ export class Welcome {
     page.className = 'welcome';
     page.innerHTML = welcomeMarkup(this.options.protectedMessaging);
     page.querySelector('[data-welcome-sign-in]')?.append(signIn);
-    const links = document.getElementById('about-app-links');
-    if (links instanceof HTMLTemplateElement)
-      page
-        .querySelector('[data-welcome-links]')
-        ?.append(links.content.cloneNode(true));
     page
       .querySelector('[data-welcome-enter]')
       ?.addEventListener('click', () => {

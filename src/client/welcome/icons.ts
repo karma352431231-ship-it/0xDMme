@@ -25,8 +25,6 @@ const paths = {
   lock: 'M5 11h14v10H5ZM8 11V7.5a4 4 0 0 1 8 0V11M12 15v2',
   globe:
     'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',
-  hidden:
-    'M4 4l16 16M9.5 6.2C15 4.6 19.3 8 21.5 12c-.7 1.3-1.6 2.5-2.7 3.5M6.3 7.8C4.7 9 3.4 10.5 2.5 12c2.7 4.9 8 7.6 13 5.2M10 10.2a2.8 2.8 0 0 0 3.9 3.9',
 } as const;
 export type WelcomeIcon = keyof typeof paths;
 
