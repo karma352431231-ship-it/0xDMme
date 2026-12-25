@@ -56,7 +56,7 @@ export async function linkedHandleDestination(
     private_device: string;
     record: ArchiveAccess;
   }>(
-    `SELECT d.private_device,a.record FROM hash_talk.social_devices d JOIN openmls_pilot.handle_archive_access a ON a.profile_id=d.profile_id AND a.device_id=d.device_id WHERE d.profile_id=$1 AND d.private_device=ANY($2::uuid[])`,
+    `SELECT d.private_device,a.record FROM hash_talk.social_devices d JOIN hash_talk.protected_handle_archive_access a ON a.profile_id=d.profile_id AND a.device_id=d.device_id WHERE d.profile_id=$1 AND d.private_device=ANY($2::uuid[])`,
     [profile, [context.authority.session.deviceId, device]],
   );
   const source = rows.find(
@@ -102,7 +102,7 @@ async function page(
     linked: HandleLinkGrant | null;
     received: boolean;
   }>(
-    `SELECT m.id,m.hash,m.sequence::text,m.body,m.sender,m.recipient,source.record AS linked,EXISTS(SELECT 1 FROM hash_talk.social_receipts r WHERE r.message_id=m.id AND r.profile_id=$1 AND r.device_id=$6 AND r.received) AS received FROM hash_talk.social_messages m LEFT JOIN openmls_pilot.handle_link_grants source ON source.message_id=m.id AND source.profile_id=$1 AND source.device_id=$4 WHERE (m.sender=$1 OR m.recipient=$1) AND m.sequence>$2 AND m.body->>'version'='2' AND NOT EXISTS(SELECT 1 FROM hash_talk.personal_removals r WHERE r.account_id=$3 AND r.kind='dm-message' AND (r.id=m.id OR r.id::text=m.body->'relation'->>'id')) AND NOT EXISTS(SELECT 1 FROM openmls_pilot.handle_link_grants g WHERE g.message_id=m.id AND g.profile_id=$1 AND g.device_id=$5) AND NOT (m.body->'protected'->'manifest'->'grants' @> jsonb_build_array(jsonb_build_object('accountId',$1::text,'deviceId',$5::text))) ORDER BY m.sequence LIMIT 16`,
+    `SELECT m.id,m.hash,m.sequence::text,m.body,m.sender,m.recipient,source.record AS linked,EXISTS(SELECT 1 FROM hash_talk.social_receipts r WHERE r.message_id=m.id AND r.profile_id=$1 AND r.device_id=$6 AND r.received) AS received FROM hash_talk.social_messages m LEFT JOIN hash_talk.protected_handle_link_grants source ON source.message_id=m.id AND source.profile_id=$1 AND source.device_id=$4 WHERE (m.sender=$1 OR m.recipient=$1) AND m.sequence>$2 AND m.body->>'version'='2' AND NOT EXISTS(SELECT 1 FROM hash_talk.personal_removals r WHERE r.account_id=$3 AND r.kind='dm-message' AND (r.id=m.id OR r.id::text=m.body->'relation'->>'id')) AND NOT EXISTS(SELECT 1 FROM hash_talk.protected_handle_link_grants g WHERE g.message_id=m.id AND g.profile_id=$1 AND g.device_id=$5) AND NOT (m.body->'protected'->'manifest'->'grants' @> jsonb_build_array(jsonb_build_object('accountId',$1::text,'deviceId',$5::text))) ORDER BY m.sequence LIMIT 16`,
     [
       profile,
       input.after,
@@ -202,7 +202,7 @@ async function publish(
       )
         throw new AccountError(409, 'Linked handle message changed.');
       const added = await context.client.query<{ charge: number }>(
-        `INSERT INTO openmls_pilot.handle_link_grants(message_id,profile_id,device_id,record) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING octet_length(record::text)+512 AS charge`,
+        `INSERT INTO hash_talk.protected_handle_link_grants(message_id,profile_id,device_id,record) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING octet_length(record::text)+512 AS charge`,
         [body.message, body.accountId, body.targetDevice, grant],
       );
       if (added.rowCount) {
@@ -265,7 +265,7 @@ export async function cleanLinkedHandleGrants(
   id: string,
 ): Promise<void> {
   await client.query(
-    `WITH removed AS (DELETE FROM openmls_pilot.handle_link_grants WHERE message_id=$1 AND profile_id=$2 RETURNING octet_length(record::text)+512 AS charge), total AS (SELECT sum(charge)::bigint AS bytes FROM removed) UPDATE hash_talk.social_messages SET charge=charge-total.bytes FROM total WHERE id=$1 AND total.bytes>0`,
+    `WITH removed AS (DELETE FROM hash_talk.protected_handle_link_grants WHERE message_id=$1 AND profile_id=$2 RETURNING octet_length(record::text)+512 AS charge), total AS (SELECT sum(charge)::bigint AS bytes FROM removed) UPDATE hash_talk.social_messages SET charge=charge-total.bytes FROM total WHERE id=$1 AND total.bytes>0`,
     [id, profile],
   );
 }

@@ -143,13 +143,14 @@ await test('099 to 102 collection preserves existing tags, source rows and histo
   // by the two notification cursors of 111, the extra sign-in wallets of 112,
   // the confirming wallet of a session in 113, the empty profile mutes
   // table of 114, the empty public sticker tables of 115, the looser
-  // 10-photo post check of 116 and the MP4 sticker type of 117.
+  // 10-photo post check of 116, the MP4 sticker type of 117 and the empty
+  // protected message tables of 118.
   await db.migrate();
   assert.deepEqual(await snapshot(), before);
   assert.equal(
     (await client.query('SELECT version FROM hash_talk.schema_migrations'))
       .rowCount,
-    117,
+    118,
   );
   assert.match(
     String(

@@ -24,7 +24,7 @@ export async function accountsWithRecovery(
   accounts: readonly string[],
 ): Promise<Set<string>> {
   const { rows } = await client.query<{ id: string }>(
-    'SELECT account_id AS id FROM openmls_pilot.accounts WHERE account_id=ANY($1::uuid[]) AND recovery_proof IS NOT NULL',
+    'SELECT account_id AS id FROM hash_talk.protected_accounts WHERE account_id=ANY($1::uuid[]) AND recovery_proof IS NOT NULL',
     [accounts],
   );
   return new Set(rows.map(({ id }) => id));
@@ -36,7 +36,7 @@ export async function accountRecoveryRows(
 ) {
   const { rows } = await client.query<RecoveryRow>(
     `SELECT account_id AS "accountId",capsule->'reference'->>'archiveKey' AS "archiveKey",
-      recovery_proof AS proof FROM openmls_pilot.accounts WHERE account_id=ANY($1::uuid[])`,
+      recovery_proof AS proof FROM hash_talk.protected_accounts WHERE account_id=ANY($1::uuid[])`,
     [accounts],
   );
   if (
@@ -60,7 +60,7 @@ async function deviceAccessRows(client: PoolClient, accounts: string[]) {
   }>(
     `SELECT d.account_id AS "accountId",device->>'id' AS "deviceId",a.record
      FROM hash_talk.device_directories d CROSS JOIN LATERAL jsonb_array_elements(d.event->'devices') AS entries(device)
-     LEFT JOIN openmls_pilot.archive_access a
+     LEFT JOIN hash_talk.protected_archive_access a
        ON a.account_id=d.account_id AND a.device_id=(device->>'id')::uuid
      WHERE d.account_id=ANY($1::uuid[]) ORDER BY d.account_id,a.device_id`,
     [accounts],

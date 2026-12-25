@@ -16,6 +16,10 @@ import { ObjectStore } from './object-store/index.ts';
 import { createWebServer, loadWebAssets } from './web-host/index.ts';
 import { AccountService, createAccountHandler } from './account/index.ts';
 import {
+  readMessageProtection,
+  startMessageProtection,
+} from './message-protection/index.ts';
+import {
   PublicProfileService,
   ModerationMedia,
   createPublicProfileHandler,
@@ -42,21 +46,24 @@ import {
 } from './push-sender/index.ts';
 
 let database: Database | undefined;
+let protection: Awaited<ReturnType<typeof startMessageProtection>> | undefined;
 let stopApplication: (() => Promise<void>) | undefined;
 let releaseCommunityMediaOwner: (() => void) | undefined;
 let operationalHealth: ReturnType<typeof startOperationalHealth> | undefined;
 
 try {
   const config = readWebConfiguration(process.env);
+  const protectedAccounts = readMessageProtection(process.env);
   const assets = await loadWebAssets();
   const approvalDocument = assets.get('/wallet.html')?.content;
   const recoveryDocument = assets.get('/recovery.html')?.content;
   if (!recoveryDocument) throw new Error('Recovery document missing.');
   if (!approvalDocument) throw new Error('Approval document missing.');
   const moderation = await readPoseModerationConfiguration(process.env);
+  const capacity = await createRuntimeContentCapacity(config.contentCapacity);
   database = new Database(
     config.databaseUrl,
-    await createRuntimeContentCapacity(config.contentCapacity),
+    capacity,
     moderation?.acceptedModels ?? [],
     config.isolatedCommunityUploads ? 'web-isolated-community-uploads' : 'web',
   );
@@ -69,6 +76,14 @@ try {
   await database.attachments.resumeInterrupted();
   await database.groupMedia.resumeInterrupted();
   await database.statusMedia.resumeInterrupted();
+  if (protectedAccounts)
+    protection = await startMessageProtection({
+      accounts: protectedAccounts,
+      connectionString: config.databaseUrl,
+      capacity,
+      database,
+      objects,
+    });
   const push = readPushClientConfiguration(process.env);
   const background =
     backgroundMode(process.env) === 'embedded'
@@ -227,6 +242,7 @@ try {
         ? { walletConnectProjectId: config.walletConnectProjectId }
         : {}),
       ...(config.gifSearchKey ? { gifSearchKey: config.gifSearchKey } : {}),
+      ...(protection ? { openMlsPilot: protection.operate } : {}),
     }),
   });
   await new Promise<void>((resolve, reject) => {
@@ -257,6 +273,7 @@ try {
     ];
     releaseCommunityMediaOwner?.();
     releaseCommunityMediaOwner = undefined;
+    await protection?.close();
     await database?.close();
     if (results.some((result) => result.status === 'rejected'))
       throw new Error('Incomplete shutdown.');
@@ -299,7 +316,10 @@ try {
     `0xDMme: ${config.profile} environment at ${config.origin}. Use only synthetic data.\n`,
   );
 } catch {
-  if (!stopApplication) releaseCommunityMediaOwner?.();
+  if (!stopApplication) {
+    releaseCommunityMediaOwner?.();
+    await protection?.close();
+  }
   await (stopApplication ? stopApplication() : database?.close())?.catch(
     () => {},
   );

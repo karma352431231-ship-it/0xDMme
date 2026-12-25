@@ -1,5 +1,12 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,9 +48,10 @@ async function compilerEnvironment(root: string): Promise<{
   env: NodeJS.ProcessEnv;
   cargoHome: string;
 }> {
-  const cargoHome = await realpath(
-    process.env['CARGO_HOME'] ?? join(homedir(), '.cargo'),
-  );
+  // A fresh machine has no such folder until cargo runs for the first time.
+  const configured = process.env['CARGO_HOME'] ?? join(homedir(), '.cargo');
+  await mkdir(configured, { recursive: true });
+  const cargoHome = await realpath(configured);
   const env: NodeJS.ProcessEnv = { ...process.env, CARGO_HOME: cargoHome };
   delete env['RUSTFLAGS'];
   delete env['CARGO_BUILD_RUSTFLAGS'];

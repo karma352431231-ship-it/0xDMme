@@ -20,12 +20,12 @@ interface PreparedPackage {
 type PackageNamespace = 'direct' | 'handle';
 const packageTables = {
   direct: {
-    offers: 'openmls_pilot.device_package_offers',
-    used: 'openmls_pilot.used_key_packages',
+    offers: 'hash_talk.protected_device_package_offers',
+    used: 'hash_talk.protected_used_key_packages',
   },
   handle: {
-    offers: 'openmls_pilot.handle_package_offers',
-    used: 'openmls_pilot.handle_used_key_packages',
+    offers: 'hash_talk.protected_handle_package_offers',
+    used: 'hash_talk.protected_handle_used_key_packages',
   },
 } as const;
 

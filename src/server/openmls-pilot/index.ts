@@ -1,3 +1,4 @@
+import type { Pool } from 'pg';
 import {
   createEphemeralLinkOperations,
   readLinkedEphemeral,
@@ -22,9 +23,11 @@ import {
 import {
   createHandleIdentityOperations,
   isHandleIdentityOperation,
-  protectedHandlePolicy,
+  createProtectedHandlePolicy,
 } from './handle-identity.ts';
 import { requireProtectedAdmission } from './protected-admission.ts';
+import { admitProtectedAccount } from './protected-accounts.ts';
+import type { ProtectedAccounts } from './protected-accounts.ts';
 import { protectedBackupCleanup } from './direct-backup.ts';
 import { createProtectedStatusAuthority } from './status-authority.ts';
 import { protectedDailyActivity } from './direct-daily.ts';
@@ -34,15 +37,11 @@ import {
   keys,
   object,
   requireWalletSession,
-  uuid,
 } from '../../shared/account/index.ts';
 import type { AccountSession } from '../../shared/account/index.ts';
-import { eventHash, fingerprint } from '../../shared/devices/index.ts';
+import { eventHash } from '../../shared/devices/index.ts';
 import {
-  deliveryStatement,
   enrollmentBody,
-  pilotPublication,
-  pilotPublicationHash,
   pilotPublicKeyBytes,
   pilotSignatureBytes,
   recoveryStatement,
@@ -65,8 +64,6 @@ import type {
 } from '../database/index.ts';
 import type { ObjectStore } from '../object-store/index.ts';
 import { PilotStore } from './store.ts';
-import { migratePilotSchema } from './schema.ts';
-import { PilotDeliveryStore } from './delivery-store.ts';
 import {
   registerPilotArchive,
   registerPilotDevices,
@@ -93,9 +90,12 @@ import type {
   PilotSignatureVerifier,
 } from '../../shared/openmls-pilot/device-binding.ts';
 
+export { everyAccount } from './protected-accounts.ts';
+export type { ProtectedAccounts } from './protected-accounts.ts';
+
 interface PilotDependencies {
+  accounts: ProtectedAccounts;
   store: PilotStore;
-  delivery: PilotDeliveryStore;
   verify: PilotSignatureVerifier;
   recoveryDirectory: {
     contacts: Pick<ContactStore, 'withMaintenance'>;
@@ -122,7 +122,8 @@ interface PilotDependencies {
   ephemeralLink?: ReturnType<typeof createEphemeralLinkOperations>;
 }
 
-export async function openRecoveryPilot({
+export function createProtectedMessaging({
+  accounts,
   pool,
   contacts,
   devices,
@@ -137,6 +138,7 @@ export async function openRecoveryPilot({
   backups,
   social,
 }: {
+  accounts: ProtectedAccounts;
   pool: Pool;
   contacts: ContactStore;
   devices: DeviceStore;
@@ -178,20 +180,20 @@ export async function openRecoveryPilot({
     objects: Pick<ObjectStore, 'readAttachment'>;
   };
 }) {
-  await migratePilotSchema(pool);
   const store = new PilotStore(pool);
-  requireProtectedAdmission({ messages, groupMessages, groups });
-  registerHandlePolicies(social);
+  requireProtectedAdmission(accounts, { messages, groupMessages, groups });
+  registerHandlePolicies(accounts, social);
 
   const binding = { contacts, devices, store, verify, quota: messages };
   const groupStages = groups ? new GroupStageStore(pool, groups) : undefined;
   const protectedDelivery = new PilotProtectedDeliveryStore({
     ...binding,
+    accounts,
     attachments: media?.store,
-    quota: messages,
   });
   backups?.setProtectedMessages(protectedBackupCleanup(media?.store));
   registerProductAdapters({
+    accounts,
     daily,
     status,
     viewOnce,
@@ -199,9 +201,10 @@ export async function openRecoveryPilot({
     protectedDelivery,
   });
   return createOpenMlsPilot({
+    accounts,
     store,
     verify,
-    ...handleAdapters(social, verify, {
+    ...handleAdapters(social, accounts, {
       contacts,
       devices,
       quota: messages,
@@ -220,17 +223,11 @@ export async function openRecoveryPilot({
       verify,
     }),
     recoveryDirectory: { contacts, devices },
-    delivery: new PilotDeliveryStore({
-      pool,
-      contacts,
-      devices,
-      roster: store,
-    }),
     registerDevice: registerPilotDevices(binding),
     devicePool: registerPilotDevicePool(binding),
     ...(groups && groupStages
       ? {
-          groupMaterial: createGroupMaterial(groups),
+          groupMaterial: createGroupMaterial(groups, accounts),
           groupLink: createGroupLinkOperations({
             contacts,
             devices,
@@ -284,9 +281,9 @@ export async function openRecoveryPilot({
 
 function ephemeralAdapter(input: {
   link: import('./link-history.ts').LinkHistoryDependencies;
-  groups: Parameters<typeof openRecoveryPilot>[0]['groups'];
-  status: Parameters<typeof openRecoveryPilot>[0]['status'];
-  social: Parameters<typeof openRecoveryPilot>[0]['social'];
+  groups: Parameters<typeof createProtectedMessaging>[0]['groups'];
+  status: Parameters<typeof createProtectedMessaging>[0]['status'];
+  social: Parameters<typeof createProtectedMessaging>[0]['social'];
 }) {
   const { link, groups, status, social } = input;
   return createEphemeralLinkOperations({
@@ -306,10 +303,11 @@ function ephemeralAdapter(input: {
   });
 }
 function registerHandlePolicies(
+  accounts: ProtectedAccounts,
   social:
     { crypto: SocialCryptoStore; history: SocialHistoryStore } | undefined,
 ) {
-  social?.crypto.setProtectedPolicy(protectedHandlePolicy);
+  social?.crypto.setProtectedPolicy(createProtectedHandlePolicy(accounts));
   social?.history.setProtectedCleanup(cleanLinkedHandleGrants);
 }
 function handleAdapters(
@@ -321,9 +319,10 @@ function handleAdapters(
         media: SocialMediaStore;
       }
     | undefined,
-  verify: PilotSignatureVerifier,
+  accounts: ProtectedAccounts,
   link: import('./link-history.ts').LinkHistoryDependencies,
 ) {
+  const { verify } = link;
   return social
     ? {
         handleLink: createHandleLinkOperations({
@@ -333,6 +332,7 @@ function handleAdapters(
           history: social.history,
         }),
         handleConversation: createHandleConversationOperations({
+          accounts,
           social: social.dms,
           crypto: social.crypto,
           history: social.history,
@@ -348,6 +348,7 @@ function handleAdapters(
     : {};
 }
 function registerProductAdapters(input: {
+  accounts: ProtectedAccounts;
   daily: Pick<DailyStore, 'setProtectedDaily'> | undefined;
   status:
     Pick<StatusStore, 'setProtectedStatus' | 'setLinkedEphemerals'> | undefined;
@@ -361,44 +362,25 @@ function registerProductAdapters(input: {
   input.viewOnce?.setLinkedEphemerals(readLinkedEphemeral);
   input.status?.setLinkedEphemerals(readLinkedEphemeral);
   input.status?.setProtectedStatus(
-    createProtectedStatusAuthority(input.verify),
+    createProtectedStatusAuthority(input.verify, input.accounts),
   );
   input.viewOnce?.setProtectedParent({
+    allows: (account) => input.accounts.includes(account),
     exists: (client, target) =>
       input.protectedDelivery.onceParent(client, target),
   });
 }
 
 export function createOpenMlsPilot(dependencies: PilotDependencies) {
-  const { delivery } = dependencies;
   return async function operate(
     session: AccountSession,
     input: unknown,
   ): Promise<unknown> {
+    admitProtectedAccount(dependencies.accounts, session.accountId);
     const data = object(input);
     switch (data['operation']) {
       case 'bind-device':
         return bindDevice(dependencies.registerDevice, session, data);
-      case 'publish':
-        return publish(dependencies, session, data);
-      case 'delivery':
-        keys(data, ['operation', 'id', 'directory']);
-        return delivery.delivery(
-          { session, directory: fingerprint(data['directory']) },
-          uuid(data['id']),
-        );
-      case 'acknowledge':
-        keys(data, ['operation', 'id', 'directory', 'hash']);
-        await delivery.acknowledge(
-          { session, directory: fingerprint(data['directory']) },
-          uuid(data['id']),
-          fingerprint(data['hash']),
-        );
-        return { status: 'received' };
-      case 'archive':
-        requireWalletSession(session);
-        keys(data, ['operation', 'id']);
-        return delivery.archive(session.accountId, uuid(data['id']));
       case 'start-recovery':
         requireWalletSession(session);
         keys(data, ['operation']);
@@ -528,41 +510,6 @@ function bindDevice(
   return register(session, pilotDeviceBinding(data['binding']));
 }
 
-async function publish(
-  { store, delivery, verify }: PilotDependencies,
-  session: AccountSession,
-  data: Record<string, unknown>,
-): Promise<{ hash: string }> {
-  keys(data, ['operation', 'publication', 'signature']);
-  const publication = pilotPublication(data['publication']);
-  const { packet } = publication;
-  if (
-    packet.scope.senderAccount !== session.accountId ||
-    packet.scope.senderDevice !== session.deviceId
-  ) {
-    throw new AccountError(403, 'Experimental sender scope mismatch.');
-  }
-  const senderKey = await store.deviceKey(session);
-  const signature = base64(data['signature'], pilotSignatureBytes);
-  const hash = await pilotPublicationHash(publication);
-  if (
-    !verify(
-      base64(senderKey, pilotPublicKeyBytes),
-      deliveryStatement(hash),
-      signature,
-    )
-  ) {
-    throw new AccountError(403, 'Experimental delivery signature rejected.');
-  }
-  await delivery.publish({
-    authority: { session, directory: publication.senderDirectory },
-    publication,
-    hash,
-    senderKey,
-  });
-  return { hash };
-}
-
 async function enroll(
   { store, verify, recoveryDirectory }: PilotDependencies,
   session: AccountSession,
@@ -603,4 +550,3 @@ async function enroll(
   );
   return { status: 'enrolled' };
 }
-import type { Pool } from 'pg';

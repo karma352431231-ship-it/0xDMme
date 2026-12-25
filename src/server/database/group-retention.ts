@@ -333,15 +333,8 @@ export class GroupRetentionStore {
     }
   }
 
-  /** Optional encrypted protocol content registers the bounded database
-   * cleanup operation when its isolated schema is installed. */
+  /** Protected content has its own bounded cleanup in the database. */
   private async clearProtectedBatch(client: pg.PoolClient, groupId: string) {
-    const {
-      rows: [capability],
-    } = await client.query<{ available: boolean }>(
-      "SELECT to_regprocedure('hash_talk.clear_protected_group_content(uuid)') IS NOT NULL AS available",
-    );
-    if (!capability?.available) return { changed: false, pending: false };
     const {
       rows: [result],
     } = await client.query<{ changed: boolean; pending: boolean }>(

@@ -26,6 +26,25 @@ interface GlobalContext {
   fixture: Awaited<ReturnType<typeof seedStorageReservations>>;
   sources: Awaited<ReturnType<typeof globalUsageSources>>;
 }
+const protectedSources = [
+  'accounts',
+  'devices',
+  'device_bindings',
+  'archive_access',
+  'device_key_packages',
+  'deliveries',
+  'used_key_packages',
+  'handle_identities',
+  'handle_archive_access',
+  'handle_key_packages',
+  'handle_used_key_packages',
+  'ephemeral_link_grants',
+  'group_stages',
+  'group_tree_blocks',
+  'group_mls_members',
+  'group_archive_epochs',
+  'group_history_copies',
+].map((name) => `protected_${name}`);
 const engagementSources = [
   'engagement_state',
   'engagement_counts',
@@ -455,6 +474,7 @@ await test('statement global accounting preserves populated history and avoids p
             'profile_ranking_state',
             'view_once_payloads',
             'group_view_once_payloads',
+            ...protectedSources,
             'public_stickers',
             'public_sticker_packs',
             'public_sticker_pack_items',

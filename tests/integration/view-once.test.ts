@@ -344,12 +344,14 @@ await test('populated 106→109 migration preserves every prior source row, ledg
   await c.db.migrate();
   const completed = await snapshots(c);
   assert.equal(completed.bytes, beforeGroup.bytes);
-  // Later migrations add their own empty sources (115: public stickers).
+  // Later migrations add their own empty sources (115: public stickers, 118:
+  // protected messages).
   assert.deepEqual(
     completed.sources.filter(
       (x) =>
         x.name !== 'group_view_once_payloads' &&
-        !x.name.startsWith('public_sticker'),
+        !x.name.startsWith('public_sticker') &&
+        !x.name.startsWith('protected_'),
     ),
     beforeGroup.sources,
   );

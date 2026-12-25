@@ -1,5 +1,5 @@
 import { AccountError, base64, keys, object, uuid } from '../account/index.ts';
-import { canonical, digest, fingerprint } from '../devices/index.ts';
+import { canonical } from '../devices/index.ts';
 
 /** The only format accepted; its name is part of every signed scope. */
 export const pilotSuite = 'openmls-draft-0020-v1';
@@ -52,12 +52,6 @@ export interface PilotPacket {
   archive: EncodedArchive;
 }
 
-export interface PilotPublication {
-  packet: PilotPacket;
-  senderDirectory: string;
-  recipientDirectory: string;
-}
-
 export interface CapsuleReference {
   suite: PilotSuite;
   accountId: string;
@@ -100,14 +94,6 @@ export function parsePilotSuite(value: unknown): PilotSuite {
   throw new AccountError(400, 'Invalid experimental suite.');
 }
 
-function scopeFrom(input: unknown): DirectScope {
-  const { recipientDevice, ...conversation } = object(input);
-  return {
-    ...conversationScope(conversation),
-    recipientDevice: uuid(recipientDevice),
-  };
-}
-
 export function encodedBytes(
   value: unknown,
   limit: number,
@@ -147,31 +133,6 @@ export function encodedArchive(
   return { ...common, envelope: encodedBytes(archive['envelope'], 2048) };
 }
 
-export function pilotPacket(input: unknown): PilotPacket {
-  const data = object(input);
-  keys(data, ['scope', 'welcome', 'message', 'archive']);
-  const scope = scopeFrom(data['scope']);
-  return {
-    scope,
-    welcome:
-      data['welcome'] === null
-        ? null
-        : encodedBytes(data['welcome'], 48 * 1024),
-    message: encodedBytes(data['message'], 48 * 1024),
-    archive: encodedArchive(data['archive'], scope),
-  };
-}
-
-export function pilotPublication(input: unknown): PilotPublication {
-  const data = object(input);
-  keys(data, ['packet', 'senderDirectory', 'recipientDirectory']);
-  return {
-    packet: pilotPacket(data['packet']),
-    senderDirectory: fingerprint(data['senderDirectory']),
-    recipientDirectory: fingerprint(data['recipientDirectory']),
-  };
-}
-
 export function enrollmentBody(input: unknown): EnrollmentBody {
   const data = object(input);
   keys(data, ['accountId', 'capsuleId', 'challenge', 'deviceId', 'deviceKey']);
@@ -182,18 +143,6 @@ export function enrollmentBody(input: unknown): EnrollmentBody {
     deviceId: uuid(data['deviceId']),
     deviceKey: encodedBytes(data['deviceKey'], pilotPublicKeyBytes, true),
   };
-}
-
-export function deliveryStatement(hash: string): Uint8Array<ArrayBuffer> {
-  return new TextEncoder().encode(
-    canonical(['0xDMme experimental delivery v1', hash]),
-  );
-}
-
-export function pilotPublicationHash(
-  publication: PilotPublication,
-): Promise<string> {
-  return digest(canonical(publication));
 }
 
 export function recoveryStatement(

@@ -3,6 +3,8 @@ import {
   accountRecoveryRows,
   readyArchiveMaterial,
 } from './archive-material.ts';
+import { requireProtectedRecipients } from './protected-accounts.ts';
+import type { ProtectedAccounts } from './protected-accounts.ts';
 import { assertProtectedRelation } from './direct-relations.ts';
 import type { PoolClient } from 'pg';
 import { AccountError } from '../../shared/account/index.ts';
@@ -94,22 +96,26 @@ const staleArchiveAccess = () =>
   );
 
 export class PilotProtectedDeliveryStore {
+  private readonly accounts: ProtectedAccounts;
   private readonly contacts: ProtectedContacts;
   private readonly devices: Pick<DeviceStore, 'currentInTransaction'>;
   private readonly quota: Pick<MessageStore, 'assertProtectedQuota'>;
   private readonly attachments: Pick<AttachmentStore, 'admit'> | undefined;
 
   constructor({
+    accounts,
     contacts,
     devices,
     attachments,
     quota,
   }: {
+    accounts: ProtectedAccounts;
     contacts: ProtectedContacts;
     devices: Pick<DeviceStore, 'currentInTransaction'>;
     attachments?: Pick<AttachmentStore, 'admit'> | undefined;
     quota: Pick<MessageStore, 'assertProtectedQuota'>;
   }) {
+    this.accounts = accounts;
     this.contacts = contacts;
     this.devices = devices;
     this.attachments = attachments;
@@ -137,6 +143,7 @@ export class PilotProtectedDeliveryStore {
     }
   > {
     return this.contacts.withMessageConsent(authority, peer, async (client) => {
+      requireProtectedRecipients(this.accounts, [peer]);
       const { sender, recipient } = await this.directories(
         client,
         authority.session.accountId,
@@ -205,7 +212,7 @@ export class PilotProtectedDeliveryStore {
       () => Promise.resolve(peer),
       async (client) => {
         const { rows } = await client.query<{ hash: string }>(
-          `SELECT hash FROM openmls_pilot.protected_deliveries
+          `SELECT hash FROM hash_talk.protected_deliveries
            WHERE id = $1 AND sender = $2 AND recipient = $3`,
           [id, authority.session.accountId, peer],
         );
@@ -221,7 +228,7 @@ export class PilotProtectedDeliveryStore {
     directory: DirectoryEvent,
   ): Promise<ArchiveAccess[]> {
     const result = await client.query<{ record: ArchiveAccess }>(
-      `SELECT record FROM openmls_pilot.archive_access
+      `SELECT record FROM hash_talk.protected_archive_access
        WHERE account_id = $1 AND device_id = ANY($2::uuid[]) ORDER BY device_id`,
       [directory.accountId, directory.devices.map(({ id }) => id)],
     );
@@ -284,7 +291,7 @@ export class PilotProtectedDeliveryStore {
     const { rows } = await client.query<{
       recovery_proof: RecoveryCodeProof | null;
     }>(
-      'SELECT recovery_proof FROM openmls_pilot.accounts WHERE account_id=$1',
+      'SELECT recovery_proof FROM hash_talk.protected_accounts WHERE account_id=$1',
       [manifest.scope.recipientAccount],
     );
     const key = rows[0]?.recovery_proof?.reference.archiveKey;
@@ -297,7 +304,7 @@ export class PilotProtectedDeliveryStore {
     input: { id: string; hash: string; sender: string; recipient: string },
   ): Promise<boolean> {
     const found = await client.query(
-      `SELECT id FROM openmls_pilot.protected_deliveries WHERE id=$1 AND sender=$2 AND recipient=$3 AND deletion IS NULL AND copy->'manifest'->>'viewOnceHash'=$4 AND NOT EXISTS (SELECT 1 FROM hash_talk.personal_removals WHERE account_id=$3 AND kind='message' AND id=$1) FOR SHARE`,
+      `SELECT id FROM hash_talk.protected_deliveries WHERE id=$1 AND sender=$2 AND recipient=$3 AND deletion IS NULL AND copy->'manifest'->>'viewOnceHash'=$4 AND NOT EXISTS (SELECT 1 FROM hash_talk.personal_removals WHERE account_id=$3 AND kind='message' AND id=$1) FOR SHARE`,
       [input.id, input.sender, input.recipient, input.hash],
     );
     return found.rowCount === 1;
@@ -327,7 +334,7 @@ export class PilotProtectedDeliveryStore {
     input: { id: string; senderAccount: string; hash: string },
   ): Promise<boolean> {
     const result = await client.query<{ sender: string; hash: string }>(
-      'SELECT sender, hash FROM openmls_pilot.protected_deliveries WHERE id = $1',
+      'SELECT sender, hash FROM hash_talk.protected_deliveries WHERE id = $1',
       [input.id],
     );
     const row = result.rows[0];
@@ -392,7 +399,7 @@ export class PilotProtectedDeliveryStore {
   ): Promise<ProtectedOpeningManifest | undefined> {
     const { id, hash } = manifest.opening;
     const { rows } = await client.query<{ manifest: ProtectedOpeningManifest }>(
-      `SELECT copy->'manifest' AS manifest FROM openmls_pilot.protected_deliveries
+      `SELECT copy->'manifest' AS manifest FROM hash_talk.protected_deliveries
        WHERE id = $1 AND hash = $2 AND copy->'manifest'->>'version' = '2'`,
       [id, hash],
     );
@@ -441,10 +448,10 @@ export class PilotProtectedDeliveryStore {
     const liveHash = copy.live ? await digest(copy.live.message) : null;
     const result = await client.query(
       `WITH inserted AS (
-         INSERT INTO openmls_pilot.protected_deliveries (id, sender, recipient, hash, copy, live_message_hash,kind,charge,sender_charge,recipient_charge)
-         SELECT $1,$2,$3,$4,$5,$7,CASE WHEN $5::jsonb ? 'media' THEN 'attachment' WHEN $5::jsonb->'manifest'->>'bodyKind'='profile' THEN 'profile' ELSE 'text' END,c.charge,c.sender_charge,c.recipient_charge FROM openmls_pilot.direct_charges($5::jsonb,$6::jsonb,$2::uuid,$3::uuid) c ON CONFLICT DO NOTHING RETURNING id
+         INSERT INTO hash_talk.protected_deliveries (id, sender, recipient, hash, copy, live_message_hash,kind,charge,sender_charge,recipient_charge)
+         SELECT $1,$2,$3,$4,$5,$7,CASE WHEN $5::jsonb ? 'media' THEN 'attachment' WHEN $5::jsonb->'manifest'->>'bodyKind'='profile' THEN 'profile' ELSE 'text' END,c.charge,c.sender_charge,c.recipient_charge FROM hash_talk.protected_direct_charges($5::jsonb,$6::jsonb,$2::uuid,$3::uuid) c ON CONFLICT DO NOTHING RETURNING id
        )
-       INSERT INTO openmls_pilot.protected_grants (message_id, account_id, device_id, envelope)
+       INSERT INTO hash_talk.protected_grants (message_id, account_id, device_id, envelope)
        SELECT id, target.account_id, target.device_id, target.envelope FROM inserted
        CROSS JOIN jsonb_to_recordset($6) AS target (account_id uuid, device_id uuid, envelope text)`,
       [
@@ -480,8 +487,8 @@ export class PilotProtectedDeliveryStore {
       }>(
         `SELECT pending.message_id AS id, pending.sequence::text,
                 CASE WHEN message.sender = $1 THEN message.recipient ELSE message.sender END AS peer
-         FROM openmls_pilot.protected_grants AS pending
-         JOIN openmls_pilot.protected_deliveries AS message ON message.id = pending.message_id
+         FROM hash_talk.protected_grants AS pending
+         JOIN hash_talk.protected_deliveries AS message ON message.id = pending.message_id
          WHERE pending.account_id = $1 AND pending.device_id = $2
            AND NOT pending.received AND pending.sequence > $3
            AND NOT EXISTS (SELECT 1 FROM hash_talk.personal_removals AS removed
@@ -509,9 +516,7 @@ export class PilotProtectedDeliveryStore {
       if (envelope === null) throw missingDelivery();
       const result = await client.query<{
         copy: Omit<ProtectedDelivery, 'envelope'>;
-      }>('SELECT copy FROM openmls_pilot.protected_deliveries WHERE id = $1', [
-        id,
-      ]);
+      }>('SELECT copy FROM hash_talk.protected_deliveries WHERE id = $1', [id]);
       const copy = result.rows[0]?.copy;
       if (!copy) throw missingDelivery();
       const { live, ...protectedCopy } = copy;
@@ -555,12 +560,12 @@ export class PilotProtectedDeliveryStore {
           'Experimental receipt differs from its delivery.',
         );
       await client.query(
-        `UPDATE openmls_pilot.protected_grants SET received = true
+        `UPDATE hash_talk.protected_grants SET received = true
          WHERE message_id = $1 AND account_id = $2 AND device_id = $3 AND NOT received`,
         [id, accountId, deviceId],
       );
       await client.query(
-        `UPDATE openmls_pilot.protected_deliveries SET recipient_received = true
+        `UPDATE hash_talk.protected_deliveries SET recipient_received = true
          WHERE id = $1 AND recipient = $2 AND NOT recipient_received`,
         [id, accountId],
       );
@@ -579,7 +584,7 @@ export class PilotProtectedDeliveryStore {
         `SELECT sender, recipient, copy->'manifest'->'scope' AS scope, copy->'archive' AS archive,
                 copy->'media' AS media,
                 recipient_received AS received
-         FROM openmls_pilot.protected_deliveries m WHERE id = $1 AND (sender = $2 OR recipient = $2)
+         FROM hash_talk.protected_deliveries m WHERE id = $1 AND (sender = $2 OR recipient = $2)
            AND deletion IS NULL
            AND NOT EXISTS (SELECT 1 FROM hash_talk.personal_removals AS removed
                            WHERE removed.account_id = $2 AND removed.kind = 'message' AND (removed.id = $1 OR removed.id::text=m.copy->'manifest'->'relation'->>'id'))`,
@@ -619,7 +624,7 @@ export class PilotProtectedDeliveryStore {
     const peer = async (client: PoolClient) => {
       const result = await client.query<{ peer: string }>(
         `SELECT CASE WHEN sender = $2 THEN recipient ELSE sender END AS peer
-         FROM openmls_pilot.protected_deliveries WHERE id = $1 AND (sender = $2 OR recipient = $2)`,
+         FROM hash_talk.protected_deliveries WHERE id = $1 AND (sender = $2 OR recipient = $2)`,
         [id, accountId],
       );
       return result.rows[0]?.peer ?? accountId;
@@ -635,13 +640,13 @@ export class PilotProtectedDeliveryStore {
         const result = await client.query<StoredCopy>(
           `SELECT message.hash, target.envelope,
                   CASE WHEN message.recipient = $2 THEN message.recipient_received
-                    ELSE EXISTS (SELECT 1 FROM openmls_pilot.protected_grants AS receipt
+                    ELSE EXISTS (SELECT 1 FROM hash_talk.protected_grants AS receipt
                       WHERE receipt.message_id = message.id AND receipt.account_id = $2 AND receipt.received) END AS received
-           FROM openmls_pilot.protected_deliveries AS message
-           JOIN openmls_pilot.devices AS device ON device.account_id = $2 AND device.device_id = $3
-           LEFT JOIN openmls_pilot.protected_grants AS target ON target.message_id = message.id AND target.account_id = $2 AND target.device_id = $3
+           FROM hash_talk.protected_deliveries AS message
+           JOIN hash_talk.protected_devices AS device ON device.account_id = $2 AND device.device_id = $3
+           LEFT JOIN hash_talk.protected_grants AS target ON target.message_id = message.id AND target.account_id = $2 AND target.device_id = $3
            WHERE message.id = $1 AND (message.sender = $2 OR message.recipient = $2) AND message.deletion IS NULL
-             AND (target.message_id IS NOT NULL OR EXISTS (SELECT 1 FROM openmls_pilot.accounts AS account WHERE account.account_id = $2 AND account.recovery_proof IS NOT NULL))
+             AND (target.message_id IS NOT NULL OR EXISTS (SELECT 1 FROM hash_talk.protected_accounts AS account WHERE account.account_id = $2 AND account.recovery_proof IS NOT NULL))
              AND NOT EXISTS (SELECT 1 FROM hash_talk.personal_removals AS removed
                              WHERE removed.account_id = $2 AND removed.kind = 'message' AND (removed.id = $1 OR removed.id::text=message.copy->'manifest'->'relation'->>'id'))`,
           [id, accountId, deviceId],

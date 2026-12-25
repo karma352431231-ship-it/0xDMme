@@ -40,7 +40,7 @@ async function offers(
   )
     throw new AccountError(409, 'Handle key package authority changed.');
   const { rows } = await context.client.query<{ signing_key: string }>(
-    `SELECT record->'body'->>'signingKey' AS signing_key FROM openmls_pilot.handle_archive_access WHERE profile_id=$1 AND device_id=$2 FOR UPDATE`,
+    `SELECT record->'body'->>'signingKey' AS signing_key FROM hash_talk.protected_handle_archive_access WHERE profile_id=$1 AND device_id=$2 FOR UPDATE`,
     [context.actor.id, alias],
   );
   if (!rows[0])
@@ -76,12 +76,12 @@ export async function refillHandlePackages(
   const profile = context.actor.id;
   const client = context.client;
   await client.query(
-    `DELETE FROM openmls_pilot.handle_key_packages p WHERE account_id=$1 AND device_id=$2 AND (directory<>$3 OR EXISTS(SELECT 1 FROM openmls_pilot.handle_used_key_packages u WHERE u.hash=p.hash))`,
+    `DELETE FROM hash_talk.protected_handle_key_packages p WHERE account_id=$1 AND device_id=$2 AND (directory<>$3 OR EXISTS(SELECT 1 FROM hash_talk.protected_handle_used_key_packages u WHERE u.hash=p.hash))`,
     [profile, alias, head],
   );
   if (candidates.length) {
     const inserted = await client.query(
-      `INSERT INTO openmls_pilot.handle_key_packages(account_id,device_id,directory,hash,record,owner_account) SELECT $1,$2,$3,c.hash,c.record,$6 FROM jsonb_to_recordset($4::jsonb) c(hash text,record jsonb) WHERE NOT EXISTS(SELECT 1 FROM openmls_pilot.handle_used_key_packages u WHERE u.hash=c.hash) AND NOT EXISTS(SELECT 1 FROM openmls_pilot.handle_key_packages p WHERE p.hash=c.hash) ORDER BY c.hash LIMIT GREATEST(0,$5::integer-(SELECT count(*)::integer FROM openmls_pilot.handle_key_packages WHERE account_id=$1 AND device_id=$2)) ON CONFLICT DO NOTHING`,
+      `INSERT INTO hash_talk.protected_handle_key_packages(account_id,device_id,directory,hash,record,owner_account) SELECT $1,$2,$3,c.hash,c.record,$6 FROM jsonb_to_recordset($4::jsonb) c(hash text,record jsonb) WHERE NOT EXISTS(SELECT 1 FROM hash_talk.protected_handle_used_key_packages u WHERE u.hash=c.hash) AND NOT EXISTS(SELECT 1 FROM hash_talk.protected_handle_key_packages p WHERE p.hash=c.hash) ORDER BY c.hash LIMIT GREATEST(0,$5::integer-(SELECT count(*)::integer FROM hash_talk.protected_handle_key_packages WHERE account_id=$1 AND device_id=$2)) ON CONFLICT DO NOTHING`,
       [
         profile,
         alias,
@@ -94,11 +94,11 @@ export async function refillHandlePackages(
     if (inserted.rowCount) await dependencies.social.limits(context);
   }
   const active = await client.query<{ hash: string }>(
-    'SELECT hash FROM openmls_pilot.handle_key_packages WHERE account_id=$1 AND device_id=$2 ORDER BY hash',
+    'SELECT hash FROM hash_talk.protected_handle_key_packages WHERE account_id=$1 AND device_id=$2 ORDER BY hash',
     [profile, alias],
   );
   const consumed = await client.query<{ hash: string }>(
-    'SELECT hash FROM openmls_pilot.handle_used_key_packages WHERE account_id=$1 AND device_id=$2 AND hash=ANY($3::text[])',
+    'SELECT hash FROM hash_talk.protected_handle_used_key_packages WHERE account_id=$1 AND device_id=$2 AND hash=ANY($3::text[])',
     [profile, alias, known],
   );
   return {

@@ -1,4 +1,5 @@
 import type { LinkedEphemeralLookup } from './linked-ephemerals.ts';
+import type { ProtectedOnceParent } from './view-once-protected.ts';
 import { recipientGrantBundle } from '../../shared/openmls-pilot/recipient-grants.ts';
 import { createHash } from 'node:crypto';
 import type pg from 'pg';
@@ -63,6 +64,18 @@ export class GroupViewOnceStore {
   private linkedEphemerals?: LinkedEphemeralLookup;
   setLinkedEphemerals(lookup: LinkedEphemeralLookup): void {
     this.linkedEphemerals = lookup;
+  }
+  /** Absent while message protection is off: a reservation in this format could
+   * never become a message. */
+  private protectedReservations?: Pick<ProtectedOnceParent, 'allows'>;
+  setProtectedReservations(
+    reservations: Pick<ProtectedOnceParent, 'allows'>,
+  ): void {
+    this.protectedReservations = reservations;
+  }
+  private requireProtectedReservations(c: Context): void {
+    if (!this.protectedReservations?.allows(c.account))
+      throw new AccountError(404, 'Protected view-once delivery unavailable.');
   }
   private linkedGrant(c: Context, row: Payload) {
     if (row.manifest.version !== 2 || !this.linkedEphemerals)
@@ -143,6 +156,7 @@ export class GroupViewOnceStore {
   }
   private async createProtected(c: Context, input: Record<string, unknown>) {
     keys(input, ['scope', 'peer', 'manifest']);
+    this.requireProtectedReservations(c);
     await this.groups.writable(c.client, c.state.groupId);
     const manifest = protectedGroupOnceManifest(input['manifest']);
     if (manifest.senderDevice !== c.device)
@@ -162,6 +176,7 @@ export class GroupViewOnceStore {
 
   private async addProtectedGrant(c: Context, input: Record<string, unknown>) {
     keys(input, ['scope', 'peer', 'id', 'hash', 'bundle']);
+    this.requireProtectedReservations(c);
     await this.groups.writable(c.client, c.state.groupId);
     const row = await this.row(c, input);
     if (

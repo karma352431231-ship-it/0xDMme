@@ -74,7 +74,7 @@ async function currentArchive(
   scope: { groupId: string; cut: string },
 ): Promise<GroupArchiveProof | null> {
   const { rows } = await client.query<{ proof: GroupArchiveProof }>(
-    'SELECT proof FROM openmls_pilot.group_archive_epochs WHERE group_id=$1 AND cut=$2 AND ready',
+    'SELECT proof FROM hash_talk.protected_group_archive_epochs WHERE group_id=$1 AND cut=$2 AND ready',
     [scope.groupId, scope.cut],
   );
   if (!rows.length) return null;
@@ -123,7 +123,7 @@ export class GroupArchiveStore {
         await this.groups.writable(client, scope.groupId);
         await verifyCurrent(client, group, proof);
         await client.query(
-          `DELETE FROM openmls_pilot.group_archive_epochs WHERE group_id=$1 AND NOT ready
+          `DELETE FROM hash_talk.protected_group_archive_epochs WHERE group_id=$1 AND NOT ready
           AND (cut<>$2 OR expires_at<=now() OR (id<>$3 AND
             proof->'manifest'->'scope'->>'publisher'=$4 AND proof->'manifest'->'scope'->>'device'=$5))`,
           [
@@ -142,7 +142,7 @@ export class GroupArchiveStore {
         }
         if (await currentArchive(client, group, scope)) throw stale();
         const inserted = await client.query(
-          `INSERT INTO openmls_pilot.group_archive_epochs (id,group_id,cut,epoch,proof,charge)
+          `INSERT INTO hash_talk.protected_group_archive_epochs (id,group_id,cut,epoch,proof,charge)
          VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,
           [
             scope.id,
@@ -195,12 +195,12 @@ export class GroupArchiveStore {
           throw new AccountError(400, 'Protected group archive grants differ.');
         if (!row.ready) {
           await client.query(
-            `INSERT INTO openmls_pilot.group_archive_pages (archive,position,body)
+            `INSERT INTO hash_talk.protected_group_archive_pages (archive,position,body)
            VALUES($1,$2,$3) ON CONFLICT DO NOTHING`,
             [scope.id, page.position, page],
           );
           await client.query(
-            `UPDATE openmls_pilot.group_archive_epochs SET expires_at=now()+interval '30 minutes'
+            `UPDATE hash_talk.protected_group_archive_epochs SET expires_at=now()+interval '30 minutes'
            WHERE id=$1 AND expires_at<now()+interval '20 minutes'`,
             [scope.id],
           );
@@ -223,7 +223,7 @@ export class GroupArchiveStore {
             throw stale();
           await checkAllGrants(client, { group, scope, proof: row.proof });
           await client.query(
-            'UPDATE openmls_pilot.group_archive_epochs SET ready=true WHERE id=$1',
+            'UPDATE hash_talk.protected_group_archive_epochs SET ready=true WHERE id=$1',
             [scope.id],
           );
         }
@@ -253,7 +253,7 @@ export class GroupArchiveStore {
         const {
           rows: [page],
         } = await client.query<{ body: GroupArchivePage }>(
-          `SELECT body FROM openmls_pilot.group_archive_pages
+          `SELECT body FROM hash_talk.protected_group_archive_pages
          WHERE archive=$1 AND body->'grants' @> jsonb_build_array($2::jsonb) LIMIT 1`,
           [scope.id, JSON.stringify(recipient)],
         );
@@ -263,7 +263,7 @@ export class GroupArchiveStore {
             grant: unknown;
             source: ArchiveAccess;
           }>(
-            `SELECT l.record AS "grant",a.record AS source FROM openmls_pilot.group_link_grants l JOIN openmls_pilot.archive_access a ON a.account_id=l.account_id AND a.device_id=(l.record->'body'->>'sourceDevice')::uuid WHERE l.archive=$1 AND l.account_id=$2 AND l.device_id=$3`,
+            `SELECT l.record AS "grant",a.record AS source FROM hash_talk.protected_group_link_grants l JOIN hash_talk.protected_archive_access a ON a.account_id=l.account_id AND a.device_id=(l.record->'body'->>'sourceDevice')::uuid WHERE l.archive=$1 AND l.account_id=$2 AND l.device_id=$3`,
             [scope.id, account, deviceId],
           );
           if (linked.rows[0])
@@ -295,7 +295,7 @@ export class GroupArchiveStore {
       const row = await this.writer(client, authority, scope);
       if (row.ready) throw stale();
       await client.query(
-        'DELETE FROM openmls_pilot.group_archive_epochs WHERE id=$1',
+        'DELETE FROM hash_talk.protected_group_archive_epochs WHERE id=$1',
         [scope.id],
       );
       return { status: 'cancelled' };
@@ -306,7 +306,7 @@ export class GroupArchiveStore {
     const {
       rows: [row],
     } = await client.query<EpochRow>(
-      'SELECT proof,ready,epoch FROM openmls_pilot.group_archive_epochs WHERE id=$1 AND group_id=$2',
+      'SELECT proof,ready,epoch FROM hash_talk.protected_group_archive_epochs WHERE id=$1 AND group_id=$2',
       [scope.id, scope.groupId],
     );
     return row;
@@ -330,7 +330,7 @@ export class GroupArchiveStore {
 
   private async progress(client: PoolClient, id: string, ready: boolean) {
     const { rows } = await client.query<{ position: number }>(
-      'SELECT position FROM openmls_pilot.group_archive_pages WHERE archive=$1 ORDER BY position',
+      'SELECT position FROM hash_talk.protected_group_archive_pages WHERE archive=$1 ORDER BY position',
       [id],
     );
     return { id, ready, pages: rows.map(({ position }) => position) };
@@ -357,7 +357,7 @@ async function checkAllGrants(
     keyHash: string;
   }>(
     `SELECT p.position,entry->>'accountId' AS "accountId",entry->>'deviceId' AS "deviceId",entry->>'keyHash' AS "keyHash"
-     FROM openmls_pilot.group_archive_pages p CROSS JOIN LATERAL jsonb_array_elements(p.body->'grants') WITH ORDINALITY AS entries(entry,ordinal)
+     FROM hash_talk.protected_group_archive_pages p CROSS JOIN LATERAL jsonb_array_elements(p.body->'grants') WITH ORDINALITY AS entries(entry,ordinal)
      WHERE p.archive=$1 ORDER BY p.position,ordinal`,
     [scope.id],
   );

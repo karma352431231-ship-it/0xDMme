@@ -223,14 +223,14 @@ def executor_code(config, *, tooling_files=None):
                ['profile_directory', 'contact_invitations', 'post_search', 'message_sync', 'community_games',
                 'group_fences', 'share_counts', 'engagement', 'account_engagement', 'follow_notices',
                 'follow_dates', 'visitor_retention', 'view_once', 'group_chat', 'group_pins',
-                'notification_cursors', 'account_wallets', 'profile_mutes', 'public_stickers', 'post_photos', 'video_stickers']):
+                'notification_cursors', 'account_wallets', 'profile_mutes', 'public_stickers', 'post_photos', 'video_stickers', 'protected_messages']):
         names.remove('deploy_profile_directory')
     if config.get('contact_invitations') is True:
         names.append('deploy_contact_invitations')
     if any(config.get(mode) is True for mode in ['post_search', 'message_sync', 'community_games', 'group_fences',
                                                  'share_counts', 'engagement', 'account_engagement',
                                                  'follow_notices', 'follow_dates', 'visitor_retention', 'view_once', 'group_chat', 'group_pins',
-                                                 'notification_cursors', 'account_wallets', 'profile_mutes', 'public_stickers', 'post_photos', 'video_stickers']):
+                                                 'notification_cursors', 'account_wallets', 'profile_mutes', 'public_stickers', 'post_photos', 'video_stickers', 'protected_messages']):
         names.append('deploy_post_search')
     if config.get('message_sync') is True:
         names.append('deploy_message_sync')
@@ -247,7 +247,7 @@ def executor_code(config, *, tooling_files=None):
     if config.get('follow_notices') is True:
         names.append('deploy_follow_notices')
     if any(config.get(name) is True for name in ['follow_dates', 'visitor_retention', 'view_once', 'group_chat', 'group_pins',
-                                                'notification_cursors', 'account_wallets', 'profile_mutes', 'public_stickers', 'post_photos', 'video_stickers']):
+                                                'notification_cursors', 'account_wallets', 'profile_mutes', 'public_stickers', 'post_photos', 'video_stickers', 'protected_messages']):
         names.append('deploy_follow_dates')
     if config.get('visitor_retention') is True:
         names.append('deploy_visitor_retention')
@@ -259,16 +259,18 @@ def executor_code(config, *, tooling_files=None):
         names.append('deploy_group_pins')
     if config.get('notification_cursors') is True:
         names.append('deploy_notification_cursors')
-    if any(config.get(name) is True for name in ['account_wallets', 'profile_mutes', 'public_stickers', 'post_photos', 'video_stickers']):
+    if any(config.get(name) is True for name in ['account_wallets', 'profile_mutes', 'public_stickers', 'post_photos', 'video_stickers', 'protected_messages']):
         names.append('deploy_account_wallets')
-    if any(config.get(name) is True for name in ['profile_mutes', 'public_stickers', 'post_photos', 'video_stickers']):
+    if any(config.get(name) is True for name in ['profile_mutes', 'public_stickers', 'post_photos', 'video_stickers', 'protected_messages']):
         names.append('deploy_profile_mutes')
-    if any(config.get(name) is True for name in ['public_stickers', 'post_photos', 'video_stickers']):
+    if any(config.get(name) is True for name in ['public_stickers', 'post_photos', 'video_stickers', 'protected_messages']):
         names.append('deploy_public_stickers')
     if any(config.get(name) is True for name in ['post_photos', 'video_stickers']):
         names.append('deploy_post_photos')
     if config.get('video_stickers') is True:
         names.append('deploy_video_stickers')
+    if config.get('protected_messages') is True:
+        names.append('deploy_protected_messages')
     reviewed = config['files'] if tooling_files is None else tooling_files
     for name in names:
         path = ROOT / 'infra/staging' / (name + '.py')
@@ -423,6 +425,8 @@ def main():
                         help='Apply the reviewed 115→116 ten photos per post.')
     parser.add_argument('--video-stickers', action='store_true',
                         help='Apply the reviewed 116→117 video stickers.')
+    parser.add_argument('--protected-messages', action='store_true',
+                        help='Apply the reviewed 117→118 protected message storage, unused until switched on.')
     args = parser.parse_args()
     profile = os.environ.get('OXDMME_DEPLOY_TARGET_PROFILE')
     if args.published_commit is not None:
@@ -446,10 +450,13 @@ def main():
         # the owner's request; running it still needs the activation command.
         # The owner approved the 116→117 video stickers migration on
         # 26/11/2026; running it still needs the activation command.
+        # The 117→118 protected message storage review was prepared on
+        # 25/12/2026 at the owner's request; running it still needs the
+        # activation command.
         # Every other transition still needs its own review there.
         allowed = {'prepare', 'check', 'activate', 'bootstrap_check', 'account_engagement',
                    'follow_notices', 'follow_dates', 'visitor_retention', 'view_once', 'group_chat', 'group_pins',
-                   'notification_cursors', 'account_wallets', 'profile_mutes', 'public_stickers', 'post_photos', 'video_stickers'}
+                   'notification_cursors', 'account_wallets', 'profile_mutes', 'public_stickers', 'post_photos', 'video_stickers', 'protected_messages'}
         if args.published_commit:
             allowed.update({'media_worker', 'published_commit'})
         if any(value for name, value in vars(args).items() if name not in allowed):
@@ -478,6 +485,9 @@ def main():
     if args.video_stickers and any(vars(args)[name] for name in vars(args)
                                    if name not in ['video_stickers', 'check', 'activate']):
         parser.error('Video stickers require their separate --check or --activate release.')
+    if args.protected_messages and any(vars(args)[name] for name in vars(args)
+                                       if name not in ['protected_messages', 'check', 'activate']):
+        parser.error('Protected messages require their separate --check or --activate release.')
     if args.view_once and any(vars(args)[name] for name in vars(args)
                                 if name not in ['view_once', 'check', 'activate']):
         parser.error('View-once messages require their separate --check or --activate release.')
@@ -563,6 +573,8 @@ def main():
         config['post_photos'] = True
     if args.video_stickers:
         config['video_stickers'] = True
+    if args.protected_messages:
+        config['protected_messages'] = True
     if args.share_counts:
         config['share_counts'] = True
     if args.group_fences:

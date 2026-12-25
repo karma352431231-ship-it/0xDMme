@@ -118,6 +118,10 @@ export class SocialDmStore {
   maintenance<T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
     return this.contacts.withMaintenance(work);
   }
+  /** The account behind a profile, for server rules only: a peer never sees it. */
+  accountOf(context: SocialContext, profile: string): Promise<string> {
+    return this.profiles.accountFor(context.client, profile);
+  }
   async changed(
     context: SocialContext,
     profiles: string[],

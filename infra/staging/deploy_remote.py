@@ -239,6 +239,11 @@ def response_limit(path):
     # remains bounded by the existing budget for the entire extracted release.
     if re.fullmatch(r'/source-[a-f0-9]{16}\.tar\.gz', path):
         return MAX_RELEASE
+    # Only builds with message protection publish these two.
+    if path == '/openmls-pilot.wasm':
+        return 4 * 1024 * 1024
+    if re.fullmatch(r'/openmls-[a-z0-9.-]+-sources-[a-f0-9]{16}\.tar\.gz', path):
+        return MAX_RELEASE
     return 2 * 1024 * 1024
 
 
@@ -385,6 +390,7 @@ def backup_review(candidate, live):
 
 # Migration count → its reviewed transition module (review() and activate()).
 TRANSITIONS = {
+    118: 'deploy_protected_messages',
     117: 'deploy_video_stickers',
     116: 'deploy_post_photos',
     115: 'deploy_public_stickers',

@@ -66,7 +66,7 @@ export async function linkedHistoryTarget(
     device_id: string;
     record: ArchiveAccess;
   }>(
-    'SELECT device_id,record FROM openmls_pilot.archive_access WHERE account_id=$1 AND device_id=ANY($2::uuid[])',
+    'SELECT device_id,record FROM hash_talk.protected_archive_access WHERE account_id=$1 AND device_id=ANY($2::uuid[])',
     [accountId, [deviceId, device]],
   );
   const access = rows.find((row) => row.device_id === device)?.record;
@@ -100,7 +100,7 @@ async function listPage(
     envelope: string | null;
     link_proof: unknown;
   }>(
-    `SELECT m.id,m.hash,m.sequence::text,CASE WHEN m.sender=$1 THEN m.recipient ELSE m.sender END AS peer,m.sender=$1 AS own,m.recipient_received AS received,m.copy->'manifest' AS manifest,m.copy->'archive' AS archive,source.envelope,source.link_proof FROM openmls_pilot.protected_deliveries m LEFT JOIN openmls_pilot.protected_grants source ON source.message_id=m.id AND source.account_id=$1 AND source.device_id=$2 WHERE (m.sender=$1 OR m.recipient=$1) AND m.sequence>$3 AND m.deletion IS NULL AND NOT EXISTS(SELECT 1 FROM hash_talk.personal_removals r WHERE account_id=$1 AND kind='message' AND (r.id=m.id OR r.id::text=m.copy->'manifest'->'relation'->>'id')) AND NOT EXISTS(SELECT 1 FROM openmls_pilot.protected_grants g WHERE g.message_id=m.id AND g.account_id=$1 AND g.device_id=$4) ORDER BY m.sequence LIMIT 16`,
+    `SELECT m.id,m.hash,m.sequence::text,CASE WHEN m.sender=$1 THEN m.recipient ELSE m.sender END AS peer,m.sender=$1 AS own,m.recipient_received AS received,m.copy->'manifest' AS manifest,m.copy->'archive' AS archive,source.envelope,source.link_proof FROM hash_talk.protected_deliveries m LEFT JOIN hash_talk.protected_grants source ON source.message_id=m.id AND source.account_id=$1 AND source.device_id=$2 WHERE (m.sender=$1 OR m.recipient=$1) AND m.sequence>$3 AND m.deletion IS NULL AND NOT EXISTS(SELECT 1 FROM hash_talk.personal_removals r WHERE account_id=$1 AND kind='message' AND (r.id=m.id OR r.id::text=m.copy->'manifest'->'relation'->>'id')) AND NOT EXISTS(SELECT 1 FROM hash_talk.protected_grants g WHERE g.message_id=m.id AND g.account_id=$1 AND g.device_id=$4) ORDER BY m.sequence LIMIT 16`,
     [session.accountId, session.deviceId, input.after, input.device],
   );
   const peers = [...new Set(rows.map(({ peer }) => peer))];
@@ -163,7 +163,7 @@ async function writeGrant(
     recipient: string;
     received: boolean;
   }>(
-    `SELECT m.hash,m.sender,m.recipient,m.recipient_received AS received FROM openmls_pilot.protected_deliveries m WHERE m.id=$1 AND (sender=$2 OR recipient=$2) AND deletion IS NULL AND NOT EXISTS(SELECT 1 FROM hash_talk.personal_removals r WHERE account_id=$2 AND kind='message' AND (r.id=m.id OR r.id::text=m.copy->'manifest'->'relation'->>'id')) FOR UPDATE`,
+    `SELECT m.hash,m.sender,m.recipient,m.recipient_received AS received FROM hash_talk.protected_deliveries m WHERE m.id=$1 AND (sender=$2 OR recipient=$2) AND deletion IS NULL AND NOT EXISTS(SELECT 1 FROM hash_talk.personal_removals r WHERE account_id=$2 AND kind='message' AND (r.id=m.id OR r.id::text=m.copy->'manifest'->'relation'->>'id')) FOR UPDATE`,
     [body.message, session.accountId],
   );
   const row = rows[0];
@@ -181,12 +181,12 @@ async function writeGrant(
     throw new AccountError(423, 'Linked history delivery suspended.');
   const proof = JSON.stringify({ body, signature });
   const inserted = await client.query<{ charge: number }>(
-    `INSERT INTO openmls_pilot.protected_grants(message_id,account_id,device_id,envelope,link_proof) VALUES($1,$2,$3,$4,$5::jsonb) ON CONFLICT DO NOTHING RETURNING octet_length(link_proof::text)+octet_length(envelope)+256 AS charge`,
+    `INSERT INTO hash_talk.protected_grants(message_id,account_id,device_id,envelope,link_proof) VALUES($1,$2,$3,$4,$5::jsonb) ON CONFLICT DO NOTHING RETURNING octet_length(link_proof::text)+octet_length(envelope)+256 AS charge`,
     [body.message, body.accountId, body.targetDevice, envelope, proof],
   );
   if (!inserted.rowCount) return false;
   await client.query(
-    `UPDATE openmls_pilot.protected_deliveries SET charge=charge+$3,sender_charge=sender_charge+CASE WHEN sender=$2 THEN $3 ELSE 0 END,recipient_charge=recipient_charge+CASE WHEN recipient=$2 THEN $3 ELSE 0 END WHERE id=$1`,
+    `UPDATE hash_talk.protected_deliveries SET charge=charge+$3,sender_charge=sender_charge+CASE WHEN sender=$2 THEN $3 ELSE 0 END,recipient_charge=recipient_charge+CASE WHEN recipient=$2 THEN $3 ELSE 0 END WHERE id=$1`,
     [body.message, body.accountId, inserted.rows[0]!.charge],
   );
   return true;
@@ -205,7 +205,7 @@ async function publishGrants(
         sender: string;
         recipient: string;
       }>(
-        'SELECT sender,recipient FROM openmls_pilot.protected_deliveries WHERE id=ANY($1::uuid[]) AND (sender=$2 OR recipient=$2)',
+        'SELECT sender,recipient FROM hash_talk.protected_deliveries WHERE id=ANY($1::uuid[]) AND (sender=$2 OR recipient=$2)',
         [grants.map(({ body }) => body.message), account],
       );
       return rows.flatMap(({ sender, recipient }) => [sender, recipient]);

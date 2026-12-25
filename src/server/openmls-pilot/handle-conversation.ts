@@ -47,6 +47,8 @@ import type {
 } from '../database/index.ts';
 import { privateRecovery } from './handle-identity.ts';
 import { refillHandlePackages } from './handle-packages.ts';
+import { requireProtectedRecipients } from './protected-accounts.ts';
+import type { ProtectedAccounts } from './protected-accounts.ts';
 import {
   availableLivePackages,
   claimLivePackages,
@@ -54,6 +56,7 @@ import {
 import { verifyProtectedPayload } from './protected-delivery.ts';
 
 interface HandleDependencies {
+  accounts: ProtectedAccounts;
   social: SocialDmStore;
   crypto: SocialCryptoStore;
   history: Pick<SocialHistoryStore, 'owned' | 'received'>;
@@ -76,7 +79,7 @@ function cursor(input: unknown): string | null {
  * key opens the same message on the others later. */
 async function activeAccess(client: PoolClient, directory: DirectoryEvent) {
   const { rows } = await client.query<{ record: ArchiveAccess }>(
-    'SELECT record FROM openmls_pilot.handle_archive_access WHERE profile_id=$1 AND device_id=ANY($2::uuid[]) ORDER BY device_id',
+    'SELECT record FROM hash_talk.protected_handle_archive_access WHERE profile_id=$1 AND device_id=ANY($2::uuid[]) ORDER BY device_id',
     [directory.accountId, directory.devices.map(({ id }) => id)],
   );
   return rows.map(({ record }) => record);
@@ -88,7 +91,7 @@ async function participant(
 ) {
   const directory = await dependencies.crypto.ready(context, profile);
   const { rows } = await context.client.query<{ proof: RecoveryCodeProof }>(
-    "SELECT record->'proof' AS proof FROM openmls_pilot.handle_identities WHERE profile_id=$1",
+    "SELECT record->'proof' AS proof FROM hash_talk.protected_handle_identities WHERE profile_id=$1",
     [profile],
   );
   if (!rows[0]) throw stale();
@@ -116,6 +119,9 @@ async function material(
   peer: string,
 ) {
   await dependencies.social.requireConversation(context, peer);
+  requireProtectedRecipients(dependencies.accounts, [
+    await dependencies.social.accountOf(context, peer),
+  ]);
   const sender = await participant(dependencies, context, context.actor.id);
   const recipient = await participant(dependencies, context, peer);
   const packages = await availableLivePackages(context.client, {
@@ -354,7 +360,7 @@ async function thread(
     handle_link: unknown;
     link_source: ArchiveAccess | null;
   }>(
-    `WITH candidates AS (SELECT m.* FROM hash_talk.social_messages m WHERE ((m.sender=$1 AND m.recipient=$2) OR (m.sender=$2 AND m.recipient=$1)) AND m.body->>'version'='2' AND ($3::bigint IS NULL OR m.sequence<$3) AND ($4::uuid IS NULL OR m.id=$4) AND NOT EXISTS(SELECT 1 FROM hash_talk.personal_removals r WHERE account_id=$5 AND kind='dm-message' AND (r.id=m.id OR r.id::text=m.body->'relation'->>'id')) AND ($7 OR EXISTS(SELECT 1 FROM hash_talk.social_receipts r WHERE message_id=m.id AND profile_id=$1 AND device_id=$6 AND received)) ORDER BY m.sequence DESC LIMIT 17), bounded AS (SELECT *,sum(charge) OVER(ORDER BY sequence DESC) AS total,row_number() OVER(ORDER BY sequence DESC) AS position FROM candidates) SELECT m.body,m.sequence::text,a.record AS sender_access,l.record AS handle_link,source.record AS link_source,EXISTS(SELECT 1 FROM hash_talk.social_receipts r WHERE message_id=m.id AND profile_id=$1 AND device_id=$6 AND received) AS received,EXISTS(SELECT 1 FROM hash_talk.social_receipts r WHERE message_id=m.id AND profile_id=m.recipient AND received) AS recipient_received FROM bounded m JOIN openmls_pilot.handle_archive_access a ON a.profile_id=m.sender AND a.device_id=(m.body->>'deviceId')::uuid LEFT JOIN openmls_pilot.handle_link_grants l ON l.message_id=m.id AND l.profile_id=$1 AND l.device_id=$8 LEFT JOIN openmls_pilot.handle_archive_access source ON source.profile_id=$1 AND source.device_id=(l.record->'body'->>'sourceDevice')::uuid WHERE m.position<=16 AND (m.total<=8000000 OR m.position=1) ORDER BY m.sequence DESC LIMIT 16`,
+    `WITH candidates AS (SELECT m.* FROM hash_talk.social_messages m WHERE ((m.sender=$1 AND m.recipient=$2) OR (m.sender=$2 AND m.recipient=$1)) AND m.body->>'version'='2' AND ($3::bigint IS NULL OR m.sequence<$3) AND ($4::uuid IS NULL OR m.id=$4) AND NOT EXISTS(SELECT 1 FROM hash_talk.personal_removals r WHERE account_id=$5 AND kind='dm-message' AND (r.id=m.id OR r.id::text=m.body->'relation'->>'id')) AND ($7 OR EXISTS(SELECT 1 FROM hash_talk.social_receipts r WHERE message_id=m.id AND profile_id=$1 AND device_id=$6 AND received)) ORDER BY m.sequence DESC LIMIT 17), bounded AS (SELECT *,sum(charge) OVER(ORDER BY sequence DESC) AS total,row_number() OVER(ORDER BY sequence DESC) AS position FROM candidates) SELECT m.body,m.sequence::text,a.record AS sender_access,l.record AS handle_link,source.record AS link_source,EXISTS(SELECT 1 FROM hash_talk.social_receipts r WHERE message_id=m.id AND profile_id=$1 AND device_id=$6 AND received) AS received,EXISTS(SELECT 1 FROM hash_talk.social_receipts r WHERE message_id=m.id AND profile_id=m.recipient AND received) AS recipient_received FROM bounded m JOIN hash_talk.protected_handle_archive_access a ON a.profile_id=m.sender AND a.device_id=(m.body->>'deviceId')::uuid LEFT JOIN hash_talk.protected_handle_link_grants l ON l.message_id=m.id AND l.profile_id=$1 AND l.device_id=$8 LEFT JOIN hash_talk.protected_handle_archive_access source ON source.profile_id=$1 AND source.device_id=(l.record->'body'->>'sourceDevice')::uuid WHERE m.position<=16 AND (m.total<=8000000 OR m.position=1) ORDER BY m.sequence DESC LIMIT 16`,
     [profile, peer, before, message, account, device, allowed, alias],
   );
   const items = rows.map((row) => {

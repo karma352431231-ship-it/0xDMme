@@ -24,9 +24,9 @@ async function requireProtectedReference(input: {
   const { accountId, deviceId } = authority.session;
   await contacts.withMessageRead(authority, async (client) => {
     const result = await client.query(
-      `SELECT 1 FROM openmls_pilot.protected_deliveries AS messages
+      `SELECT 1 FROM hash_talk.protected_deliveries AS messages
        WHERE messages.id = $1 AND (messages.sender = $2 OR messages.recipient = $2)
-         AND EXISTS (SELECT 1 FROM openmls_pilot.devices
+         AND EXISTS (SELECT 1 FROM hash_talk.protected_devices
                      WHERE account_id = $2 AND device_id = $3)
          AND EXISTS (SELECT 1 FROM jsonb_array_elements(messages.copy->'media'->'refs') AS refs
                      WHERE refs.value->>'id' = $4)`,

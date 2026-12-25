@@ -16,6 +16,8 @@ import type {
 import type { GroupStore } from '../database/index.ts';
 import { availableLivePackages } from './live-package-store.ts';
 import { GroupMembershipStore } from './group-membership-store.ts';
+import { requireProtectedRecipients } from './protected-accounts.ts';
+import type { ProtectedAccounts } from './protected-accounts.ts';
 
 const stale = () =>
   new AccountError(
@@ -65,13 +67,13 @@ async function accessPage(
 ) {
   const pageSize = groupPilotMaterialPageSize;
   const { rows } = await client.query<{ record: ArchiveAccess }>(
-    `SELECT a.record FROM openmls_pilot.archive_access a
+    `SELECT a.record FROM hash_talk.protected_archive_access a
      JOIN hash_talk.device_directories d ON d.account_id = a.account_id
      WHERE a.account_id = ANY($1::uuid[])
        AND d.event->'devices' @> jsonb_build_array(jsonb_build_object('id', a.device_id::text))
        AND ($2::uuid IS NULL OR (a.account_id, a.device_id) > ($2, $3::uuid))
        AND ($5::uuid IS NULL OR NOT EXISTS (
-         SELECT 1 FROM openmls_pilot.group_mls_members m
+         SELECT 1 FROM hash_talk.protected_group_mls_members m
          WHERE m.group_id=$5 AND (m.account_id,m.device_id)=(a.account_id,a.device_id)
            AND m.removed_sequence IS NULL
        ))
@@ -93,7 +95,10 @@ async function accessPage(
   return { access, next };
 }
 
-export function createGroupMaterial(groups: GroupAuthority) {
+export function createGroupMaterial(
+  groups: GroupAuthority,
+  accounts: ProtectedAccounts,
+) {
   const membership = new GroupMembershipStore();
   return async (session: AccountSession, data: Record<string, unknown>) => {
     const excludeAdmitted = data['excludeAdmitted'] === true;
@@ -122,6 +127,10 @@ export function createGroupMaterial(groups: GroupAuthority) {
       authority,
       scope,
       async (client, state) => {
+        requireProtectedRecipients(
+          accounts,
+          state.members.map(({ accountId }) => accountId),
+        );
         const audience = await groupAudience(client, state, scope.head);
         if (expected && expected !== audience.cut) throw stale();
         const heads = new Map(

@@ -13,7 +13,7 @@ export async function assertProtectedRelation(
   if (!relation) return;
   assertActionShape(manifest);
   const { rows } = await client.query<RelationTarget>(
-    `SELECT sender,recipient,hash,kind,copy->'manifest' ? 'relation' AS relation,copy->'manifest' ? 'viewOnceHash' AS "viewOnce" FROM openmls_pilot.protected_deliveries WHERE id=$1 AND deletion IS NULL
+    `SELECT sender,recipient,hash,kind,copy->'manifest' ? 'relation' AS relation,copy->'manifest' ? 'viewOnceHash' AS "viewOnce" FROM hash_talk.protected_deliveries WHERE id=$1 AND deletion IS NULL
   UNION ALL SELECT sender,recipient,hash,kind,relation IS NOT NULL AS relation,body ? 'viewOnce' AS "viewOnce" FROM hash_talk.message_packets WHERE id=$1 AND body IS NOT NULL`,
     [relation.id],
   );
@@ -38,7 +38,7 @@ export async function assertProtectedRelation(
       'Original message removed from the personal vault.',
     );
   const count = await client.query<{ count: number }>(
-    `SELECT ((SELECT count(*) FROM openmls_pilot.protected_deliveries WHERE copy->'manifest' ? 'relation' AND copy->'manifest'->'relation'->>'id'=$1)+(SELECT count(*) FROM hash_talk.message_packets WHERE relation->>'id'=$1))::integer AS count`,
+    `SELECT ((SELECT count(*) FROM hash_talk.protected_deliveries WHERE copy->'manifest' ? 'relation' AND copy->'manifest'->'relation'->>'id'=$1)+(SELECT count(*) FROM hash_talk.message_packets WHERE relation->>'id'=$1))::integer AS count`,
     [relation.id],
   );
   if ((count.rows[0]?.count ?? 0) >= 64)

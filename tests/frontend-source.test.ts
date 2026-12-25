@@ -177,17 +177,12 @@ await test('only the isolated recovery build has a larger bounded OpenMLS asset 
     await writeFile(join(temporary, name), Buffer.alloc(3 * 1024 * 1024));
   const root = pathToFileURL(temporary + '/');
   await writeFile(join(temporary, 'assets.json'), JSON.stringify(manifest));
-  await assert.rejects(loadWebAssets(root), /Asset exceeds the limit/u);
-  const options = { recoveryCodeTest: true };
-  assert.equal((await loadWebAssets(root, options)).size, manifest.length);
+  assert.equal((await loadWebAssets(root)).size, manifest.length);
   await writeFile(
     join(temporary, approved[0]!),
     Buffer.alloc(4 * 1024 * 1024 + 1),
   );
-  await assert.rejects(
-    loadWebAssets(root, options),
-    /Asset exceeds the limit/u,
-  );
+  await assert.rejects(loadWebAssets(root), /Asset exceeds the limit/u);
   await writeFile(join(temporary, approved[0]!), Buffer.alloc(3 * 1024 * 1024));
   await writeFile(
     join(temporary, 'oversized.js'),
@@ -195,8 +190,5 @@ await test('only the isolated recovery build has a larger bounded OpenMLS asset 
   );
   manifest.push({ path: '/oversized.js', type: 'text/javascript' });
   await writeFile(join(temporary, 'assets.json'), JSON.stringify(manifest));
-  await assert.rejects(
-    loadWebAssets(root, options),
-    /Asset exceeds the limit/u,
-  );
+  await assert.rejects(loadWebAssets(root), /Asset exceeds the limit/u);
 });

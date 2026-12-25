@@ -8,6 +8,8 @@ import type {
 } from '../../shared/status/index.ts';
 
 export interface ProtectedStatusAuthority {
+  /** Whether this author publishes only protected stories. */
+  appliesTo(author: string): boolean;
   /** The contacts who can receive a protected story. */
   reachable(client: PoolClient, accounts: string[]): Promise<Set<string>>;
   material(client: PoolClient, accounts: string[]): Promise<unknown[]>;

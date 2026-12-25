@@ -18,6 +18,7 @@ import {
   accountsWithRecovery,
   readyArchiveMaterial,
 } from './archive-material.ts';
+import type { ProtectedAccounts } from './protected-accounts.ts';
 
 const stale = () =>
   new AccountError(
@@ -31,7 +32,7 @@ async function publisher(
   input: { author: string; deviceId: string },
 ): Promise<ArchiveAccess> {
   const { rows } = await client.query<{ record: unknown }>(
-    'SELECT record FROM openmls_pilot.archive_access WHERE account_id=$1 AND device_id=$2',
+    'SELECT record FROM hash_talk.protected_archive_access WHERE account_id=$1 AND device_id=$2',
     [input.author, input.deviceId],
   );
   if (!rows[0]) throw stale();
@@ -74,9 +75,15 @@ async function validateRecipient(
 }
 export function createProtectedStatusAuthority(
   verify: PilotSignatureVerifier,
+  accounts: ProtectedAccounts,
 ): ProtectedStatusAuthority {
   return {
-    reachable: accountsWithRecovery,
+    appliesTo: (author) => accounts.includes(author),
+    reachable: (client, contacts) =>
+      accountsWithRecovery(
+        client,
+        contacts.filter((contact) => accounts.includes(contact)),
+      ),
     material: readyArchiveMaterial,
     publisher,
     async verifyPacket(client, packet) {

@@ -64,7 +64,9 @@ export class MessageStore {
   private readonly allocations: MessageAllocations | undefined;
   private readonly removals: MessageRemovalAllocations | undefined;
   private readonly opening: MessageOpening;
-  private protectedAdmission: () => Promise<void> = () => Promise.resolve();
+  /** Lets a protected format close this one for the accounts that use it. */
+  private protectedAdmission: (sender: string) => Promise<void> = () =>
+    Promise.resolve();
   setProtectedAdmission(
     admission: NonNullable<MessageStore['protectedAdmission']>,
   ): void {
@@ -155,7 +157,7 @@ export class MessageStore {
             );
           return { status: 'accepted', hash };
         }
-        await this.protectedAdmission();
+        await this.protectedAdmission(packet.sender);
         await this.assertRelation(client, packet);
         await attachViewOncePayload(client, packet, 'private');
         const events = await this.currentDirectories(client, packet);

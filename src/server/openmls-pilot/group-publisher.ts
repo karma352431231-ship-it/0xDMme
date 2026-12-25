@@ -11,7 +11,7 @@ export async function groupPublisherAccess(
   device: ArchiveDevice,
 ): Promise<ArchiveAccess> {
   const { rows } = await client.query<{ record: ArchiveAccess }>(
-    'SELECT record FROM openmls_pilot.archive_access WHERE account_id=$1 AND device_id=$2',
+    'SELECT record FROM hash_talk.protected_archive_access WHERE account_id=$1 AND device_id=$2',
     [device.accountId, device.deviceId],
   );
   if (!rows[0])

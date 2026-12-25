@@ -6,9 +6,8 @@ import type {
   MessageStore,
 } from '../database/index.ts';
 import { accountsWithRecovery } from './archive-material.ts';
-
-const required = (message: string) => () =>
-  Promise.reject(new AccountError(409, message));
+import { requireProtectedRecipients } from './protected-accounts.ts';
+import type { ProtectedAccounts } from './protected-accounts.ts';
 
 /** An account without a code has no key to receive anything, so it stays out
  * of the group instead of holding back everyone in it. */
@@ -27,19 +26,31 @@ async function requireRecovery(
   );
 }
 
-/** While protection is on, new private and group content uses only the protected
- * formats, and only accounts with a recovery code enter a group. Accepted
- * content is unchanged. */
-export function requireProtectedAdmission(stores: {
-  messages: Pick<MessageStore, 'setProtectedAdmission'>;
-  groupMessages?: Pick<GroupMessageStore, 'setProtectedAdmission'> | undefined;
-  groups?: Pick<GroupStore, 'setMemberAdmission'> | undefined;
-}): void {
+/** New private and group content from a protected account uses only the
+ * protected formats, and only accounts with a recovery code enter a group
+ * through it. Accepted content is unchanged. */
+export function requireProtectedAdmission(
+  accounts: ProtectedAccounts,
+  stores: {
+    messages: Pick<MessageStore, 'setProtectedAdmission'>;
+    groupMessages?:
+      Pick<GroupMessageStore, 'setProtectedAdmission'> | undefined;
+    groups?: Pick<GroupStore, 'setMemberAdmission'> | undefined;
+  },
+): void {
+  const required = (message: string) => (sender: string) =>
+    accounts.includes(sender)
+      ? Promise.reject(new AccountError(409, message))
+      : Promise.resolve();
   stores.messages.setProtectedAdmission(
     required('Protected private messaging is required.'),
   );
   stores.groupMessages?.setProtectedAdmission(
     required('Protected group messaging is required.'),
   );
-  stores.groups?.setMemberAdmission(requireRecovery);
+  stores.groups?.setMemberAdmission(async (client, actor, entering) => {
+    if (!accounts.includes(actor)) return;
+    requireProtectedRecipients(accounts, entering);
+    await requireRecovery(client, actor, entering);
+  });
 }

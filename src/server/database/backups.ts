@@ -199,13 +199,10 @@ export class BackupStore {
         account,
         items.filter((item) => item.kind === 'message').map((item) => item.id),
       )) ?? new Set<string>();
-    // Pilot content is only enabled for the isolated local database. The
-    // native volume allocation plan has no protected rows in its SQL contract.
-    if (ids.size && (this.removals || this.cleanup))
-      throw new AccountError(
-        503,
-        'Protected cleanup is unavailable in this storage mode.',
-      );
+    // The prepared plans measure only the earlier formats. A selection with
+    // protected messages takes the measured route of each item instead, and the
+    // caller checks the volume before accepting the result.
+    if (ids.size) return ids;
     if (items.every((item) => item.kind === 'message'))
       await this.removals?.clean(c, {
         accountId: account,

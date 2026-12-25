@@ -134,7 +134,18 @@ import type {
 } from '../../src/shared/groups/index.ts';
 import { ContactService } from '../../src/server/contacts/index.ts';
 import { DeviceService } from '../../src/server/devices/index.ts';
-import { openRecoveryPilot } from '../../src/server/openmls-pilot/index.ts';
+import {
+  createProtectedMessaging,
+  everyAccount,
+} from '../../src/server/openmls-pilot/index.ts';
+import {
+  deliveryStatement,
+  LabRoster,
+  openLabDelivery,
+  pilotPacket,
+  pilotPublicationHash,
+} from './openmls-lab-delivery.ts';
+import type { PilotPublication } from './openmls-lab-delivery.ts';
 import { PilotStore } from '../../src/server/openmls-pilot/store.ts';
 import type { StoredCapsule } from '../../src/server/openmls-pilot/store.ts';
 import { recoveryCodeStatement } from '../../src/shared/openmls-pilot/recovery-code.ts';
@@ -173,9 +184,6 @@ import {
   verify,
 } from '../../src/shared/devices/index.ts';
 import {
-  deliveryStatement,
-  pilotPacket,
-  pilotPublicationHash,
   pilotPath,
   pilotLargePath,
   pilotBodyLimit,
@@ -186,7 +194,6 @@ import type {
   ConversationScope,
   EncodedArchive,
   PilotPacket,
-  PilotPublication,
 } from '../../src/shared/openmls-pilot/index.ts';
 import {
   protectedDelivery,
@@ -524,7 +531,7 @@ function encodedCapsule(capsule: RecoveryCapsule): StoredCapsule {
 }
 
 async function provision(
-  store: PilotStore,
+  store: LabRoster,
   owner: Actor,
   credential: Uint8Array<ArrayBuffer>,
 ) {
@@ -1010,7 +1017,7 @@ type RecoverBoth = (
 
 async function exercise(
   origin: string,
-  store: PilotStore,
+  store: LabRoster,
   recoverBoth: RecoverBoth,
 ): Promise<void> {
   const credential = crypto.getRandomValues(new Uint8Array(32));
@@ -1107,7 +1114,7 @@ async function withPilotHttp(
     operate,
   }: {
     database: Database;
-    operate: Awaited<ReturnType<typeof openRecoveryPilot>>;
+    operate: ReturnType<typeof createProtectedMessaging>;
   },
   run: (origin: string) => Promise<void>,
 ): Promise<void> {
@@ -1261,7 +1268,7 @@ async function applicationBrowser(
       });
       const { rows } = await pool.query<{ version: string | null }>(
         `SELECT copy->'manifest'->>'version' AS version
-         FROM openmls_pilot.protected_deliveries
+         FROM hash_talk.protected_deliveries
          WHERE (sender = $1 AND recipient = $2) OR (sender = $2 AND recipient = $1)
          ORDER BY sequence`,
         [alice.session.accountId, bob.session.accountId],
@@ -1274,7 +1281,7 @@ async function applicationBrowser(
       assert.equal(rows.length, 15);
       assert.equal(rows[0]?.version, '2');
       const collected = await pool.query<{ collected: boolean }>(
-        `SELECT m.copy='{}'::jsonb AND m.charge=512 AND m.sender_charge=0 AND m.recipient_charge=0 AND NOT EXISTS(SELECT 1 FROM openmls_pilot.protected_grants g WHERE g.message_id=m.id) AS collected FROM openmls_pilot.protected_deliveries m WHERE m.sender=$1 AND m.recipient=$2 AND m.deletion->'payload' ? 'backup'`,
+        `SELECT m.copy='{}'::jsonb AND m.charge=512 AND m.sender_charge=0 AND m.recipient_charge=0 AND NOT EXISTS(SELECT 1 FROM hash_talk.protected_grants g WHERE g.message_id=m.id) AS collected FROM hash_talk.protected_deliveries m WHERE m.sender=$1 AND m.recipient=$2 AND m.deletion->'payload' ? 'backup'`,
         [bob.session.accountId, alice.session.accountId],
       );
       assert.deepEqual(collected.rows, [{ collected: true }]);
@@ -1419,7 +1426,7 @@ async function verifyNativeGroupIndex(
   const {
     rows: [stored],
   } = await pool.query<{ proof: unknown }>(
-    'SELECT proof FROM openmls_pilot.group_history_copies WHERE id=$1 AND ready',
+    'SELECT proof FROM hash_talk.protected_group_history_copies WHERE id=$1 AND ready',
     [own.id],
   );
   assert.ok(stored);
@@ -1452,8 +1459,8 @@ async function verifyNativeGroupIndex(
   const {
     rows: [deleted],
   } = await pool.query<{ proof: unknown; charge: number; parts: number }>(
-    `SELECT proof,charge::integer,(SELECT count(*)::integer FROM openmls_pilot.group_history_parts WHERE copy=$1) AS parts
-     FROM openmls_pilot.group_history_copies WHERE id=$1`,
+    `SELECT proof,charge::integer,(SELECT count(*)::integer FROM hash_talk.protected_group_history_parts WHERE copy=$1) AS parts
+     FROM hash_talk.protected_group_history_copies WHERE id=$1`,
     [own.id],
   );
   assert.deepEqual(deleted, { proof: null, charge: 512, parts: 0 });
@@ -2254,11 +2261,11 @@ async function groupLedger(pool: pg.Pool, groupId: string) {
   }>(
     `SELECT q.text_bytes::text AS text,t.text_bytes::text AS total,
        (SELECT used_bytes::text FROM hash_talk.content_usage WHERE singleton) AS global,
-       ((SELECT coalesce(sum(charge),0) FROM openmls_pilot.group_stages WHERE group_id=$1)
-         +(SELECT coalesce(sum(charge),0) FROM openmls_pilot.group_tree_blocks WHERE group_id=$1)
-         +(SELECT coalesce(sum(charge),0) FROM openmls_pilot.group_archive_epochs WHERE group_id=$1)
-         +(SELECT coalesce(sum(charge),0) FROM openmls_pilot.group_history_copies WHERE group_id=$1)
-         +(SELECT coalesce(sum(charge),0) FROM openmls_pilot.group_mls_members WHERE group_id=$1))::text AS stored
+       ((SELECT coalesce(sum(charge),0) FROM hash_talk.protected_group_stages WHERE group_id=$1)
+         +(SELECT coalesce(sum(charge),0) FROM hash_talk.protected_group_tree_blocks WHERE group_id=$1)
+         +(SELECT coalesce(sum(charge),0) FROM hash_talk.protected_group_archive_epochs WHERE group_id=$1)
+         +(SELECT coalesce(sum(charge),0) FROM hash_talk.protected_group_history_copies WHERE group_id=$1)
+         +(SELECT coalesce(sum(charge),0) FROM hash_talk.protected_group_mls_members WHERE group_id=$1))::text AS stored
      FROM hash_talk.group_quota_usage q JOIN hash_talk.group_quota_totals t USING(group_id)
      WHERE q.group_id=$1`,
     [groupId],
@@ -2353,7 +2360,7 @@ async function checkReusableTreeReservation(input: {
   const {
     rows: [row],
   } = await pool.query<{ charge: string }>(
-    'SELECT charge::text FROM openmls_pilot.group_stages WHERE id=$1',
+    'SELECT charge::text FROM hash_talk.protected_group_stages WHERE id=$1',
     [reserved.id],
   );
   assert.ok(row);
@@ -2405,7 +2412,7 @@ async function checkAbandonedTreeReservation(input: {
     payload: encode(payload),
   });
   await pool.query(
-    "UPDATE openmls_pilot.group_stages SET expires_at=now()-interval '1 second' WHERE id=$1",
+    "UPDATE hash_talk.protected_group_stages SET expires_at=now()-interval '1 second' WHERE id=$1",
     [abandoned.id],
   );
   const replacement = await prepareGroupStage({
@@ -5670,8 +5677,9 @@ async function runHttpRegression(): Promise<void> {
       objects,
       chatFileLimit,
     );
-    const store = new PilotStore(pool);
-    const operate = await openRecoveryPilot({
+    const store = new LabRoster(pool);
+    const product = createProtectedMessaging({
+      accounts: everyAccount,
       pool,
       contacts: database.contacts,
       devices: database.devices,
@@ -5691,6 +5699,14 @@ async function runHttpRegression(): Promise<void> {
       },
       media: { store: database.attachments, objects },
     });
+    const operate = await openLabDelivery({
+      pool,
+      contacts: database.contacts,
+      devices: database.devices,
+      roster: store,
+      verify: runtime.verify_identity_signature,
+      operate: product,
+    });
     const services = { database, operate };
     // The separate recovery fixture represents a later sign-in window.
     await withPilotHttp(services, (origin) =>
@@ -5705,7 +5721,7 @@ async function runHttpRegression(): Promise<void> {
     );
     await withPilotHttp(services, exerciseRecoveryCodeChanges);
     const { rows } = await pool.query<{ count: number }>(
-      'SELECT count(*)::integer AS count FROM openmls_pilot.deliveries',
+      'SELECT count(*)::integer AS count FROM openmls_lab.deliveries',
     );
     assert.equal(rows[0]?.count, 2);
     const { rows: counters } = await pool.query<{
@@ -5714,10 +5730,10 @@ async function runHttpRegression(): Promise<void> {
       key_packages: number;
       used_packages: number;
     }>(
-      `SELECT (SELECT count(*)::integer FROM openmls_pilot.protected_deliveries) AS messages,
-              (SELECT count(*)::integer FROM openmls_pilot.protected_grants) AS grants,
-              (SELECT count(*)::integer FROM openmls_pilot.device_bindings) AS key_packages,
-              (SELECT count(*)::integer FROM openmls_pilot.used_key_packages) AS used_packages`,
+      `SELECT (SELECT count(*)::integer FROM hash_talk.protected_deliveries) AS messages,
+              (SELECT count(*)::integer FROM hash_talk.protected_grants) AS grants,
+              (SELECT count(*)::integer FROM hash_talk.protected_device_bindings) AS key_packages,
+              (SELECT count(*)::integer FROM hash_talk.protected_used_key_packages) AS used_packages`,
     );
     assert.deepEqual(counters[0], {
       messages: 8,

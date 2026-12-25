@@ -92,11 +92,14 @@ export class ViewOnceStore {
   }
   setProtectedParent(parent: ProtectedOnceParent): void {
     this.protectedParent = parent;
+    this.groups?.setProtectedReservations(parent);
   }
   setGroups(groups: GroupViewOnceStore): void {
     this.groups = groups;
     if (this.linkedEphemerals)
       groups.setLinkedEphemerals(this.linkedEphemerals);
+    if (this.protectedParent)
+      groups.setProtectedReservations(this.protectedParent);
   }
   private readonly contacts: ContactStore;
   private readonly social: SocialDmStore;
@@ -188,7 +191,7 @@ export class ViewOnceStore {
     input: Record<string, unknown>,
   ) {
     keys(input, ['scope', 'peer', 'manifest']);
-    if (!this.protectedParent)
+    if (!this.protectedParent?.allows(context.account))
       throw new AccountError(404, 'Protected view-once delivery unavailable.');
     const manifest = protectedDirectOnceManifest(input['manifest']);
     return this.createPayload(

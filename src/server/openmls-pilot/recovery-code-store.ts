@@ -12,7 +12,7 @@ export async function currentRecoveryCode(
   accountId: string,
 ): Promise<EncodedRecoveryCapsule | null> {
   const result = await client.query<{ capsule: EncodedRecoveryCapsule }>(
-    'SELECT capsule FROM openmls_pilot.accounts WHERE account_id = $1',
+    'SELECT capsule FROM hash_talk.protected_accounts WHERE account_id = $1',
     [accountId],
   );
   return result.rows[0]?.capsule ?? null;
@@ -52,14 +52,14 @@ export async function saveRecoveryCode(
   if (current) {
     if (canonical(current) === canonical(capsule)) {
       const result = await client.query(
-        'UPDATE openmls_pilot.accounts SET recovery_proof = $2 WHERE account_id = $1 AND recovery_proof IS NULL',
+        'UPDATE hash_talk.protected_accounts SET recovery_proof = $2 WHERE account_id = $1 AND recovery_proof IS NULL',
         [accountId, proof],
       );
       return !!result.rowCount;
     }
     checkReplacement(current, update);
     await client.query(
-      'UPDATE openmls_pilot.accounts SET capsule = $2, recovery_proof = $3 WHERE account_id = $1',
+      'UPDATE hash_talk.protected_accounts SET capsule = $2, recovery_proof = $3 WHERE account_id = $1',
       [accountId, capsule, proof],
     );
     return true;
@@ -67,7 +67,7 @@ export async function saveRecoveryCode(
   if (previous !== null)
     throw new AccountError(409, 'There is no recovery code to replace.');
   await client.query(
-    'INSERT INTO openmls_pilot.accounts (account_id, capsule, recovery_proof) VALUES ($1, $2, $3)',
+    'INSERT INTO hash_talk.protected_accounts (account_id, capsule, recovery_proof) VALUES ($1, $2, $3)',
     [accountId, capsule, proof],
   );
   return true;

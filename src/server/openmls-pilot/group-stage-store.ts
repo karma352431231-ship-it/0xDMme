@@ -95,7 +95,7 @@ function stageRef(row: StageRow, part: PartScope): AttachmentRef {
   return ref;
 }
 
-/** The isolated pilot owns its opaque partial objects and its publication log. */
+/** Owns the opaque partial objects of a group publication until it is accepted. */
 export class GroupStageStore {
   private readonly pool: Pick<Pool, 'query'>;
   private readonly groups: Pick<
@@ -159,7 +159,7 @@ export class GroupStageStore {
     } = await client.query<PreviousStage>(
       `SELECT id, sequence::text, proof->'manifest'->>'mlsId' AS mls,
          proof->'manifest'->>'version' AS version, proof->'manifest'->>'cut' AS cut
-       FROM openmls_pilot.group_stages WHERE group_id=$1 AND ready ORDER BY group_stages.sequence DESC LIMIT 1`,
+       FROM hash_talk.protected_group_stages WHERE group_id=$1 AND ready ORDER BY protected_group_stages.sequence DESC LIMIT 1`,
       [manifest.groupId],
     );
     if (!follows(manifest, previous)) throw stale();
@@ -179,7 +179,7 @@ export class GroupStageStore {
     manifest: GroupStageProof['manifest'],
   ) {
     const discarded = await client.query(
-      `DELETE FROM openmls_pilot.group_stages WHERE group_id=$1 AND NOT ready
+      `DELETE FROM hash_talk.protected_group_stages WHERE group_id=$1 AND NOT ready
        AND (expires_at<=now() OR proof->'manifest'->>'head' <> $2
             OR proof->'manifest'->>'cut' <> $3)`,
       [manifest.groupId, manifest.head, manifest.cut],
@@ -190,7 +190,7 @@ export class GroupStageStore {
 
   private async keepPending(client: PoolClient, id: string) {
     await client.query(
-      `UPDATE openmls_pilot.group_stages SET expires_at=now()+interval '30 minutes'
+      `UPDATE hash_talk.protected_group_stages SET expires_at=now()+interval '30 minutes'
        WHERE id=$1 AND NOT ready AND expires_at < now()+interval '20 minutes'`,
       [id],
     );
@@ -204,7 +204,7 @@ export class GroupStageStore {
     const { groupId, sequence } = proof.manifest;
     const { bytes, charge } = groupStageAccounting(proof);
     const inserted = await client.query(
-      `INSERT INTO openmls_pilot.group_stages (id, group_id, sequence, epoch, bytes, charge, proof)
+      `INSERT INTO hash_talk.protected_group_stages (id, group_id, sequence, epoch, bytes, charge, proof)
        VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
       [id, groupId, sequence, epoch, bytes, charge, proof],
     );
@@ -238,7 +238,7 @@ export class GroupStageStore {
       await verifyAttachmentPart(ref, input.index, bytes);
       if (!row.ready) {
         await client.query(
-          `INSERT INTO openmls_pilot.group_stage_parts (stage,name,position,payload)
+          `INSERT INTO hash_talk.protected_group_stage_parts (stage,name,position,payload)
            VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
           [input.id, input.name, input.index, Buffer.from(bytes)],
         );
@@ -278,7 +278,7 @@ export class GroupStageStore {
             await this.groups.assertGroupControlCapacity(client, scope.groupId);
           }
           await client.query(
-            'UPDATE openmls_pilot.group_stages SET ready=true,live_ready=$2 WHERE id=$1',
+            'UPDATE hash_talk.protected_group_stages SET ready=true,live_ready=$2 WHERE id=$1',
             [scope.id, liveReady],
           );
         }
@@ -305,8 +305,8 @@ export class GroupStageStore {
       live_ready: boolean;
       proof: GroupStageProof;
     }>(
-      `SELECT id,live_ready,proof FROM openmls_pilot.group_stages
-       WHERE group_id=$1 AND ready ORDER BY group_stages.sequence DESC LIMIT 1`,
+      `SELECT id,live_ready,proof FROM hash_talk.protected_group_stages
+       WHERE group_id=$1 AND ready ORDER BY protected_group_stages.sequence DESC LIMIT 1`,
       [input.groupId],
     );
     const manifest = row?.proof.manifest;
@@ -357,7 +357,7 @@ export class GroupStageStore {
         position: number;
         payload: Buffer;
       }>(
-        `SELECT position,payload FROM openmls_pilot.group_stage_parts
+        `SELECT position,payload FROM hash_talk.protected_group_stage_parts
          WHERE stage=$1 AND name=$2 AND position >= $3 ORDER BY position LIMIT $4`,
         [id, name, position, limit],
       );
@@ -427,15 +427,15 @@ export class GroupStageStore {
         if (!member || group.kind === 'delete') throw unavailable();
         if (anchor !== undefined && after > 0) {
           const match = await client.query(
-            'SELECT 1 FROM openmls_pilot.group_stages WHERE group_id=$1 AND ready AND epoch>=$2 AND sequence=$3 AND id=$4',
+            'SELECT 1 FROM hash_talk.protected_group_stages WHERE group_id=$1 AND ready AND epoch>=$2 AND sequence=$3 AND id=$4',
             [scope.groupId, member.joined, after, anchor],
           );
           if (!match.rowCount) return { items: [], next: null, reset: true };
         }
         const { rows } = await client.query<{ id: string; sequence: string }>(
-          `SELECT id,sequence::text FROM openmls_pilot.group_stages
+          `SELECT id,sequence::text FROM hash_talk.protected_group_stages
          WHERE group_id=$1 AND ready AND epoch >= $2 AND sequence > $3
-         ORDER BY group_stages.sequence LIMIT $4`,
+         ORDER BY protected_group_stages.sequence LIMIT $4`,
           [scope.groupId, member.joined, after, size + 1],
         );
         const items = rows
@@ -457,9 +457,10 @@ export class GroupStageStore {
           409,
           'A published group stage cannot be cancelled.',
         );
-      await client.query('DELETE FROM openmls_pilot.group_stages WHERE id=$1', [
-        scope.id,
-      ]);
+      await client.query(
+        'DELETE FROM hash_talk.protected_group_stages WHERE id=$1',
+        [scope.id],
+      );
       await this.trees.discardOrphans(client, scope.groupId);
       return { status: 'cancelled' };
     });
@@ -486,7 +487,7 @@ export class GroupStageStore {
         const {
           rows: [part],
         } = await client.query<{ payload: Buffer }>(
-          'SELECT payload FROM openmls_pilot.group_stage_parts WHERE stage=$1 AND name=$2 AND position=$3',
+          'SELECT payload FROM hash_talk.protected_group_stage_parts WHERE stage=$1 AND name=$2 AND position=$3',
           [input.id, input.name, input.index],
         );
         if (!part) throw unavailable();
@@ -499,7 +500,7 @@ export class GroupStageStore {
     const {
       rows: [row],
     } = await client.query<StageRow>(
-      'SELECT epoch,ready,proof FROM openmls_pilot.group_stages WHERE id=$1 AND group_id=$2',
+      'SELECT epoch,ready,proof FROM hash_talk.protected_group_stages WHERE id=$1 AND group_id=$2',
       [scope.id, scope.groupId],
     );
     return row;
@@ -552,7 +553,7 @@ export class GroupStageStore {
       positions: number[];
     }>(
       `SELECT name,array_agg(position ORDER BY position) AS positions
-       FROM openmls_pilot.group_stage_parts WHERE stage=$1 GROUP BY name`,
+       FROM hash_talk.protected_group_stage_parts WHERE stage=$1 GROUP BY name`,
       [id],
     );
     return {

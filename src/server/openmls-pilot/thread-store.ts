@@ -49,7 +49,7 @@ export function readProtectedThread(
     () => Promise.resolve(peer),
     async (client) => {
       const entitled = await client.query(
-        'SELECT 1 FROM openmls_pilot.devices WHERE account_id = $1 AND device_id = $2',
+        'SELECT 1 FROM hash_talk.protected_devices WHERE account_id = $1 AND device_id = $2',
         [accountId, deviceId],
       );
       if (!entitled.rowCount)
@@ -61,10 +61,10 @@ export function readProtectedThread(
       );
       const { rows } = await client.query<ThreadRow>(
         `WITH eligible AS NOT MATERIALIZED (
-           SELECT m.* FROM openmls_pilot.protected_deliveries m
+           SELECT m.* FROM hash_talk.protected_deliveries m
            WHERE ((m.sender=$1 AND m.recipient=$3) OR (m.sender=$3 AND m.recipient=$1))
              AND m.deletion IS NULL
-             AND ($7::uuid IS NOT NULL OR CASE WHEN $8 THEN m.id=(SELECT latest.id FROM openmls_pilot.protected_deliveries latest WHERE latest.sender=$3 AND latest.recipient=$1 AND latest.kind='profile' ORDER BY latest.sequence DESC LIMIT 1) ELSE m.kind<>'profile' END)
+             AND ($7::uuid IS NOT NULL OR CASE WHEN $8 THEN m.id=(SELECT latest.id FROM hash_talk.protected_deliveries latest WHERE latest.sender=$3 AND latest.recipient=$1 AND latest.kind='profile' ORDER BY latest.sequence DESC LIMIT 1) ELSE m.kind<>'profile' END)
              AND NOT EXISTS (SELECT 1 FROM hash_talk.personal_removals removed
                WHERE removed.account_id=$1 AND removed.kind='message'
                AND (removed.id=m.id OR removed.id::text=m.copy->'manifest'->'relation'->>'id'))
@@ -86,11 +86,11 @@ export function readProtectedThread(
          SELECT m.sequence::text, m.accepted_at, page.id IS NOT NULL AS page_member,
            m.copy->'manifest' AS manifest, m.copy->'archive' AS archive, m.copy->>'signature' AS signature, m.copy->'media' AS media, m.copy->'body' AS body, (SELECT count(*)::integer FROM candidates) AS candidate_count,
            sender.record AS sender_access, target.envelope,target.link_proof,source.record AS link_source, COALESCE(target.received,m.recipient=$1 AND m.recipient_received) AS received,m.recipient_received
-         FROM selected JOIN openmls_pilot.protected_deliveries m ON m.id=selected.id
+         FROM selected JOIN hash_talk.protected_deliveries m ON m.id=selected.id
          LEFT JOIN page ON page.id=m.id
-         JOIN openmls_pilot.archive_access sender ON sender.account_id=m.sender AND sender.device_id=(m.copy->'manifest'->'scope'->>'senderDevice')::uuid
-         LEFT JOIN openmls_pilot.protected_grants target ON target.message_id=m.id AND target.account_id=$1 AND target.device_id=$2
-         LEFT JOIN openmls_pilot.archive_access source ON source.account_id=$1 AND source.device_id=(target.link_proof->'body'->>'sourceDevice')::uuid
+         JOIN hash_talk.protected_archive_access sender ON sender.account_id=m.sender AND sender.device_id=(m.copy->'manifest'->'scope'->>'senderDevice')::uuid
+         LEFT JOIN hash_talk.protected_grants target ON target.message_id=m.id AND target.account_id=$1 AND target.device_id=$2
+         LEFT JOIN hash_talk.protected_archive_access source ON source.account_id=$1 AND source.device_id=(target.link_proof->'body'->>'sourceDevice')::uuid
          ORDER BY m.sequence DESC`,
         [
           accountId,

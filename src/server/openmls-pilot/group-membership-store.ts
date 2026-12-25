@@ -26,7 +26,7 @@ function keyHash(value: string): string {
 async function currentMembers(client: PoolClient, groupId: string) {
   const { rows } = await client.query<GroupMlsMember>(
     `SELECT account_id AS "accountId",device_id AS "deviceId",key_hash AS "keyHash"
-     FROM openmls_pilot.group_mls_members WHERE group_id=$1 AND removed_sequence IS NULL`,
+     FROM hash_talk.protected_group_mls_members WHERE group_id=$1 AND removed_sequence IS NULL`,
     [groupId],
   );
   return new Map(rows.map((member) => [archiveDeviceId(member), member]));
@@ -40,8 +40,8 @@ async function authorizedMembers(client: PoolClient, group: GroupEvent) {
   }>(
     `SELECT d.account_id AS "accountId",device->>'id' AS "deviceId",p.signing_key AS "signingKey"
      FROM hash_talk.device_directories d CROSS JOIN LATERAL jsonb_array_elements(d.event->'devices') AS entries(device)
-     JOIN openmls_pilot.devices p ON p.account_id=d.account_id AND p.device_id=(device->>'id')::uuid
-     JOIN openmls_pilot.archive_access a ON (a.account_id,a.device_id)=(p.account_id,p.device_id)
+     JOIN hash_talk.protected_devices p ON p.account_id=d.account_id AND p.device_id=(device->>'id')::uuid
+     JOIN hash_talk.protected_archive_access a ON (a.account_id,a.device_id)=(p.account_id,p.device_id)
      WHERE d.account_id=ANY($1::uuid[])`,
     [group.members.map(({ accountId }) => accountId)],
   );
@@ -61,8 +61,8 @@ async function checkPackages(client: PoolClient, stage: SignedStage) {
     `SELECT b.account_id AS "accountId",b.device_id AS "deviceId",
        b.record->'body'->>'signingKey' AS "signingKey", b.record->'body'->>'keyPackage' AS "keyPackage"
      FROM jsonb_to_recordset($1::jsonb) AS wanted("accountId" uuid,"deviceId" uuid,"packageHash" text)
-     JOIN openmls_pilot.device_package_offers b ON (b.account_id,b.device_id,b.hash)=(wanted."accountId",wanted."deviceId",wanted."packageHash")
-     JOIN openmls_pilot.archive_access a ON (a.account_id,a.device_id)=(b.account_id,b.device_id)
+     JOIN hash_talk.protected_device_package_offers b ON (b.account_id,b.device_id,b.hash)=(wanted."accountId",wanted."deviceId",wanted."packageHash")
+     JOIN hash_talk.protected_archive_access a ON (a.account_id,a.device_id)=(b.account_id,b.device_id)
      JOIN hash_talk.device_directories d ON d.account_id=b.account_id
      WHERE d.head=b.directory
        AND a.record->'body'->>'signingKey'=b.record->'body'->>'signingKey'`,
@@ -79,7 +79,7 @@ async function checkPackages(client: PoolClient, stage: SignedStage) {
       throw stale();
   }
   const { rowCount } = await client.query(
-    'SELECT hash FROM openmls_pilot.used_key_packages WHERE hash=ANY($1::text[])',
+    'SELECT hash FROM hash_talk.protected_used_key_packages WHERE hash=ANY($1::text[])',
     [additions.map(({ packageHash }) => packageHash)],
   );
   if (rowCount) throw stale();
@@ -167,7 +167,7 @@ export class GroupMembershipStore {
     const liveReady = await this.validate(client, group, stage);
     const packages = stage.change.additions;
     const claimed = await client.query(
-      `INSERT INTO openmls_pilot.used_key_packages(hash,group_stage,account_id,device_id)
+      `INSERT INTO hash_talk.protected_used_key_packages(hash,group_stage,account_id,device_id)
        SELECT "packageHash",$1,"accountId","deviceId"
        FROM jsonb_to_recordset($2::jsonb) AS offered("packageHash" text,"accountId" uuid,"deviceId" uuid) ON CONFLICT DO NOTHING`,
       [id, JSON.stringify(packages)],
@@ -175,7 +175,7 @@ export class GroupMembershipStore {
     if (claimed.rowCount !== packages.length) throw stale();
     if (stage.change.host && stage.sequence > 1)
       await client.query(
-        'UPDATE openmls_pilot.group_mls_members SET removed_sequence=$2 WHERE group_id=$1 AND removed_sequence IS NULL',
+        'UPDATE hash_talk.protected_group_mls_members SET removed_sequence=$2 WHERE group_id=$1 AND removed_sequence IS NULL',
         [stage.groupId, stage.sequence],
       );
     const joined = [
@@ -183,13 +183,13 @@ export class GroupMembershipStore {
       ...stage.change.additions,
     ];
     await client.query(
-      `INSERT INTO openmls_pilot.group_mls_members(group_id,account_id,device_id,key_hash,joined_stage,joined_sequence)
+      `INSERT INTO hash_talk.protected_group_mls_members(group_id,account_id,device_id,key_hash,joined_stage,joined_sequence)
        SELECT $1,"accountId","deviceId","keyHash",$2,$3
        FROM jsonb_to_recordset($4::jsonb) AS m("accountId" uuid,"deviceId" uuid,"keyHash" text)`,
       [stage.groupId, id, stage.sequence, JSON.stringify(joined)],
     );
     await client.query(
-      `UPDATE openmls_pilot.group_mls_members m SET removed_sequence=$2
+      `UPDATE hash_talk.protected_group_mls_members m SET removed_sequence=$2
        FROM jsonb_to_recordset($3::jsonb) AS r("deviceId" uuid)
        WHERE m.group_id=$1 AND m.device_id=r."deviceId" AND m.removed_sequence IS NULL`,
       [stage.groupId, stage.sequence, JSON.stringify(stage.change.removals)],
@@ -207,8 +207,8 @@ export class GroupMembershipStore {
       version: string;
     }>(
       `SELECT id,sequence::text,proof->'manifest'->>'mlsId' AS "mlsId",
-       proof->'manifest'->>'version' AS version FROM openmls_pilot.group_stages
-       WHERE group_id=$1 AND ready ORDER BY group_stages.sequence DESC LIMIT 1`,
+       proof->'manifest'->>'version' AS version FROM hash_talk.protected_group_stages
+       WHERE group_id=$1 AND ready ORDER BY protected_group_stages.sequence DESC LIMIT 1`,
       [group.groupId],
     );
     if (!latest) return null;
@@ -234,7 +234,7 @@ export class GroupMembershipStore {
     device: ArchiveDevice,
   ): Promise<boolean> {
     const { rowCount } = await client.query(
-      `SELECT 1 FROM openmls_pilot.group_mls_members
+      `SELECT 1 FROM hash_talk.protected_group_mls_members
        WHERE group_id=$1 AND account_id=$2 AND device_id=$3 AND removed_sequence IS NULL`,
       [groupId, device.accountId, device.deviceId],
     );
@@ -249,8 +249,8 @@ export class GroupMembershipStore {
       GroupMlsMember & { signingKey: string; access: ArchiveAccess }
     >(
       `SELECT m.account_id AS "accountId",m.device_id AS "deviceId",m.key_hash AS "keyHash",d.signing_key AS "signingKey",a.record AS access
-       FROM openmls_pilot.group_mls_members m JOIN openmls_pilot.devices d USING(account_id,device_id)
-       JOIN openmls_pilot.archive_access a USING(account_id,device_id)
+       FROM hash_talk.protected_group_mls_members m JOIN hash_talk.protected_devices d USING(account_id,device_id)
+       JOIN hash_talk.protected_archive_access a USING(account_id,device_id)
        WHERE m.group_id=$1 AND m.joined_sequence<=$2 AND (m.removed_sequence IS NULL OR m.removed_sequence>$2)
        AND ($3::uuid IS NULL OR (m.account_id,m.device_id)>($3,$4::uuid))
        ORDER BY m.account_id,m.device_id LIMIT 65`,

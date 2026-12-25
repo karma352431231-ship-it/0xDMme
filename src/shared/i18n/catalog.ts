@@ -30,6 +30,14 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Protected handle messaging is required.',
     '公开身份消息必须使用受保护的格式。',
   ],
+  'Message protection is not available for this account yet.': [
+    'Message protection is not available for this account yet.',
+    '此账户暂时还不能使用消息保护。',
+  ],
+  'Someone in this conversation cannot receive protected messages yet.': [
+    'Someone in this conversation cannot receive protected messages yet.',
+    '此对话中有人暂时还不能接收受保护的消息。',
+  ],
   'This person still needs to save their recovery code.': [
     'This person still needs to save their recovery code.',
     '对方还需要保存恢复码。',

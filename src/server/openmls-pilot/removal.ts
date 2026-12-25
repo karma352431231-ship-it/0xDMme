@@ -30,7 +30,7 @@ export async function discardProtectedCopies(
     once: boolean;
   }>(
     `SELECT hash, deletion IS NOT NULL AS removed, copy ? 'media' AS media, copy->'manifest' ? 'viewOnceHash' AS once
-     FROM openmls_pilot.protected_deliveries
+     FROM hash_talk.protected_deliveries
      WHERE id=$1 AND sender=$2 AND recipient=$3 FOR UPDATE`,
     [id, sender, recipient],
   );
@@ -50,9 +50,9 @@ export async function discardProtectedCopies(
   }
   if (row.once) await removeProtectedDirectOnce(client, target);
   await client.query(
-    `WITH removed AS (UPDATE openmls_pilot.protected_deliveries SET copy='{}'::jsonb, deletion=$2,charge=512,sender_charge=0,recipient_charge=0
+    `WITH removed AS (UPDATE hash_talk.protected_deliveries SET copy='{}'::jsonb, deletion=$2,charge=512,sender_charge=0,recipient_charge=0
      WHERE id=$1 OR (copy->'manifest' ? 'relation' AND copy->'manifest'->'relation'->>'id'=$1::text) RETURNING id)
-     DELETE FROM openmls_pilot.protected_grants WHERE message_id IN (SELECT id FROM removed)`,
+     DELETE FROM hash_talk.protected_grants WHERE message_id IN (SELECT id FROM removed)`,
     [id, proof],
   );
   return true;
@@ -79,7 +79,7 @@ export function createProtectedRemoval({
       { session, directory: proof.directory },
       async (client) => {
         const { rows } = await client.query<{ recipient: string }>(
-          'SELECT recipient FROM openmls_pilot.protected_deliveries WHERE id=$1 AND sender=$2',
+          'SELECT recipient FROM hash_talk.protected_deliveries WHERE id=$1 AND sender=$2',
           [id, sender],
         );
         if (!rows[0]) throw new AccountError(404, 'Own message unavailable.');

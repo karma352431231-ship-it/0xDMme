@@ -51,17 +51,16 @@ try {
       'Temporary mobile setup requires a dedicated test database.',
     );
   const mobile = await readMobileWebConfiguration();
-  const assets = await loadWebAssets(undefined, {
-    recoveryCodeTest: process.env['OPENMLS_RECOVERY_TEST'] === '1',
-  });
+  const assets = await loadWebAssets();
   const approvalDocument = assets.get('/wallet.html')?.content;
   const recoveryDocument = assets.get('/recovery.html')?.content;
   if (!recoveryDocument) throw new Error('Recovery document missing.');
   if (!approvalDocument) throw new Error('Approval document missing.');
   const moderation = await readPoseModerationConfiguration(process.env);
+  const capacity = await createRuntimeContentCapacity(config.contentCapacity);
   database = new Database(
     config.databaseUrl,
-    await createRuntimeContentCapacity(config.contentCapacity),
+    capacity,
     moderation?.acceptedModels ?? [],
   );
   if (!automaticPublicModeration)
@@ -72,6 +71,7 @@ try {
   recoveryLab = await openMobileRecoveryLab({
     enabled: process.env['OPENMLS_RECOVERY_TEST'] === '1',
     connectionString: config.databaseUrl,
+    capacity,
     database,
     objects,
   });

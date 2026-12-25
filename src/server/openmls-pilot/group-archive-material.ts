@@ -79,7 +79,7 @@ export async function expectedGroupArchiveGrants(
   }>(
     `SELECT d.account_id AS "accountId",device->>'id' AS "deviceId",a.record->'body'->>'archiveKey' AS "archiveKey"
      FROM hash_talk.device_directories d CROSS JOIN LATERAL jsonb_array_elements(d.event->'devices') AS entries(device)
-     JOIN openmls_pilot.archive_access a
+     JOIN hash_talk.protected_archive_access a
        ON a.account_id=d.account_id AND a.device_id=(device->>'id')::uuid
      WHERE d.account_id=ANY($1::uuid[])`,
     [accounts],
@@ -110,7 +110,7 @@ export async function groupArchiveGrantCount(
   } = await client.query<{ devices: number }>(
     `SELECT count(*)::integer AS devices
      FROM hash_talk.device_directories d CROSS JOIN LATERAL jsonb_array_elements(d.event->'devices') AS entries(device)
-     JOIN openmls_pilot.archive_access a
+     JOIN hash_talk.protected_archive_access a
        ON a.account_id=d.account_id AND a.device_id=(device->>'id')::uuid
      WHERE d.account_id=ANY($1::uuid[])`,
     [accounts],

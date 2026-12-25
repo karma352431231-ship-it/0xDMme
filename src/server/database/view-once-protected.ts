@@ -15,6 +15,8 @@ const stale = () =>
 
 type Query = Pick<PoolClient, 'query'>;
 export interface ProtectedOnceParent {
+  /** Whether this account may reserve a protected view-once item. */
+  allows(account: string): boolean;
   exists(
     client: Query,
     input: { id: string; hash: string; sender: string; recipient: string },

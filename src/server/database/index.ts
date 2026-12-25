@@ -117,6 +117,7 @@ import { GroupStore } from './groups.ts';
 import { GroupMessageStore } from './group-messages.ts';
 import { GroupMediaStore } from './group-media.ts';
 import { GroupRetentionStore } from './group-retention.ts';
+import { ProtectedGroupDraftStore } from './protected-group-drafts.ts';
 import { StatusStore } from './status.ts';
 import { StatusMediaStore } from './status-media.ts';
 export type { StatusStore, StatusRow } from './status.ts';
@@ -256,6 +257,7 @@ const migrations = [
   '115-public-stickers.sql',
   '116-post-photos-ten.sql',
   '117-video-stickers.sql',
+  '118-protected-messages.sql',
 ];
 
 export interface MaintenanceSnapshot {
@@ -320,6 +322,7 @@ export class Database {
   readonly groupMessages: GroupMessageStore;
   readonly groupMedia: GroupMediaStore;
   readonly groupRetention: GroupRetentionStore;
+  readonly protectedGroupDrafts: ProtectedGroupDraftStore;
   readonly statuses: StatusStore;
   readonly statusMedia: StatusMediaStore;
   readonly representatives: RepresentativeStore;
@@ -559,6 +562,10 @@ export class Database {
       this.admission,
       this.groups,
       contentCapacity,
+    );
+    this.protectedGroupDrafts = new ProtectedGroupDraftStore(
+      this.pool,
+      this.groups,
     );
     this.groupMessages = new GroupMessageStore(this.contacts, this.groups, {
       devices: this.devices,

@@ -47,7 +47,7 @@ export const readLinkedEphemeral: LinkedEphemeralLookup = async (
     record: LinkedEphemeralGrant;
     source: ArchiveAccess;
   }>(
-    `SELECT e.record,coalesce(a.record,h.record) AS source FROM openmls_pilot.ephemeral_link_grants e LEFT JOIN openmls_pilot.archive_access a ON e.kind<>'public-once' AND a.account_id=e.account_id AND a.device_id=(e.record->'body'->>'sourceDevice')::uuid LEFT JOIN openmls_pilot.handle_archive_access h ON e.kind='public-once' AND h.profile_id=(e.record->'body'->>'accountId')::uuid AND h.device_id=(e.record->'body'->>'sourceDevice')::uuid WHERE e.kind=$1 AND e.id=$2 AND e.account_id=$3 AND e.device_id=$4`,
+    `SELECT e.record,coalesce(a.record,h.record) AS source FROM hash_talk.protected_ephemeral_link_grants e LEFT JOIN hash_talk.protected_archive_access a ON e.kind<>'public-once' AND a.account_id=e.account_id AND a.device_id=(e.record->'body'->>'sourceDevice')::uuid LEFT JOIN hash_talk.protected_handle_archive_access h ON e.kind='public-once' AND h.profile_id=(e.record->'body'->>'accountId')::uuid AND h.device_id=(e.record->'body'->>'sourceDevice')::uuid WHERE e.kind=$1 AND e.id=$2 AND e.account_id=$3 AND e.device_id=$4`,
     [kind, id, accountId, deviceId],
   );
   return rows[0]?.source
@@ -71,9 +71,9 @@ interface Subject {
 }
 const unavailable = () =>
   new AccountError(404, 'Linked ephemeral delivery unavailable.');
-const directOnceSql = `SELECT v.id,v.hash,v.header AS subject,v.header->'bundle' AS bundle,v.sender AS peer FROM hash_talk.view_once_payloads v WHERE v.scope=$4 AND v.recipient=$1 AND v.attached AND v.ready AND v.consumed_at IS NULL AND v.header->>'version'='2' AND (v.scope='private' AND EXISTS(SELECT 1 FROM openmls_pilot.protected_deliveries m WHERE m.id=v.id AND m.deletion IS NULL AND m.copy->'manifest'->>'viewOnceHash'=v.hash) OR v.scope='public' AND EXISTS(SELECT 1 FROM hash_talk.social_messages m WHERE m.id=v.id AND m.body->>'version'='2' AND m.body->'viewOnce'->>'hash'=v.hash)) AND ($2::uuid IS NULL OR v.id>$2) AND NOT EXISTS(SELECT 1 FROM openmls_pilot.ephemeral_link_grants e WHERE e.kind=$5 AND e.id=v.id AND e.account_id=$1 AND e.device_id=$3) ORDER BY v.id LIMIT 8`;
-const groupOnceSql = `SELECT v.id,v.hash,v.manifest AS subject,d.key AS bundle,v.sender AS peer,g.event AS "group",v.epoch FROM hash_talk.group_view_once_deliveries d JOIN hash_talk.group_view_once_payloads v ON v.id=d.message_id JOIN hash_talk.groups g ON g.id=v.group_id WHERE d.account_id=$1 AND d.consumed_at IS NULL AND d.key IS NOT NULL AND v.attached AND v.ready AND v.manifest->>'version'='2' AND EXISTS(SELECT 1 FROM hash_talk.group_packets m WHERE m.id=v.id AND m.group_id=v.group_id AND m.body->'viewOnce'->>'hash'=v.hash) AND NOT g.deleted AND ($2::uuid IS NULL OR v.id>$2) AND NOT EXISTS(SELECT 1 FROM openmls_pilot.ephemeral_link_grants e WHERE e.kind='group-once' AND e.id=v.id AND e.account_id=$1 AND e.device_id=$3) ORDER BY v.id LIMIT 8`;
-const statusSql = `SELECT r.status_id AS id,r.hash,r.envelope AS subject,r.envelope->'recipient'->'grants' AS bundle,p.author AS peer FROM hash_talk.status_recipients r JOIN hash_talk.status_posts p ON p.id=r.status_id WHERE r.account_id=$1 AND p.state='published' AND p.expires_at>now() AND r.envelope->>'version'='2' AND ($2::uuid IS NULL OR p.id>$2) AND NOT EXISTS(SELECT 1 FROM openmls_pilot.ephemeral_link_grants e WHERE e.kind='status' AND e.id=p.id AND e.account_id=$1 AND e.device_id=$3) ORDER BY p.id LIMIT 8`;
+const directOnceSql = `SELECT v.id,v.hash,v.header AS subject,v.header->'bundle' AS bundle,v.sender AS peer FROM hash_talk.view_once_payloads v WHERE v.scope=$4 AND v.recipient=$1 AND v.attached AND v.ready AND v.consumed_at IS NULL AND v.header->>'version'='2' AND (v.scope='private' AND EXISTS(SELECT 1 FROM hash_talk.protected_deliveries m WHERE m.id=v.id AND m.deletion IS NULL AND m.copy->'manifest'->>'viewOnceHash'=v.hash) OR v.scope='public' AND EXISTS(SELECT 1 FROM hash_talk.social_messages m WHERE m.id=v.id AND m.body->>'version'='2' AND m.body->'viewOnce'->>'hash'=v.hash)) AND ($2::uuid IS NULL OR v.id>$2) AND NOT EXISTS(SELECT 1 FROM hash_talk.protected_ephemeral_link_grants e WHERE e.kind=$5 AND e.id=v.id AND e.account_id=$1 AND e.device_id=$3) ORDER BY v.id LIMIT 8`;
+const groupOnceSql = `SELECT v.id,v.hash,v.manifest AS subject,d.key AS bundle,v.sender AS peer,g.event AS "group",v.epoch FROM hash_talk.group_view_once_deliveries d JOIN hash_talk.group_view_once_payloads v ON v.id=d.message_id JOIN hash_talk.groups g ON g.id=v.group_id WHERE d.account_id=$1 AND d.consumed_at IS NULL AND d.key IS NOT NULL AND v.attached AND v.ready AND v.manifest->>'version'='2' AND EXISTS(SELECT 1 FROM hash_talk.group_packets m WHERE m.id=v.id AND m.group_id=v.group_id AND m.body->'viewOnce'->>'hash'=v.hash) AND NOT g.deleted AND ($2::uuid IS NULL OR v.id>$2) AND NOT EXISTS(SELECT 1 FROM hash_talk.protected_ephemeral_link_grants e WHERE e.kind='group-once' AND e.id=v.id AND e.account_id=$1 AND e.device_id=$3) ORDER BY v.id LIMIT 8`;
+const statusSql = `SELECT r.status_id AS id,r.hash,r.envelope AS subject,r.envelope->'recipient'->'grants' AS bundle,p.author AS peer FROM hash_talk.status_recipients r JOIN hash_talk.status_posts p ON p.id=r.status_id WHERE r.account_id=$1 AND p.state='published' AND p.expires_at>now() AND r.envelope->>'version'='2' AND ($2::uuid IS NULL OR p.id>$2) AND NOT EXISTS(SELECT 1 FROM hash_talk.protected_ephemeral_link_grants e WHERE e.kind='status' AND e.id=p.id AND e.account_id=$1 AND e.device_id=$3) ORDER BY p.id LIMIT 8`;
 async function subjects(
   client: PoolClient,
   account: string,
@@ -132,7 +132,7 @@ async function addSources(
     id: string;
     record: LinkedEphemeralGrant;
   }>(
-    'SELECT id,record FROM openmls_pilot.ephemeral_link_grants WHERE kind=$1 AND account_id=$2 AND device_id=$3 AND id=ANY($4::uuid[])',
+    'SELECT id,record FROM hash_talk.protected_ephemeral_link_grants WHERE kind=$1 AND account_id=$2 AND device_id=$3 AND id=ANY($4::uuid[])',
     [kind, session.accountId, session.deviceId, rows.map(({ id }) => id)],
   );
   const linked = new Map(result.rows.map(({ id, record }) => [id, record]));
@@ -214,7 +214,7 @@ async function write(
   )
     throw new AccountError(403, 'Linked ephemeral proof differs.');
   const result = await client.query(
-    `INSERT INTO openmls_pilot.ephemeral_link_grants(kind,id,account_id,device_id,record) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,
+    `INSERT INTO hash_talk.protected_ephemeral_link_grants(kind,id,account_id,device_id,record) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,
     [grant.kind, body.message, session.accountId, targetDevice, grant],
   );
   if (result.rowCount)

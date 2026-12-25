@@ -27,6 +27,7 @@ import type {
   SocialCryptoStore,
   SocialDmStore,
 } from '../database/index.ts';
+import type { ProtectedAccounts } from './protected-accounts.ts';
 
 interface HandleIdentityAuthority {
   social: Pick<
@@ -44,7 +45,7 @@ export async function privateRecovery(
   const { rows } = await context.client.query<{
     recovery_proof: RecoveryCodeProof | null;
   }>(
-    `SELECT a.recovery_proof FROM openmls_pilot.accounts a JOIN openmls_pilot.devices d ON d.account_id=a.account_id AND d.device_id=$2 WHERE a.account_id=$1`,
+    `SELECT a.recovery_proof FROM hash_talk.protected_accounts a JOIN hash_talk.protected_devices d ON d.account_id=a.account_id AND d.device_id=$2 WHERE a.account_id=$1`,
     [accountId, deviceId],
   );
   const root = rows[0]?.recovery_proof;
@@ -62,7 +63,7 @@ export async function storedIdentity(
   const { rows } = await context.client.query<{
     record: HandleIdentityCapsule;
   }>(
-    'SELECT record FROM openmls_pilot.handle_identities WHERE profile_id=$1 AND account_id=$2',
+    'SELECT record FROM hash_talk.protected_handle_identities WHERE profile_id=$1 AND account_id=$2',
     [context.actor.id, context.authority.session.accountId],
   );
   return rows[0]?.record ?? null;
@@ -119,7 +120,7 @@ async function saveIdentity(
   if (existing) return existing;
   await validateIdentity({ dependencies, context, record, root });
   await context.client.query(
-    'INSERT INTO openmls_pilot.handle_identities(profile_id,account_id,record) VALUES($1,$2,$3)',
+    'INSERT INTO hash_talk.protected_handle_identities(profile_id,account_id,record) VALUES($1,$2,$3)',
     [context.actor.id, context.authority.session.accountId, record],
   );
   await dependencies.social.limits(context);
@@ -150,17 +151,17 @@ async function bindArchive(
     await archiveAccessStatement(body),
   );
   const privateKey = await context.client.query(
-    `SELECT 1 FROM openmls_pilot.archive_access WHERE record->'body'->>'archiveKey'=$1 OR record->'body'->>'signingKey'=$2`,
+    `SELECT 1 FROM hash_talk.protected_archive_access WHERE record->'body'->>'archiveKey'=$1 OR record->'body'->>'signingKey'=$2`,
     [body.archiveKey, body.signingKey],
   );
   if (privateKey.rowCount)
     throw new AccountError(403, 'Handle device keys must be independent.');
   const changed = await context.client.query(
-    'INSERT INTO openmls_pilot.handle_archive_access(profile_id,account_id,device_id,record) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING',
+    'INSERT INTO hash_talk.protected_handle_archive_access(profile_id,account_id,device_id,record) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING',
     [context.actor.id, context.authority.session.accountId, alias, access],
   );
   const { rows } = await context.client.query<{ record: ArchiveAccess }>(
-    'SELECT record FROM openmls_pilot.handle_archive_access WHERE profile_id=$1 AND device_id=$2',
+    'SELECT record FROM hash_talk.protected_handle_archive_access WHERE profile_id=$1 AND device_id=$2',
     [context.actor.id, alias],
   );
   const persisted = rows[0]?.record.body;
@@ -219,13 +220,17 @@ export function isHandleIdentityOperation(operation: unknown): boolean {
   ].includes(String(operation));
 }
 
-export const protectedHandlePolicy = {
-  async register(context: SocialContext) {
-    if (await storedIdentity(context)) await privateRecovery(context);
-  },
-  /** The earlier handle format is closed while protection is on. */
-  publish: () =>
-    Promise.reject(
-      new AccountError(409, 'Protected handle messaging is required.'),
-    ),
-};
+export function createProtectedHandlePolicy(accounts: ProtectedAccounts) {
+  return {
+    async register(context: SocialContext) {
+      if (await storedIdentity(context)) await privateRecovery(context);
+    },
+    /** The earlier handle format is closed for protected accounts. */
+    publish: (context: SocialContext) =>
+      accounts.includes(context.authority.session.accountId)
+        ? Promise.reject(
+            new AccountError(409, 'Protected handle messaging is required.'),
+          )
+        : Promise.resolve(),
+  };
+}

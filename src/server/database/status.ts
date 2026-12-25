@@ -59,6 +59,11 @@ export class StatusStore {
   setProtectedStatus(authority: ProtectedStatusAuthority): void {
     this.protectedStatus = authority;
   }
+  private protectionFor(author: string): ProtectedStatusAuthority | undefined {
+    return this.protectedStatus?.appliesTo(author)
+      ? this.protectedStatus
+      : undefined;
+  }
   private readonly contacts: ContactStore;
   private readonly services: StatusServices;
   private after: string | null = null;
@@ -190,12 +195,10 @@ export class StatusStore {
         row.author,
         input.after,
       );
-      if (!this.protectedStatus) return page;
+      const protection = this.protectionFor(row.author);
+      if (!protection) return page;
       // One contact who cannot receive it yet must not stop the whole story.
-      const reachable = await this.protectedStatus.reachable(
-        client,
-        page.accounts,
-      );
+      const reachable = await protection.reachable(client, page.accounts);
       return {
         ...page,
         accounts: page.accounts.filter((id) => reachable.has(id)),
@@ -223,14 +226,20 @@ export class StatusStore {
         ),
         recovery: await this.recipientMaterial(
           client,
+          row.author,
           input.accounts.map(({ accountId }) => accountId),
         ),
       };
     });
   }
-  private recipientMaterial(client: pg.PoolClient, accounts: string[]) {
-    return this.protectedStatus
-      ? this.protectedStatus.material(client, accounts)
+  private recipientMaterial(
+    client: pg.PoolClient,
+    author: string,
+    accounts: string[],
+  ) {
+    const protection = this.protectionFor(author);
+    return protection
+      ? protection.material(client, accounts)
       : this.services.recovery.currentBatch(client, accounts);
   }
   async append(
@@ -327,18 +336,21 @@ export class StatusStore {
         unavailable();
       await verifyStatusEnvelope(e, origin);
     }
-    await this.validateRecipientMaterial(client, input.envelopes);
+    await this.validateRecipientMaterial(
+      client,
+      input.row.author,
+      input.envelopes,
+    );
     return contentHash;
   }
   private async validateRecipientMaterial(
     client: pg.PoolClient,
+    author: string,
     envelopes: StatusEnvelope[],
   ): Promise<void> {
-    if (this.protectedStatus) {
-      await this.protectedStatus.verifyEnvelopes(
-        client,
-        protectedEnvelopes(envelopes),
-      );
+    const protection = this.protectionFor(author);
+    if (protection) {
+      await protection.verifyEnvelopes(client, protectedEnvelopes(envelopes));
       return;
     }
     const request = envelopes.map((e) => {
@@ -462,9 +474,10 @@ export class StatusStore {
       packet,
       await this.services.devices.currentInTransaction(client, draft.author),
     );
-    if (this.protectedStatus) {
-      await this.protectedStatus.verifyPacket(client, protectedPacket(packet));
-      await this.protectedStatus.verifyCut(client, packet.id);
+    const protection = this.protectionFor(draft.author);
+    if (protection) {
+      await protection.verifyPacket(client, protectedPacket(packet));
+      await protection.verifyCut(client, packet.id);
     } else if (packet.version === 2)
       throw new AccountError(409, 'Protected status unavailable.');
   }

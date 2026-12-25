@@ -52,11 +52,15 @@ export class ContentMaintenance {
         },
         {
           topic: 'group-media',
-          work: () => groups.clean(),
+          work: async () => {
+            await groups.clean();
+            await db.protectedGroupDrafts.tick();
+          },
           next: async () => {
             const dates = await Promise.all([
               db.groupMedia.nextCollection(),
               db.groupRetention.nextCollection(),
+              db.protectedGroupDrafts.nextCollection(),
             ]);
             const next = Math.min(...dates.map((at) => at ?? Infinity));
             return Number.isFinite(next) ? next : null;

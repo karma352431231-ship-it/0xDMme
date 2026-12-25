@@ -156,13 +156,13 @@ export class GroupHistoryStore {
     const { scope, proof, epoch } = input;
     const archive = proof.manifest.scope.archiveId;
     await client.query(
-      `DELETE FROM openmls_pilot.group_history_copies WHERE id IN (
-       SELECT id FROM openmls_pilot.group_history_copies WHERE group_id=$1 AND NOT ready
+      `DELETE FROM hash_talk.protected_group_history_copies WHERE id IN (
+       SELECT id FROM hash_talk.protected_group_history_copies WHERE group_id=$1 AND NOT ready
        AND (archive_id<>$2 OR expires_at<=now()) ORDER BY expires_at LIMIT 8)`,
       [scope.groupId, archive],
     );
     const inserted = await client.query(
-      `INSERT INTO openmls_pilot.group_history_copies (id,group_id,archive_id,epoch,sender,proof,charge,live_hash,proof_hash,publisher_device)
+      `INSERT INTO hash_talk.protected_group_history_copies (id,group_id,archive_id,epoch,sender,proof,charge,live_hash,proof_hash,publisher_device)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING`,
       [
         scope.id,
@@ -199,11 +199,11 @@ export class GroupHistoryStore {
         if (!row.ready) {
           await this.checkCurrent(client, group, row.proof);
           await client.query(
-            'INSERT INTO openmls_pilot.group_history_parts(copy,position,payload) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
+            'INSERT INTO hash_talk.protected_group_history_parts(copy,position,payload) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
             [scope.id, scope.position, Buffer.from(bytes)],
           );
           await client.query(
-            `UPDATE openmls_pilot.group_history_copies SET expires_at=now()+interval '30 minutes'
+            `UPDATE hash_talk.protected_group_history_copies SET expires_at=now()+interval '30 minutes'
            WHERE id=$1 AND expires_at<now()+interval '20 minutes'`,
             [scope.id],
           );
@@ -252,7 +252,7 @@ export class GroupHistoryStore {
     const {
       rows: [row],
     } = await client.query<{ sequence: string }>(
-      "UPDATE openmls_pilot.group_history_copies SET ready=true,sequence=nextval('openmls_pilot.group_history_copy_sequence') WHERE id=$1 RETURNING sequence::text",
+      "UPDATE hash_talk.protected_group_history_copies SET ready=true,sequence=nextval('hash_talk.protected_group_history_copy_sequence') WHERE id=$1 RETURNING sequence::text",
       [scope.id],
     );
     const header = groupHistoryHeader(manifest);
@@ -324,7 +324,7 @@ export class GroupHistoryStore {
           position: number;
           payload: Buffer;
         }>(
-          'SELECT position,payload FROM openmls_pilot.group_history_parts WHERE copy=$1 AND position>=$2 ORDER BY position LIMIT $3',
+          'SELECT position,payload FROM hash_talk.protected_group_history_parts WHERE copy=$1 AND position>=$2 ORDER BY position LIMIT $3',
           [id, position, limit],
         );
         return rows;
@@ -362,7 +362,7 @@ export class GroupHistoryStore {
       const row = await this.writer(client, authority, scope);
       if (row.ready) throw stale();
       await client.query(
-        'DELETE FROM openmls_pilot.group_history_copies WHERE id=$1',
+        'DELETE FROM hash_talk.protected_group_history_copies WHERE id=$1',
         [scope.id],
       );
       return { status: 'cancelled' };
@@ -380,7 +380,7 @@ export class GroupHistoryStore {
         const {
           rows: [part],
         } = await client.query<{ payload: Buffer }>(
-          'SELECT payload FROM openmls_pilot.group_history_parts WHERE copy=$1 AND position=$2',
+          'SELECT payload FROM hash_talk.protected_group_history_parts WHERE copy=$1 AND position=$2',
           [scope.id, scope.position],
         );
         if (!part) throw unavailable();
@@ -408,9 +408,9 @@ export class GroupHistoryStore {
           sender: string;
           removed: boolean;
         }>(
-          `SELECT id,sequence::text,sender,(deleted_at IS NOT NULL) AS removed FROM openmls_pilot.group_history_copies
+          `SELECT id,sequence::text,sender,(deleted_at IS NOT NULL) AS removed FROM hash_talk.protected_group_history_copies
          WHERE group_id=$1 AND ready AND epoch BETWEEN $2 AND $3 AND ($4::bigint IS NULL OR sequence<$4)
-         ORDER BY group_history_copies.sequence DESC LIMIT 17`,
+         ORDER BY protected_group_history_copies.sequence DESC LIMIT 17`,
           [scope.groupId, member.joined, group.epoch, before],
         );
         const items = rows
@@ -433,7 +433,7 @@ export class GroupHistoryStore {
     const {
       rows: [row],
     } = await client.query<CopyRow>(
-      'SELECT epoch,ready,proof,proof_hash,publisher_device,sender FROM openmls_pilot.group_history_copies WHERE group_id=$1 AND id=$2',
+      'SELECT epoch,ready,proof,proof_hash,publisher_device,sender FROM hash_talk.protected_group_history_copies WHERE group_id=$1 AND id=$2',
       [scope.groupId, scope.id],
     );
     return row;
@@ -472,7 +472,7 @@ export class GroupHistoryStore {
 
   private async progress(client: PoolClient, id: string, ready: boolean) {
     const { rows } = await client.query<{ position: number }>(
-      'SELECT position FROM openmls_pilot.group_history_parts WHERE copy=$1 ORDER BY position',
+      'SELECT position FROM hash_talk.protected_group_history_parts WHERE copy=$1 ORDER BY position',
       [id],
     );
     return { id, ready, parts: rows.map(({ position }) => position) };
