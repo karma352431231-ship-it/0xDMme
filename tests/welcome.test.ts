@@ -29,7 +29,7 @@ await test('the home page appears only for a confirmed visitor', () => {
     assert.equal(welcomeState(input), expected, JSON.stringify(input));
 });
 
-await test('post-quantum protection is promised only by an app that uses it', () => {
+await test('post-quantum protection is promised only when it is announced', () => {
   const claims = /quantum|ML-KEM|X25519|recovery code/iu;
   assert.match(welcomeMarkup(true), claims);
   assert.doesNotMatch(welcomeMarkup(false), claims);
