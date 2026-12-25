@@ -36,6 +36,7 @@ import {
 } from '../../src/client/openmls-pilot/group-tree.ts';
 import { joinProtectedTree } from '../../src/client/openmls-pilot/group-tree-join.ts';
 import { bytesHash } from '../../src/shared/vault/index.ts';
+import { memberIdentity } from '../../src/client/openmls-pilot/member-identity.ts';
 
 function expect(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -112,15 +113,15 @@ export async function verifyGroupSessionPersistence(runtime: OpenMlsBindings) {
   const guestLocal = locator();
   const groupId = crypto.randomUUID();
   const scope = { ...local, groupId };
-  const host = new runtime.DirectDevice(local.deviceId);
-  const guest = new runtime.DirectDevice(guestLocal.deviceId);
+  const host = new runtime.DirectDevice(memberIdentity(local));
+  const guest = new runtime.DirectDevice(memberIdentity(guestLocal));
   try {
     const current = [await member(host, local)];
     const invited = await member(guest, guestLocal);
     const packet = guest.key_package();
     const additions = openGroupSessionRoster(runtime, [invited]);
     try {
-      additions.set_key_package(guestLocal.deviceId, packet);
+      additions.set_key_package(memberIdentity(guestLocal), packet);
       host.initialize_staged_conversation!(false);
       const change = await prepareGroupMembershipChange({
         current: [],
@@ -366,7 +367,7 @@ async function persistPendingGroupMessage(input: {
         (await bytesHash(
           guest.receive_from(
             sender.send(next),
-            scope.deviceId,
+            memberIdentity(scope),
             sender.signing_key(),
           ),
         )) === (await bytesHash(next)),

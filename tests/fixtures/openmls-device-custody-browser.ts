@@ -9,6 +9,7 @@ import {
   loadThreadCheckpoint,
   persistThreadCheckpoint,
 } from '../../src/client/openmls-pilot/thread-checkpoint.ts';
+import { memberIdentity } from '../../src/client/openmls-pilot/member-identity.ts';
 
 function expect(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -34,8 +35,8 @@ export async function verifyPilotDeviceCustody(runtime: OpenMlsBindings) {
   const sender = await openPilotDevice(runtime, alice);
   try {
     receiver.join(
-      sender.start(published, bob.deviceId, key),
-      alice.deviceId,
+      sender.start(published, memberIdentity(bob), key),
+      memberIdentity(alice),
       sender.signing_key(),
     );
     const expected = 'Synthetic message for the reopened KeyPackage';

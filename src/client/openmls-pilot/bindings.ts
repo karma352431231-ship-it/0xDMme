@@ -1,8 +1,10 @@
+import type { MemberIdentity } from './member-identity.ts';
+
 export type Bytes = Uint8Array<ArrayBuffer>;
 
 export interface OpenMlsConversationRoster {
-  add_device(id: string, signingKey: Bytes): void;
-  set_key_package(id: string, bytes: Bytes): void;
+  add_device(id: MemberIdentity, signingKey: Bytes): void;
+  set_key_package(id: MemberIdentity, bytes: Bytes): void;
   free(): void;
 }
 
@@ -28,7 +30,7 @@ export interface OpenMlsStagedGroup {
   prepare_tree_join(welcome: Bytes, groupId: Bytes): OpenMlsPreparedTreeJoin;
   finish_tree_join(
     pending: OpenMlsPreparedTreeJoin,
-    inviter: string,
+    inviter: MemberIdentity,
     roster: OpenMlsConversationRoster,
     tree: Bytes,
   ): void;
@@ -36,7 +38,7 @@ export interface OpenMlsStagedGroup {
   discard_staged_change(): void;
   apply_staged_change(
     packet: Bytes,
-    publisher: string,
+    publisher: MemberIdentity,
     key: Bytes,
     additions: OpenMlsConversationRoster,
     removals: OpenMlsConversationRoster,
@@ -46,27 +48,27 @@ export interface OpenMlsStagedGroup {
 export interface OpenMlsDevice extends Partial<OpenMlsStagedGroup> {
   signing_key(): Bytes;
   key_package(): Bytes;
-  start(packageBytes: Bytes, deviceId: string, key: Bytes): Bytes;
-  join(welcome: Bytes, deviceId: string, key: Bytes): void;
+  start(packageBytes: Bytes, deviceId: MemberIdentity, key: Bytes): Bytes;
+  join(welcome: Bytes, deviceId: MemberIdentity, key: Bytes): void;
   send(message: Bytes): Bytes;
   session_id(): Bytes;
   receive(message: Bytes): Bytes;
   accepts_conversation_package(
     packageBytes: Bytes,
-    deviceId: string,
+    deviceId: MemberIdentity,
     key: Bytes,
   ): boolean;
   start_conversation(
-    deviceId: string,
+    deviceId: MemberIdentity,
     roster: OpenMlsConversationRoster,
   ): Bytes;
   join_conversation(
     welcome: Bytes,
-    inviter: string,
+    inviter: MemberIdentity,
     roster: OpenMlsConversationRoster,
   ): void;
   retire_conversation(expectedGroupId: Bytes): void;
-  receive_from(message: Bytes, deviceId: string, key: Bytes): Bytes;
+  receive_from(message: Bytes, deviceId: MemberIdentity, key: Bytes): Bytes;
   sign_statement(statement: Bytes): Bytes;
   export_device_for_sealing?(): Bytes;
   export_conversation_for_sealing?(roster: OpenMlsConversationRoster): Bytes;
@@ -84,14 +86,14 @@ export interface OpenMlsBindings {
   wire_suite(): number;
   staged_tree_part_lengths?(tree: Bytes): Uint32Array;
   DirectDevice: {
-    new (deviceId: string): OpenMlsDevice;
+    new (deviceId: MemberIdentity): OpenMlsDevice;
     restore_device?(
-      deviceId: string,
+      deviceId: MemberIdentity,
       signingKey: Bytes,
       snapshot: Bytes,
     ): OpenMlsDevice;
     restore_conversation?(
-      deviceId: string,
+      deviceId: MemberIdentity,
       groupId: Bytes,
       snapshot: Bytes,
       roster: OpenMlsConversationRoster,

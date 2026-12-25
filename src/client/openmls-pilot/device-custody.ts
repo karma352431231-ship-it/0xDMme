@@ -5,6 +5,7 @@ import { archiveDeviceId } from '../../shared/openmls-pilot/archive-access.ts';
 import type { ArchiveDevice } from '../../shared/openmls-pilot/archive-access.ts';
 import type { Bytes, OpenMlsBindings, OpenMlsDevice } from './bindings.ts';
 import { openDeviceSecret, retainDeviceSecret } from './device-secret-store.ts';
+import { memberIdentity } from './member-identity.ts';
 
 const snapshotLimit = 512 * 1024;
 const packageLimit = 64 * 1024;
@@ -31,7 +32,11 @@ function restoreDevice(
 ): OpenMlsDevice {
   if (!runtime.DirectDevice.restore_device)
     throw new Error('Installed OpenMLS device persistence is unavailable.');
-  return runtime.DirectDevice.restore_device(locator.deviceId, key, snapshot);
+  return runtime.DirectDevice.restore_device(
+    memberIdentity(locator),
+    key,
+    snapshot,
+  );
 }
 
 async function createIdentity(
@@ -39,7 +44,7 @@ async function createIdentity(
   locator: ArchiveDevice,
   slot: string,
 ): Promise<void> {
-  const device = new runtime.DirectDevice(locator.deviceId);
+  const device = new runtime.DirectDevice(memberIdentity(locator));
   try {
     const key = device.signing_key();
     if (key.length !== pilotPublicKeyBytes)

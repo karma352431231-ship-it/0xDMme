@@ -250,12 +250,12 @@ CREATE TABLE hash_talk.protected_group_mls_members (
   joined_sequence bigint NOT NULL CHECK(joined_sequence>0),
   removed_sequence bigint CHECK(removed_sequence>joined_sequence),
   charge integer NOT NULL DEFAULT 512 CHECK(charge=512),
-  PRIMARY KEY(group_id,device_id,joined_sequence),
+  PRIMARY KEY(group_id,account_id,device_id,joined_sequence),
   FOREIGN KEY(joined_stage,group_id)
     REFERENCES hash_talk.protected_group_stages(id,group_id) ON DELETE CASCADE
 );
 CREATE UNIQUE INDEX protected_group_mls_current_member
-  ON hash_talk.protected_group_mls_members(group_id,device_id) WHERE removed_sequence IS NULL;
+  ON hash_talk.protected_group_mls_members(group_id,account_id,device_id) WHERE removed_sequence IS NULL;
 CREATE INDEX protected_group_mls_roster_order
   ON hash_talk.protected_group_mls_members(group_id,account_id,device_id);
 

@@ -41,6 +41,7 @@ import {
   snapshotGroupTreeLayout,
 } from './group-tree.ts';
 import { joinProtectedTree } from './group-tree-join.ts';
+import { memberIdentity } from './member-identity.ts';
 
 export interface GroupSessionSyncInput {
   runtime: OpenMlsBindings;
@@ -325,7 +326,10 @@ async function applyStage(input: {
       try {
         device.apply_staged_change!(
           downloaded.objects.commit,
-          stage.manifest.device,
+          memberIdentity({
+            accountId: stage.manifest.publisher,
+            deviceId: stage.manifest.device,
+          }),
           publisher,
           additions,
           removals,

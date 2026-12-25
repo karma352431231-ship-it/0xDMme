@@ -16,6 +16,7 @@ import {
 } from './device-secret-store.ts';
 import { openingRoster, resumeLiveConversation } from './live-delivery.ts';
 import type { LiveConversationSession, OpeningPin } from './live-delivery.ts';
+import { memberIdentity } from './member-identity.ts';
 
 interface ThreadScope extends ArchiveDevice {
   peer: string;
@@ -191,7 +192,7 @@ export async function restoreThreadGroup(input: {
   const roster = openingRoster(runtime, group.opening.manifest);
   try {
     const device = runtime.DirectDevice.restore_conversation(
-      local.deviceId,
+      memberIdentity(local),
       base64(group.groupId, 16),
       group.snapshot,
       roster,

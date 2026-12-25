@@ -1,5 +1,6 @@
 import { AccountError, keys, object, uuid } from '../account/index.ts';
 import { canonical, digest, fingerprint } from '../devices/index.ts';
+import { archiveDeviceId } from './archive-access.ts';
 import type { ArchiveDevice } from './archive-access.ts';
 import { encodedBytes, pilotPublicKeyBytes } from './index.ts';
 
@@ -63,7 +64,7 @@ export function liveRoster(input: unknown): LiveRoster {
   if (!Array.isArray(raw) || raw.length < 2 || raw.length > conversationDevices)
     throw new AccountError(400, 'Invalid experimental MLS roster.');
   const members = raw.map(liveMember);
-  if (new Set(members.map(({ deviceId }) => deviceId)).size !== members.length)
+  if (new Set(members.map(archiveDeviceId)).size !== members.length)
     throw new AccountError(400, 'Duplicate experimental MLS roster device.');
   return { members, hash: fingerprint(data['hash']) };
 }

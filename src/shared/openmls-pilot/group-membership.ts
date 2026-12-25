@@ -108,7 +108,7 @@ export function groupMlsRosterHash(
   if (
     !sorted.length ||
     sorted.length > groupMlsMemberLimit ||
-    new Set(sorted.map(({ deviceId }) => deviceId)).size !== sorted.length
+    new Set(sorted.map(archiveDeviceId)).size !== sorted.length
   )
     throw invalid();
   return digest(canonical(['0xDMme group MLS roster v1', sorted]));

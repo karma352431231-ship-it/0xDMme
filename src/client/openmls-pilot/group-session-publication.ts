@@ -40,6 +40,7 @@ import {
   sealGroupTree,
   snapshotGroupTreeLayout,
 } from './group-tree.ts';
+import { memberIdentity } from './member-identity.ts';
 
 type LocalScope = GroupSessionSyncInput['local'] & { groupId: string };
 interface PublicationContext {
@@ -133,7 +134,7 @@ async function sealAdmissionTree(input: {
   try {
     for (const { member, record } of plan.additions)
       additions.set_key_package(
-        member.deviceId,
+        memberIdentity(member),
         base64(record.body.keyPackage, 48 * 1024),
       );
     const pending = device.stage_admission!(additions);

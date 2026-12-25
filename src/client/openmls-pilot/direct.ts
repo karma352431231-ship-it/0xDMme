@@ -2,6 +2,7 @@ import { canonical } from '../../shared/devices/index.ts';
 import { pilotSuite } from '../../shared/openmls-pilot/index.ts';
 import type { DirectScope } from '../../shared/openmls-pilot/index.ts';
 import type { Bytes, OpenMlsDevice } from './bindings.ts';
+import { memberIdentity } from './member-identity.ts';
 
 export type { DirectScope } from '../../shared/openmls-pilot/index.ts';
 const encoder = new TextEncoder();
@@ -74,7 +75,7 @@ export function encryptFirstText(
   }
   const welcome = device.start(
     keyPackage,
-    recipient.deviceId,
+    memberIdentity(recipient),
     recipient.signingKey,
   );
   return { scope, welcome, message: device.send(message) };
@@ -129,6 +130,6 @@ export function decryptDirectText(
 export function decryptFirstText(input: OpenDirectText<FirstDelivery>): string {
   const { device, delivery, sender } = input;
   const expected = checkedScope(input);
-  device.join(delivery.welcome, sender.deviceId, sender.signingKey);
+  device.join(delivery.welcome, memberIdentity(sender), sender.signingKey);
   return receiveText(device, delivery, expected);
 }

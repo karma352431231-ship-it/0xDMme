@@ -91,6 +91,7 @@ import { openProtectedMedia } from '../../src/client/openmls-pilot/media.ts';
 import { bindPilotDevice } from '../../src/client/openmls-pilot/device-binding.ts';
 import { readLiveConversation } from '../../src/client/openmls-pilot/live-delivery.ts';
 import type { LiveConversationSession } from '../../src/client/openmls-pilot/live-delivery.ts';
+import { liveRosterMember } from '../../src/shared/openmls-pilot/live-delivery.ts';
 import {
   decryptDirectText,
   decryptFirstText,
@@ -205,6 +206,7 @@ import type {
   ProtectedManifest,
   ProtectedPublication,
 } from '../../src/shared/openmls-pilot/protected-delivery.ts';
+import { memberIdentity } from '../../src/client/openmls-pilot/member-identity.ts';
 
 const scratch = new URL('../../.local/openmls-pilot/', import.meta.url);
 const bindings = new URL('assets/openmls-pilot.js', scratch);
@@ -302,16 +304,16 @@ function browserSession(origin: string) {
   };
 }
 
-async function actor(origin: string, wallet: TestWallet) {
+async function actor(origin: string, wallet: TestWallet, deviceId?: string) {
   const client = browserSession(origin);
-  return pilotActor(client, await client.login(wallet));
+  return pilotActor(client, await client.login(wallet, deviceId));
 }
 
 function pilotActor(
   client: ReturnType<typeof browserSession>,
   session: AccountSession,
 ) {
-  const device = new runtime.DirectDevice(session.deviceId);
+  const device = new runtime.DirectDevice(memberIdentity(session));
   return {
     client,
     session,
@@ -676,7 +678,7 @@ async function exerciseDirectoryChange(input: {
     profile: null,
   });
   await client.post('/api/account/devices/commit', { event, profile: null });
-  const recoveredDevice = new runtime.DirectDevice(session.deviceId);
+  const recoveredDevice = new runtime.DirectDevice(memberIdentity(session));
   const seed = crypto.getRandomValues(new Uint8Array(archiveSeedSize));
   try {
     const access = await bindPilotArchive({
@@ -957,7 +959,7 @@ async function exerciseLinkedBinding(
     linked.event,
     runtime.verify_identity_signature,
   );
-  const replacement = new runtime.DirectDevice(linked.session.deviceId);
+  const replacement = new runtime.DirectDevice(memberIdentity(linked.session));
   try {
     await assert.rejects(
       linked.client.operate({
@@ -3015,11 +3017,16 @@ async function verifyAuthorizedGroupOpening({
   const additions = new runtime.ConversationRoster();
   try {
     for (const { record } of material.packages) {
-      const { deviceId, signingKey, keyPackage } = record.body;
-      roster.add_device(deviceId, base64(signingKey, pilotPublicKeyBytes));
-      if (deviceId === owner.session.deviceId) continue;
-      additions.add_device(deviceId, base64(signingKey, pilotPublicKeyBytes));
-      additions.set_key_package(deviceId, base64(keyPackage, 48 * 1024));
+      const { accountId, deviceId, signingKey, keyPackage } = record.body;
+      const id = memberIdentity({ accountId, deviceId });
+      roster.add_device(id, base64(signingKey, pilotPublicKeyBytes));
+      if (
+        accountId === owner.session.accountId &&
+        deviceId === owner.session.deviceId
+      )
+        continue;
+      additions.add_device(id, base64(signingKey, pilotPublicKeyBytes));
+      additions.set_key_package(id, base64(keyPackage, 48 * 1024));
     }
     const { deviceId } = owner.session;
     owner.device.initialize_staged_conversation!(false);
@@ -3166,7 +3173,7 @@ async function joinProtectedGroupStage(input: {
   assert.deepEqual(
     member.device.receive_from(
       owner.device.send(text),
-      scope.device,
+      memberIdentity({ accountId: scope.publisher, deviceId: scope.device }),
       owner.device.signing_key(),
     ),
     text,
@@ -3920,7 +3927,7 @@ function independentDevice(user: AuthorizedActor): AuthorizedActor {
     return {
       ...user,
       device: runtime.DirectDevice.restore_device!(
-        user.session.deviceId,
+        memberIdentity(user.session),
         user.device.signing_key(),
         snapshot,
       ),
@@ -3950,8 +3957,9 @@ async function consumeSecondPackage(input: ProtectedPair, used: string) {
   const { publication, confirmOpening } = await prepareProtectedSend(input);
   assert.equal(publication.manifest.version, 2);
   assert.ok(confirmOpening);
-  const offered = publication.manifest.roster.members.find(
-    ({ deviceId }) => deviceId === input.bob.session.deviceId,
+  const offered = liveRosterMember(
+    publication.manifest.roster,
+    input.bob.session,
   );
   assert.ok(offered?.packageHash);
   assert.notEqual(offered.packageHash, used);
@@ -3969,10 +3977,15 @@ async function exerciseSignedGroupMembership(
   groups: Database['groups'],
 ) {
   const wallet = Wallet.createRandom();
-  const [authorizedOwner, member] = await Promise.all([
-    authorizeDirectory(await actor(origin, wallet)),
-    authorizeDirectory(await actor(origin, Wallet.createRandom())),
-  ]);
+  const authorizedOwner = await authorizeDirectory(await actor(origin, wallet));
+  // The member's account is signed in on the owner's installation.
+  const member = await authorizeDirectory(
+    await actor(
+      origin,
+      Wallet.createRandom(),
+      authorizedOwner.session.deviceId,
+    ),
+  );
   const owner = { ...authorizedOwner, wallet };
   let ownerArchive: GroupFixtureArchive | undefined;
   let memberArchive: GroupFixtureArchive | undefined;
@@ -4211,7 +4224,9 @@ async function publishSignedOpening(input: {
 }) {
   const { owner, member, material } = input;
   const entry = material.packages.find(
-    ({ record }) => record.body.deviceId === member.session.deviceId,
+    ({ record }) =>
+      record.body.accountId === member.session.accountId &&
+      record.body.deviceId === member.session.deviceId,
   );
   assert.ok(entry);
   const host = {
@@ -4233,9 +4248,9 @@ async function publishSignedOpening(input: {
   });
   const additions = new runtime.ConversationRoster();
   try {
-    additions.add_device(added.deviceId, member.device.signing_key());
+    additions.add_device(memberIdentity(added), member.device.signing_key());
     additions.set_key_package(
-      added.deviceId,
+      memberIdentity(added),
       base64(entry.record.body.keyPackage, 48 * 1024),
     );
     owner.device.initialize_staged_conversation!(false);
@@ -4319,7 +4334,7 @@ async function joinSignedGroupStage(input: {
   const roster = new runtime.ConversationRoster();
   try {
     for (const entry of input.members)
-      roster.add_device(entry.deviceId, entry.signingKey);
+      roster.add_device(memberIdentity(entry), entry.signingKey);
     await joinProtectedGroupStage({ ...input, roster });
   } finally {
     roster.free();
@@ -4377,7 +4392,7 @@ async function publishSignedDirectoryRefresh(input: {
   try {
     member.device.apply_staged_change!(
       commit,
-      owner.session.deviceId,
+      memberIdentity(owner.session),
       owner.device.signing_key(),
       empty,
       empty,
@@ -4386,7 +4401,7 @@ async function publishSignedDirectoryRefresh(input: {
     assert.deepEqual(
       member.device.receive_from(
         owner.device.send(message),
-        owner.session.deviceId,
+        memberIdentity(owner.session),
         owner.device.signing_key(),
       ),
       message,
@@ -4418,7 +4433,7 @@ async function publishSignedRemoval(input: {
   });
   const removals = new runtime.ConversationRoster();
   const empty = new runtime.ConversationRoster();
-  removals.add_device(removal.deviceId, member.device.signing_key());
+  removals.add_device(memberIdentity(removal), member.device.signing_key());
   try {
     const commit = owner.device.stage_removal!(removals);
     const scope = {
@@ -4449,7 +4464,7 @@ async function publishSignedRemoval(input: {
     );
     member.device.apply_staged_change!(
       commit,
-      owner.session.deviceId,
+      memberIdentity(owner.session),
       owner.device.signing_key(),
       empty,
       removals,
@@ -5241,7 +5256,10 @@ async function exerciseProtectedDelivery(
   const alice = await authorizeDirectory(
     await actor(origin, Wallet.createRandom()),
   );
-  const bob = await authorizeDirectory(await actor(origin, bobWallet));
+  // One installation signed in to both accounts keeps one device ID.
+  const bob = await authorizeDirectory(
+    await actor(origin, bobWallet, alice.session.deviceId),
+  );
   const fresh = await actor(origin, bobWallet);
   const senderSeed = crypto.getRandomValues(new Uint8Array(48));
   const recipientSeed = crypto.getRandomValues(new Uint8Array(48));
@@ -5367,9 +5385,12 @@ async function recoveredWithReplacement(input: {
     newCredential,
   } = input;
   const writerId = crypto.randomUUID();
-  const writer = new runtime.DirectDevice(writerId);
+  const writerAccount = crypto.randomUUID();
+  const writer = new runtime.DirectDevice(
+    memberIdentity({ accountId: writerAccount, deviceId: writerId }),
+  );
   const sender = {
-    accountId: crypto.randomUUID(),
+    accountId: writerAccount,
     deviceId: writerId,
     signingKey: writer.signing_key(),
   };

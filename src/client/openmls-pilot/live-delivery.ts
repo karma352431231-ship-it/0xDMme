@@ -45,6 +45,7 @@ import type {
   OpenMlsConversationRoster,
   OpenMlsDevice,
 } from './bindings.ts';
+import { memberIdentity } from './member-identity.ts';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -223,7 +224,7 @@ async function readyPackage(
   if (
     !sender.accepts_conversation_package(
       packageBytes,
-      deviceId,
+      memberIdentity({ accountId, deviceId }),
       base64(signingKey, pilotPublicKeyBytes),
     )
   )
@@ -260,16 +261,16 @@ export async function prepareLiveConversation(
   const roster = new runtime.ConversationRoster();
   const senderKey = sender.signing_key();
   try {
-    roster.add_device(scope.senderDevice, senderKey);
+    roster.add_device(senderIdentity(scope), senderKey);
     for (const { member, packageBytes } of ready) {
       roster.add_device(
-        member.deviceId,
+        memberIdentity(member),
         base64(member.signingKey, pilotPublicKeyBytes),
       );
-      roster.set_key_package(member.deviceId, packageBytes);
+      roster.set_key_package(memberIdentity(member), packageBytes);
     }
     const live = {
-      welcome: encode(sender.start_conversation(scope.senderDevice, roster)),
+      welcome: encode(sender.start_conversation(senderIdentity(scope), roster)),
       message: encode(sender.send(plaintext)),
     };
     const local = senderOf(scope);
@@ -324,6 +325,14 @@ function encodeLiveText(
   }
 }
 
+/** The device that sent this conversation's message, as OpenMLS knows it. */
+function senderIdentity(scope: ConversationScope) {
+  return memberIdentity({
+    accountId: scope.senderAccount,
+    deviceId: scope.senderDevice,
+  });
+}
+
 function receiveLiveText(
   device: OpenMlsDevice,
   scope: ConversationScope,
@@ -332,7 +341,7 @@ function receiveLiveText(
 ): string {
   const plaintext = device.receive_from(
     base64(live.message, conversationMessageBytes),
-    scope.senderDevice,
+    senderIdentity(scope),
     senderKey,
   );
   return authenticatedText(plaintext, scope);
@@ -377,7 +386,7 @@ export function openingRoster(
   try {
     for (const member of manifest.roster.members)
       roster.add_device(
-        member.deviceId,
+        memberIdentity(member),
         base64(member.signingKey, pilotPublicKeyBytes),
       );
     return roster;
@@ -420,7 +429,7 @@ export async function readLiveConversation(input: ReadOpening) {
   try {
     device.join_conversation(
       base64(welcome, conversationWelcomeBytes),
-      scope.senderDevice,
+      senderIdentity(scope),
       roster,
     );
     const text = receiveLiveText(device, scope, senderKey, live);

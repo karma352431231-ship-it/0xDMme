@@ -36,6 +36,7 @@ import {
   readChunkedDeviceCheckpoint,
 } from './device-secret-store.ts';
 import type { GroupStageObjects, PreparedGroupStage } from './group-stage.ts';
+import { memberIdentity } from './member-identity.ts';
 
 export interface GroupSessionMember extends GroupMlsMember {
   signingKey: string;
@@ -133,7 +134,7 @@ function sessionRoster(value: unknown): GroupSessionMember[] {
   )
     throw invalidCheckpoint();
   const members = value.map(sessionMember);
-  if (new Set(members.map(({ deviceId }) => deviceId)).size !== members.length)
+  if (new Set(members.map(archiveDeviceId)).size !== members.length)
     throw invalidCheckpoint();
   return members;
 }
@@ -540,7 +541,7 @@ export function openGroupSessionRoster(
   try {
     for (const member of members)
       roster.add_device(
-        member.deviceId,
+        memberIdentity(member),
         base64(member.signingKey, pilotPublicKeyBytes),
       );
     return roster;
@@ -582,7 +583,7 @@ export function restoreGroupSessionState(
   if (!runtime.DirectDevice.restore_conversation) throw invalidCheckpoint();
   return withGroupSessionRoster(runtime, session.roster, (roster) =>
     runtime.DirectDevice.restore_conversation!(
-      local.deviceId,
+      memberIdentity(local),
       base64(session.mlsId, 16),
       session.snapshot,
       roster,

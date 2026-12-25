@@ -16,6 +16,7 @@ import {
   reconstructGroupTree,
 } from './group-tree.ts';
 import type { GroupTreeLayout } from './group-tree.ts';
+import { memberIdentity } from './member-identity.ts';
 
 export interface ProtectedTreeDelivery {
   sealed: Bytes;
@@ -68,7 +69,12 @@ export async function joinProtectedTree(input: {
       },
     });
     pendingOwned = false;
-    device.finish_tree_join(pending, scope.device, roster, tree);
+    device.finish_tree_join(
+      pending,
+      memberIdentity({ accountId: scope.publisher, deviceId: scope.device }),
+      roster,
+      tree,
+    );
     return layout;
   } catch (error) {
     layout?.dispose();

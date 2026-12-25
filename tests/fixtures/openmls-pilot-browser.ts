@@ -33,6 +33,7 @@ import type {
 } from '../../src/client/openmls-pilot/recovery.ts';
 import { base64, encode } from '../../src/shared/account/index.ts';
 import { canonical, digest } from '../../src/shared/devices/index.ts';
+import { memberIdentity } from '../../src/client/openmls-pilot/member-identity.ts';
 
 const text = 'A synthetic direct message from the 0xDMme OpenMLS pilot.';
 
@@ -52,7 +53,9 @@ async function refused(work: () => unknown, reason: RegExp): Promise<void> {
 
 function participant(accountId: string, runtime: OpenMlsBindings) {
   const deviceId = crypto.randomUUID();
-  const device = new runtime.DirectDevice(deviceId);
+  const device = new runtime.DirectDevice(
+    memberIdentity({ accountId, deviceId }),
+  );
   return {
     device,
     public: { accountId, deviceId, signingKey: device.signing_key() },

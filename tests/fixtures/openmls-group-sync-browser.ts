@@ -59,6 +59,7 @@ import {
   importTreeKey,
   sealGroupTree,
 } from '../../src/client/openmls-pilot/group-tree.ts';
+import { memberIdentity } from '../../src/client/openmls-pilot/member-identity.ts';
 
 function expect(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -284,7 +285,7 @@ async function publishOpening(
   const packageHash = await digest(encode(packet));
   const additions = openGroupSessionRoster(runtime, [guest.member]);
   try {
-    additions.set_key_package(guest.session.deviceId, packet);
+    additions.set_key_package(memberIdentity(guest.session), packet);
     host.device.initialize_staged_conversation!(false);
     const pending = host.device.stage_admission!(additions);
     const scope = {
@@ -432,7 +433,7 @@ export async function verifyGroupSynchronization(runtime: OpenMlsBindings) {
         );
         const read = restored.receive_from(
           host.device.send(message),
-          host.session.deviceId,
+          memberIdentity(host.session),
           host.device.signing_key(),
         );
         expect(

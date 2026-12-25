@@ -190,8 +190,9 @@ export class GroupMembershipStore {
     );
     await client.query(
       `UPDATE hash_talk.protected_group_mls_members m SET removed_sequence=$2
-       FROM jsonb_to_recordset($3::jsonb) AS r("deviceId" uuid)
-       WHERE m.group_id=$1 AND m.device_id=r."deviceId" AND m.removed_sequence IS NULL`,
+       FROM jsonb_to_recordset($3::jsonb) AS r("accountId" uuid,"deviceId" uuid)
+       WHERE m.group_id=$1 AND m.account_id=r."accountId" AND m.device_id=r."deviceId"
+         AND m.removed_sequence IS NULL`,
       [stage.groupId, stage.sequence, JSON.stringify(stage.change.removals)],
     );
     return liveReady;

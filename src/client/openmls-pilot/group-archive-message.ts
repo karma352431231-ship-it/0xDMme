@@ -29,6 +29,7 @@ import type { OpenMlsBindings, OpenMlsDevice, Bytes } from './bindings.ts';
 import type { GroupArchiveEpoch } from './group-archive-epoch.ts';
 import type { GroupArchiveScope } from '../../shared/openmls-pilot/group-archive.ts';
 import { describeProtectedObject } from './object-reference.ts';
+import { memberIdentity } from './member-identity.ts';
 
 function assertScope(
   epoch: GroupArchiveScope,
@@ -249,7 +250,10 @@ export async function openLiveGroupHistoryCopy(
     throw new Error('Protected group live session differs.');
   const received = device.receive_from(
     base64(manifest.live.packet, 48 * 1024),
-    manifest.scope.device,
+    memberIdentity({
+      accountId: manifest.scope.sender,
+      deviceId: manifest.scope.device,
+    }),
     senderKey,
   );
   try {

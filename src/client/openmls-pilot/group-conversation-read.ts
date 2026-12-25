@@ -141,7 +141,7 @@ async function openLive(
     !groupHistoryHasLive(manifest) ||
     !session?.stage ||
     session.stage.id !== manifest.live.stage ||
-    manifest.scope.device === context.input.local.deviceId
+    ownHistoryCopy(manifest, context.input.local)
   )
     return false;
   const { runtime, local } = context.input;
@@ -180,6 +180,18 @@ function indexHeader(index: ProtectedGroupIndexRecord) {
     ...(index.attachments ? { attachments: index.attachments } : {}),
     ...(index.viewOnce ? { viewOnce: index.viewOnce } : {}),
   };
+}
+
+/** OpenMLS never opens a device's own packet; another account may share the
+ * device ID, so the account decides too. */
+function ownHistoryCopy(
+  manifest: GroupHistoryCopyManifest,
+  local: { accountId: string; deviceId: string },
+) {
+  return (
+    manifest.scope.sender === local.accountId &&
+    manifest.scope.device === local.deviceId
+  );
 }
 
 function verifyMessageIndex(

@@ -91,8 +91,15 @@ export async function verifyProtectedMedia(runtime: OpenMlsBindings) {
   const media = await syntheticMedia();
   const attachment = media.content;
   const { block, ticket } = await sealProtectedMedia(scope, attachment);
-  const sender = new runtime.DirectDevice(scope.senderDevice);
-  const receiverId = crypto.randomUUID();
+  const senderId = memberIdentity({
+    accountId: scope.senderAccount,
+    deviceId: scope.senderDevice,
+  });
+  const sender = new runtime.DirectDevice(senderId);
+  const receiverId = memberIdentity({
+    accountId: scope.recipientAccount,
+    deviceId: crypto.randomUUID(),
+  });
   const receiver = new runtime.DirectDevice(receiverId);
   const senderSeed = crypto.getRandomValues(new Uint8Array(48));
   const recipientSeed = crypto.getRandomValues(new Uint8Array(48));
@@ -102,14 +109,10 @@ export async function verifyProtectedMedia(runtime: OpenMlsBindings) {
       receiverId,
       receiver.signing_key(),
     );
-    receiver.join(welcome, scope.senderDevice, sender.signing_key());
+    receiver.join(welcome, senderId, sender.signing_key());
     const ciphertext = sender.send(new TextEncoder().encode(ticket));
     const liveTicket = new TextDecoder('utf-8', { fatal: true }).decode(
-      receiver.receive_from(
-        ciphertext,
-        scope.senderDevice,
-        sender.signing_key(),
-      ),
+      receiver.receive_from(ciphertext, senderId, sender.signing_key()),
     );
     const live = await openProtectedMedia({ scope, block, ticket: liveTicket });
     assert(
@@ -237,3 +240,4 @@ import {
   openFile,
   sealFile,
 } from '../../src/client/attachment-crypto/index.ts';
+import { memberIdentity } from '../../src/client/openmls-pilot/member-identity.ts';
