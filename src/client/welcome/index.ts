@@ -5,6 +5,7 @@
  */
 import { welcomeMarkup } from './content.ts';
 import { playRankingExample } from './ranking-example.ts';
+import { playSealedExample } from './sealed-example.ts';
 import { welcomeState } from './state.ts';
 import type { SessionAnswer, WelcomeState } from './state.ts';
 
@@ -16,8 +17,8 @@ export class Welcome {
   private readonly facts: Parameters<typeof welcomeState>[0];
   private current: WelcomeState = 'off';
   private page: HTMLElement | null = null;
-  /** The ranking example runs only while its page is on screen. */
-  private ranking: AbortController | null = null;
+  /** The animated examples run only while their page is on screen. */
+  private scenes: AbortController | null = null;
   private readonly options: {
     shell: () => HTMLElement | null;
     firstVisit: boolean;
@@ -79,9 +80,9 @@ export class Welcome {
           ?.focus({ preventScroll: true });
       });
     host.prepend(page);
-    this.stopRanking();
+    this.stopScenes();
     this.page = page;
-    if (this.shown) this.startRanking();
+    if (this.shown) this.startScenes();
   }
   private update(facts: Partial<Welcome['facts']>): void {
     if (this.learn(facts)) this.options.changed(this.current);
@@ -93,20 +94,22 @@ export class Welcome {
     this.current = welcomeState(this.facts);
     const shell = this.options.shell();
     if (shell) shell.dataset['welcome'] = this.current;
-    if (this.shown) this.startRanking();
-    else this.stopRanking();
+    if (this.shown) this.startScenes();
+    else this.stopScenes();
     return this.current !== previous;
   }
-  private startRanking(): void {
+  private startScenes(): void {
     // Coming back, the router announces the page before mounting a new one.
-    if (!this.page?.isConnected || this.ranking) return;
-    const host = this.page.querySelector<HTMLElement>('[data-welcome-ranking]');
-    if (!host) return;
-    this.ranking = new AbortController();
-    playRankingExample(host, this.ranking.signal);
+    if (!this.page?.isConnected || this.scenes) return;
+    this.scenes = new AbortController();
+    const { signal } = this.scenes;
+    const part = (name: string) =>
+      this.page!.querySelector<HTMLElement>(`[data-welcome-${name}]`)!;
+    playRankingExample(part('ranking'), signal);
+    playSealedExample(part('sealed'), signal);
   }
-  private stopRanking(): void {
-    this.ranking?.abort();
-    this.ranking = null;
+  private stopScenes(): void {
+    this.scenes?.abort();
+    this.scenes = null;
   }
 }

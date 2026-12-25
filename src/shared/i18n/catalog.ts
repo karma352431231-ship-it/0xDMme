@@ -1,5 +1,12 @@
 /** Authored app text. Tuple order: English, Simplified Chinese. */
 export const catalog: Record<string, readonly [string, string]> = {
+  'Everyone sees': ['Everyone sees', '所有人看到'],
+  'Your contacts see': ['Your contacts see', '你的联系人看到'],
+  'Private chat': ['Private chat', '私密聊天'],
+  'Who else is still up?': ['Who else is still up?', '还有谁没睡？'],
+  'Call me when you land!': ['Call me when you land!', '落地后给我打电话！'],
+  'Private name': ['Private name', '私人名称'],
+  Wallet: ['Wallet', '钱包'],
   Example: ['Example', '示例'],
   Ideas: ['Ideas', '想法'],
   Team: ['Team', '团队'],

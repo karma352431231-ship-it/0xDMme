@@ -230,7 +230,11 @@ export async function frontendAssets(
   ]) {
     asset(name, await readFile(new URL(`src/client/app/${name}`, root)));
   }
-  for (const name of ['ping-welcome.webp', 'example-communities.webp'])
+  for (const name of [
+    'ping-welcome.webp',
+    'ping-scenes.webp',
+    'example-communities.webp',
+  ])
     asset(name, await readFile(new URL(`src/client/welcome/${name}`, root)));
   asset(
     'manifest.webmanifest',

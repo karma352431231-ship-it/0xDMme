@@ -1,8 +1,15 @@
 import { t } from '../../shared/i18n/index.ts';
 import { icon, iconInk } from './icons.ts';
 import type { WelcomeIcon } from './icons.ts';
-import { guardingPing, wavingPing } from './ping-figures.ts';
-import { rankingExample } from './ranking-example.ts';
+import { identityExample } from './identity-example.ts';
+import {
+  cheeringPing,
+  guardingPing,
+  secretPing,
+  wavingPing,
+} from './ping-figures.ts';
+import { communityPhotos, rankingExample } from './ranking-example.ts';
+import { sealedExample } from './sealed-example.ts';
 
 /**
  * Communities lead the page (owner, 25/12/2026): the ranking opens it, and
@@ -27,6 +34,7 @@ ${featureSection(protectedMessaging)}
   <h2>${t('Bring your community.')}</h2>
   <p class="welcome-text">${t('Creating one is free, and every active community can reach the top.')}</p>
   <a class="welcome-browse" data-strong href="#communities?view=create">${t('Create community')}</a>
+  <div class="welcome-stage welcome-crowd" aria-hidden="true">${communityPhotos()}${cheeringPing()}</div>
 </section>
 <footer class="welcome-footer" data-welcome-part data-welcome-links></footer>`;
 }
@@ -117,7 +125,6 @@ function homeSection(): string {
   <div class="welcome-home">
     <div class="welcome-card" role="img" aria-label="${t('Example community page')}">
       <span class="welcome-card-banner"></span>
-      <span class="welcome-card-example">${t('Example')}</span>
       <img class="welcome-card-photo" src="/logo.svg" alt="" width="84" height="84"/>
       <strong>0xDMme</strong>
       <small>0xdmme.app/communities/0xdmme</small>
@@ -139,38 +146,16 @@ function homeSection(): string {
 </section>`;
 }
 
-/** The same three messages, as people read them and as the server keeps them. */
 function sealedSection(): string {
-  const rows = [
-    {
-      side: 'in',
-      content: t('gm! Are we still on for Friday?'),
-      stored: '9f3ac41e 07b2d85a e6610f7c 34d9ab02 5ce87f19',
-    },
-    {
-      side: 'out',
-      content: t('Yes. Same place, 8 pm.'),
-      stored: '51d08e6b c2f7943a 0ba61de5 78fc2093',
-    },
-    {
-      side: 'out',
-      content: `<span class="welcome-once" aria-hidden="true">1</span>${t('View-once photo')}`,
-      stored: 'e47b1c90 3da5f862 96be0174 ad2c58ff 10e9b73d 6fc4028a',
-    },
-  ];
   return `<section class="welcome-section" data-welcome-part>
-  <h2>${t("Take it private. We can't read it.")}</h2>
-  <p class="welcome-text">${t('Met someone in a community? Keep talking in a private chat or group.')} ${t('Your device seals each message before it leaves, and only the devices in the conversation can open it. Our server delivers the sealed copy. It still sees delivery details, such as when a message was sent.')}</p>
-  <div class="welcome-sealed" role="group" aria-label="${t('Example conversation')}">
-    <p class="welcome-sealed-head">${icon('devices')}${t('On your devices')}</p>
-    <p class="welcome-sealed-head">${icon('server')}${t('On our server')}</p>
-    ${rows
-      .map(
-        (row) =>
-          `<p class="welcome-bubble" data-side="${row.side}"><span>${row.content}</span></p><p class="welcome-stored" aria-label="${t('Unreadable data')}">${row.stored}</p>`,
-      )
-      .join('')}
+  <div class="welcome-private">
+    <div>
+      <h2>${t("Take it private. We can't read it.")}</h2>
+      <p class="welcome-text">${t('Met someone in a community? Keep talking in a private chat or group.')} ${t('Your device seals each message before it leaves, and only the devices in the conversation can open it. Our server delivers the sealed copy. It still sees delivery details, such as when a message was sent.')}</p>
+    </div>
+    <div class="welcome-stage">${secretPing()}</div>
   </div>
+  ${sealedExample()}
 </section>`;
 }
 
@@ -243,14 +228,9 @@ function featureSection(protectedMessaging: boolean): string {
 
 /** Two identities that never meet: contacts see one, the web sees the other. */
 function identitySection(): string {
-  return `<section class="welcome-section welcome-public" data-welcome-part>
-  <div>
-    <h2>${t('Public name, private wallet.')}</h2>
-    <p class="welcome-text">${t('Post, reply and vote in open communities under an @handle. Your public profile never shows your wallet or your private name.')}</p>
-  </div>
-  <div class="welcome-identities" role="group" aria-label="${t('Example profiles')}">
-    <p><span class="welcome-avatar" data-public aria-hidden="true">@</span><span><strong>@nightowl</strong><small>${t('Posts and replies')}</small></span><em>${t('Everyone')}</em></p>
-    <p><span class="welcome-avatar" aria-hidden="true">M</span><span><strong>Mia</strong><small>0x71c4…4E9b</small></span><em>${t('Your contacts')}</em></p>
-  </div>
+  return `<section class="welcome-section" data-welcome-part>
+  <h2>${t('Public name, private wallet.')}</h2>
+  <p class="welcome-text">${t('Post, reply and vote in open communities under an @handle. Your public profile never shows your wallet or your private name.')}</p>
+  ${identityExample()}
 </section>`;
 }

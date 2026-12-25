@@ -515,24 +515,10 @@
   height: clamp(110px, 11vw, 168px);
   background: var(--brand-grad);
 }
-.welcome-card-example {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  padding: 3px 12px;
-  border-radius: 999px;
-  background: var(--panel);
-  color: var(--text-soft);
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
 .welcome-card-photo {
-  box-sizing: content-box;
-  width: 80px;
-  height: 80px;
-  margin: -44px 0 12px 20px;
-  border: 4px solid var(--panel);
-  border-radius: 24px;
+  width: 84px;
+  height: 84px;
+  margin: -46px 0 14px 24px;
 }
 .welcome-card > :is(strong, small, p) {
   padding: 0 24px;
@@ -613,8 +599,8 @@
   color: var(--text-muted);
 }
 
-#app-shell[data-welcome='shown'] .welcome-closing {
-  padding-bottom: clamp(80px, 10vw, 140px);
+#app-shell[data-welcome='shown'] .welcome-section.welcome-closing {
+  padding-bottom: 0;
   text-align: center;
 }
 .welcome-closing :is(h2, .welcome-text) {
@@ -622,6 +608,76 @@
 }
 .welcome-closing h2 {
   font-size: clamp(36px, 5.1vw, 74px);
+}
+/* Ping rises behind the footer line, with the communities around it. */
+.welcome-crowd {
+  display: flow-root;
+  max-width: 1040px;
+  margin: 48px auto 0;
+  overflow: clip;
+  overflow-clip-margin: 0;
+}
+.welcome-crowd > .welcome-ping {
+  width: min(62%, 560px);
+  margin: 0 auto -4.5%;
+}
+.welcome-ping-cheer-left {
+  transform-origin: 215px 480px;
+  animation: welcome-cheer 1.6s ease-in-out infinite alternate;
+}
+.welcome-ping-cheer-right {
+  transform-origin: 880px 540px;
+  animation: welcome-cheer 1.6s ease-in-out -0.5s infinite alternate-reverse;
+}
+@keyframes welcome-cheer {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(7deg);
+  }
+}
+.welcome-crowd > .welcome-rank-photo {
+  position: absolute;
+  scale: var(--size);
+  animation: welcome-drift 5s ease-in-out var(--late, 0s) infinite alternate;
+}
+.welcome-crowd > :nth-child(1) {
+  --size: 1.9;
+  top: 22%;
+  left: 8%;
+}
+.welcome-crowd > :nth-child(2) {
+  --size: 1.45;
+  --late: -2s;
+  top: 64%;
+  left: 14%;
+}
+.welcome-crowd > :nth-child(3) {
+  --size: 1.6;
+  --late: -3.5s;
+  top: 8%;
+  right: 3%;
+}
+.welcome-crowd > :nth-child(4) {
+  --size: 1.45;
+  --late: -1s;
+  top: 74%;
+  right: 2%;
+}
+.welcome-crowd > :nth-child(5) {
+  --size: 1.8;
+  --late: -4.2s;
+  top: 42%;
+  right: 10%;
+}
+@keyframes welcome-drift {
+  from {
+    translate: 0 -7px;
+  }
+  to {
+    translate: 0 9px;
+  }
 }
 #app-shell .welcome-browse[data-strong] {
   border-color: transparent;
@@ -649,8 +705,28 @@
   color: var(--text-soft);
 }
 
+/* Ping keeps the secret above the conversation. */
+.welcome-private {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.62fr);
+  align-items: end;
+  gap: 24px clamp(28px, 6vw, 104px);
+}
+.welcome-private > .welcome-stage {
+  width: min(100%, 290px);
+  margin: 0 auto -34px;
+}
+.welcome-private h2 {
+  max-width: 14ch;
+}
+/* Two short sentences: Chinese breaks between them, not inside a word. */
+.welcome-private h2:lang(zh) {
+  word-break: keep-all;
+}
+
 /* One message, two readings */
 .welcome-sealed {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-top: 44px;
@@ -664,7 +740,7 @@
 .welcome-sealed > p:nth-child(even) {
   background: var(--surface);
 }
-.welcome-sealed > p:nth-last-child(-n + 2) {
+.welcome-sealed > p:nth-last-of-type(-n + 2) {
   padding-bottom: 36px;
 }
 .welcome .welcome-sealed-head {
@@ -709,10 +785,62 @@
 .welcome-stored {
   display: flex;
   align-items: center;
+  gap: 12px;
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 14px;
   overflow-wrap: anywhere;
+}
+.welcome-stored > .welcome-icon {
+  display: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* A message on its way: it shows, the lock crosses, the data settles. */
+.welcome-bubble > span,
+.welcome-stored > span {
+  transition:
+    opacity 0.35s ease-out,
+    scale 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.welcome-bubble > span {
+  transform-origin: 0 100%;
+}
+.welcome-bubble[data-side='out'] > span {
+  transform-origin: 100% 100%;
+}
+.welcome-sealed [data-out] {
+  opacity: 0;
+}
+.welcome-bubble > [data-out] {
+  scale: 0.8;
+}
+.welcome-stored > span {
+  transition-property: opacity, color;
+}
+.welcome-stored > [data-writing] {
+  color: var(--accent-text);
+}
+.welcome-seal {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background:
+    linear-gradient(var(--panel), var(--panel)) padding-box,
+    var(--brand-grad) border-box;
+  opacity: 0;
+  pointer-events: none;
+}
+.welcome-seal > .welcome-icon {
+  width: 18px;
+  height: 18px;
 }
 
 /* Two keys, one seal */
@@ -787,12 +915,6 @@
 }
 
 /* Public side */
-#app-shell[data-welcome='shown'] .welcome-public {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: center;
-  gap: 40px clamp(28px, 6vw, 104px);
-}
 .welcome-browse {
   display: inline-flex;
   align-items: center;
@@ -806,41 +928,132 @@
 .welcome-browse:hover {
   background: var(--surface-2);
 }
-.welcome-identities > p {
+.welcome-identities {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(14px, 2vw, 28px);
+  padding-top: 44px;
+}
+.welcome-identity {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  padding: 24px clamp(20px, 2.4vw, 34px) 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 26px;
+  background: var(--panel);
+}
+/* The side that opens is the one with the brand's rim, like the seal. */
+.welcome-identity[data-private] {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--panel), var(--panel)) padding-box,
+    var(--brand-grad) border-box;
+}
+.welcome-identity > p {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 20px 0;
 }
-.welcome-identities > p + p {
-  border-top: 1px dashed var(--line-strong);
-}
-.welcome-identities > p > span:nth-child(2) {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-}
-.welcome-identities :is(small, em) {
+.welcome-identity-head {
+  gap: 10px;
   color: var(--text-muted);
   font-size: var(--fs-body);
-  font-style: normal;
+  font-weight: 600;
+}
+.welcome-identity-person {
+  gap: 16px;
+  padding: 22px 0 18px;
+}
+.welcome-identity-person > span:last-child {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+}
+.welcome-identity-person strong {
+  font-family: var(--font-display);
+  font-size: 23px;
+}
+.welcome-identity small {
+  color: var(--text-muted);
+  font-size: var(--fs-body);
 }
 .welcome-avatar {
   display: grid;
   flex: none;
   place-items: center;
-  width: 52px;
-  height: 52px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   background: var(--accent);
   color: var(--accent-ink);
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 26px;
   font-weight: 700;
 }
 .welcome-avatar[data-public] {
+  background: var(--topic-nft);
+}
+.welcome-owl-body {
+  fill: var(--icon-ink-end);
+}
+.welcome-owl-eye {
+  fill: var(--brand-ink);
+}
+.welcome-owl-pupil {
+  fill: var(--icon-ink-end);
+}
+.welcome-owl-beak {
+  fill: var(--topic-cat);
+}
+.welcome-identity-said {
+  align-self: start;
+  justify-self: start;
+  margin-bottom: 20px;
+}
+.welcome-identity-said > p:last-child:not(:first-child) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  color: var(--text-muted);
+  font-size: var(--fs-body);
+}
+.welcome-identity-said .welcome-icon {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+}
+.welcome-identity-said .welcome-icon + .welcome-icon {
+  margin-left: 12px;
+}
+.welcome-identity[data-private] .welcome-identity-said {
+  padding: 10px 16px;
+  border-radius: 20px 20px 20px 6px;
   background: var(--surface-3);
-  color: var(--text);
+}
+.welcome-fact {
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  border-top: 1px solid var(--line);
+}
+.welcome-fact > span {
+  color: var(--text-muted);
+}
+.welcome-fact > em {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-soft);
+  font-size: var(--fs-body);
+  font-style: normal;
+}
+.welcome-fact .welcome-icon {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
 }
 
 #app-shell[data-welcome='shown'] .welcome-footer {
@@ -862,8 +1075,10 @@
 @media (max-width: 700px) {
   [data-welcome='shown'] .welcome-hero,
   #app-shell[data-welcome='shown']
-    :is(.welcome-quantum, .welcome-inside, .welcome-public, .welcome-signals),
-  .welcome-home {
+    :is(.welcome-quantum, .welcome-inside, .welcome-signals),
+  .welcome-home,
+  .welcome-private,
+  .welcome-identities {
     grid-template-columns: minmax(0, 1fr);
   }
   [data-welcome='shown'] .welcome-hero {
@@ -904,12 +1119,52 @@
   }
 }
 @media (max-width: 600px) {
+  /* The communities make an arc over Ping instead of standing beside. */
+  .welcome-crowd {
+    padding-top: 104px;
+  }
+  .welcome-crowd > .welcome-ping {
+    width: min(92%, 400px);
+  }
+  .welcome .welcome-crowd > .welcome-rank-photo {
+    --size: 1.1;
+    right: auto;
+    margin-left: -22px;
+  }
+  .welcome-crowd > :nth-child(1) {
+    top: 56px;
+    left: 10%;
+  }
+  .welcome-crowd > :nth-child(2) {
+    top: 24px;
+    left: 30%;
+  }
+  .welcome-crowd > :nth-child(3) {
+    top: 12px;
+    left: 50%;
+  }
+  .welcome-crowd > :nth-child(4) {
+    top: 24px;
+    left: 70%;
+  }
+  .welcome-crowd > :nth-child(5) {
+    top: 56px;
+    left: 90%;
+  }
+  /* One column: the two headings become the legend of the shaded rows. */
   .welcome-sealed {
-    grid-template-columns: minmax(0, 1fr);
     margin-top: 32px;
   }
   .welcome .welcome-sealed-head {
-    display: none;
+    gap: 8px;
+    padding: 14px 12px 14px 18px;
+    font-size: var(--fs-small);
+  }
+  .welcome-sealed > :is(.welcome-stored, .welcome-bubble) {
+    grid-column: 1 / -1;
+  }
+  .welcome-stored > .welcome-icon {
+    display: block;
   }
   .welcome-sealed > p.welcome-stored,
   .welcome-sealed > p.welcome-bubble {
@@ -963,7 +1218,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .welcome-ping g {
+  .welcome-ping g,
+  .welcome-crowd > .welcome-rank-photo {
     animation: none;
   }
   .welcome-rank-row,

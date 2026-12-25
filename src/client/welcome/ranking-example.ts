@@ -1,5 +1,6 @@
 import { communityTopics } from '../../shared/community-classification/index.ts';
 import { currentLanguage, t } from '../../shared/i18n/index.ts';
+import { calmMotion, playWhileSeen } from './playback.ts';
 
 /**
  * The opening's ranking is an example, labelled as one (owner, 25/12/2026):
@@ -47,6 +48,13 @@ export function standings(step: number): Standing[] {
   }));
 }
 
+function communityPhoto(picture: number): string {
+  return `<span class="welcome-rank-photo" data-picture="${picture}"><img src="/example-communities.webp" alt="" width="230" height="46"/></span>`;
+}
+/** The five photos alone, for the page's last section. */
+export function communityPhotos(): string {
+  return communities.map(({ picture }) => communityPhoto(picture)).join('');
+}
 function topicName(id: string): string {
   return t(communityTopics.find((topic) => topic.id === id)!.label);
 }
@@ -57,7 +65,7 @@ export function rankingExample(): string {
   return `<div class="welcome-ranking" role="img" aria-label="${t('Example ranking: Sharki Classic has the fewest followers and climbs from last to first place because its people are the most active.')}" data-welcome-ranking>${communities
     .map(
       ({ name, topic, picture, followers }) =>
-        `<div class="welcome-rank-row" data-topic="${topic}"${name === climber ? ' data-star' : ''}><i></i><b></b><span class="welcome-rank-photo" data-picture="${picture}"><img src="/example-communities.webp" alt="" width="230" height="46"/></span><span class="welcome-rank-name"><strong>${name}</strong><small class="welcome-topic"><span>${topicName(topic)} · </span>${t('ranking.followers {0}', [compact.format(followers)])}</small></span><span class="welcome-rank-numbers"><strong></strong><small></small></span></div>`,
+        `<div class="welcome-rank-row" data-topic="${topic}"${name === climber ? ' data-star' : ''}><i></i><b></b>${communityPhoto(picture)}<span class="welcome-rank-name"><strong>${name}</strong><small class="welcome-topic"><span>${topicName(topic)} · </span>${t('ranking.followers {0}', [compact.format(followers)])}</small></span><span class="welcome-rank-numbers"><strong></strong><small></small></span></div>`,
     )
     .join('')}</div>`;
 }
@@ -78,33 +86,22 @@ export function playRankingExample(
     const most = Math.max(...table.map(({ active }) => active));
     rows.forEach((row, index) => row.show(table[index]!, { most, animate }));
   };
-  const moving = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  show(moving ? 0 : steps.length - 1, false);
-  if (!moving) return;
-  let visible = false,
-    step = 0;
-  const watch = new IntersectionObserver(([entry]) => {
-    visible = entry?.isIntersecting ?? false;
-  });
-  watch.observe(host);
-  let timer = 0;
-  const next = () => {
-    // Hovering holds it still for reading.
-    if (visible && !document.hidden && !host.matches(':hover')) {
+  const calm = calmMotion();
+  show(calm ? steps.length - 1 : 0, false);
+  if (calm) return;
+  let step = 0;
+  playWhileSeen(host, signal, {
+    firstPause: stepTime,
+    readable: () => true,
+    step: () => {
       step = (step + 1) % steps.length;
       show(step, true);
-    }
-    timer = window.setTimeout(
-      next,
-      step === steps.length - 1 ? restTime : stepTime,
-    );
-  };
-  timer = window.setTimeout(next, stepTime);
+      return step === steps.length - 1 ? restTime : stepTime;
+    },
+  });
   signal.addEventListener(
     'abort',
     () => {
-      watch.disconnect();
-      clearTimeout(timer);
       for (const row of rows) row.stop();
     },
     { once: true },
