@@ -13,10 +13,8 @@ import { messageBody } from '../../shared/messages/index.ts';
 import type { VaultAuthority } from '../vault-authority/index.ts';
 import { activateConversationDevice } from './conversation-authority.ts';
 import type { ConversationPort } from './conversation-authority.ts';
-import {
-  readConversationHead,
-  readConversationText,
-} from './conversation-read.ts';
+import { readConversationText } from './conversation-read.ts';
+import { ProtectedCopyBehind } from './kept-rows.ts';
 import type { ReadConversationText } from './conversation-read.ts';
 import {
   discardConversationAttachment,
@@ -97,22 +95,15 @@ export class PilotConversations {
   async read(input: ReadConversationText) {
     const signal = AbortSignal.any([input.signal, this.lifecycle.signal]);
     await this.activate(input.authority, signal);
-    return readConversationText(this.port, { ...input, signal });
-  }
-
-  /** The fingerprint of a conversation's latest page, without its content. */
-  async head(
-    authority: VaultAuthority,
-    peer: string,
-    signal: AbortSignal,
-  ): Promise<string> {
-    const current = AbortSignal.any([signal, this.lifecycle.signal]);
-    await this.activate(authority, current);
-    return readConversationHead(this.port, {
-      authority,
-      peer,
-      signal: current,
-    });
+    try {
+      return await readConversationText(this.port, { ...input, signal });
+    } catch (error) {
+      // A kept copy that cannot stand in for its rows is set aside, once.
+      if (!input.kept || !(error instanceof ProtectedCopyBehind)) throw error;
+      const whole: ReadConversationText = { ...input, signal };
+      delete whole.kept;
+      return readConversationText(this.port, whole);
+    }
   }
 
   /** Names the newest message of each conversation, without its content. */

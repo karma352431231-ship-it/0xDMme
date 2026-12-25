@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type { ProtectedBodyBlock } from '../../shared/openmls-pilot/body.ts';
 import { AccountError } from '../../shared/account/index.ts';
 import type { ArchiveAccess } from '../../shared/openmls-pilot/archive-access.ts';
@@ -10,7 +9,9 @@ import type { ContactAuthority, ContactStore } from '../database/index.ts';
 const pageSize = 16;
 
 interface ThreadRow {
+  id: string;
   sequence: string;
+  known: boolean;
   page_member?: boolean;
   accepted_at: Date;
   manifest: ProtectedManifest;
@@ -41,14 +42,15 @@ export function readProtectedThread(
     profileOnly?: boolean;
     /** One conversation-list row: the newest message with its edits. */
     latest?: boolean;
-    /** Only the fingerprint of the latest page, for a copy kept on the device. */
-    head?: boolean;
+    /** Rows this device already opened and kept, for the latest page only.
+     * Each still on the page comes back without its copy. */
+    known?: readonly string[];
   },
 ) {
   const { authority, peer, before, message, profileOnly, latest } = input;
-  const whole = before === null && !message && !profileOnly && !latest;
-  if (input.head && !whole)
-    throw new AccountError(400, 'Invalid protected page head.');
+  const known = input.known ?? [];
+  if (known.length && (before !== null || message || profileOnly || latest))
+    throw new AccountError(400, 'Invalid protected page rows.');
   const { accountId, deviceId } = authority.session;
   if (peer === accountId)
     throw new AccountError(400, 'Invalid direct conversation.');
@@ -91,14 +93,17 @@ export function readProtectedThread(
          ), page AS (
            SELECT id,sequence FROM bounded WHERE position<=$6 AND (bytes<=12000000 OR position=1)
          ), selected AS (SELECT id FROM page UNION SELECT related.id FROM related JOIN page ON page.id=related.parent_id)
-         SELECT m.sequence::text, m.accepted_at, page.id IS NOT NULL AS page_member,
-           m.copy->'manifest' AS manifest, m.copy->'archive' AS archive, m.copy->>'signature' AS signature, m.copy->'media' AS media, m.copy->'body' AS body, (SELECT count(*)::integer FROM candidates) AS candidate_count,
-           sender.record AS sender_access, target.envelope,target.link_proof,source.record AS link_source, COALESCE(target.received,m.recipient=$1 AND m.recipient_received) AS received,m.recipient_received
+         SELECT m.id::text, m.sequence::text, m.accepted_at, page.id IS NOT NULL AS page_member, k.known,
+           CASE WHEN k.known THEN NULL ELSE m.copy->'manifest' END AS manifest, CASE WHEN k.known THEN NULL ELSE m.copy->'archive' END AS archive, CASE WHEN k.known THEN NULL ELSE m.copy->>'signature' END AS signature, CASE WHEN k.known THEN NULL ELSE m.copy->'media' END AS media, CASE WHEN k.known THEN NULL ELSE m.copy->'body' END AS body, (SELECT count(*)::integer FROM candidates) AS candidate_count,
+           CASE WHEN k.known THEN NULL ELSE sender.record END AS sender_access, CASE WHEN k.known THEN NULL ELSE target.envelope END AS envelope, CASE WHEN k.known THEN NULL ELSE target.link_proof END AS link_proof, CASE WHEN k.known THEN NULL ELSE source.record END AS link_source, k.received, m.recipient_received
          FROM selected JOIN hash_talk.protected_deliveries m ON m.id=selected.id
          LEFT JOIN page ON page.id=m.id
          JOIN hash_talk.protected_archive_access sender ON sender.account_id=m.sender AND sender.device_id=(m.copy->'manifest'->'scope'->>'senderDevice')::uuid
          LEFT JOIN hash_talk.protected_grants target ON target.message_id=m.id AND target.account_id=$1 AND target.device_id=$2
          LEFT JOIN hash_talk.protected_archive_access source ON source.account_id=$1 AND source.device_id=(target.link_proof->'body'->>'sourceDevice')::uuid
+         CROSS JOIN LATERAL (SELECT COALESCE(target.received,m.recipient=$1 AND m.recipient_received) AS received) r
+         -- A kept incoming row is only left out once this device acknowledged it.
+         CROSS JOIN LATERAL (SELECT r.received, m.id=ANY($9::uuid[]) AND (m.sender=$1 OR r.received) AS known) k
          ORDER BY m.sequence DESC`,
         [
           accountId,
@@ -109,6 +114,7 @@ export function readProtectedThread(
           latest ? 1 : pageSize,
           message ?? null,
           profileOnly ?? false,
+          known,
         ],
       );
       const page = rows.filter(({ page_member }) => page_member);
@@ -116,34 +122,33 @@ export function readProtectedThread(
         page.length < (rows[0]?.candidate_count ?? 0)
           ? page.at(-1)!.sequence
           : null;
-      if (input.head) return { head: pageHead(rows, next) };
       return {
-        ...(whole ? { head: pageHead(rows, next) } : {}),
-        items: rows.map(({ media, body, ...row }) => {
-          delete row.page_member;
-          const { candidate_count: candidateCount, ...copy } = row;
-          if (!Number.isSafeInteger(candidateCount))
-            throw new Error('Protected page count differs.');
-          return {
-            ...copy,
-            ...(media ? { media } : {}),
-            ...(body ? { body } : {}),
-          };
-        }),
+        items: rows.map(threadItem),
         next,
       };
     },
   );
 }
 
-/** Names exactly which rows the latest page holds. Delivery marks are left out:
- * they change often and the full read that follows always refreshes them. */
-function pageHead(rows: readonly ThreadRow[], next: string | null): string {
-  const members = rows.map(({ sequence, page_member }) => [
-    sequence,
-    page_member === true,
-  ]);
-  return createHash('sha256')
-    .update(JSON.stringify([members, next]))
-    .digest('hex');
+/** A row the device already holds names only its place and delivery mark. */
+function threadItem(row: ThreadRow) {
+  const { id, sequence, known, recipient_received, media, body } = row;
+  if (known) return { id, sequence, known: true, recipient_received };
+  const copy: Partial<ThreadRow> = { ...row };
+  for (const field of [
+    'id',
+    'known',
+    'page_member',
+    'media',
+    'body',
+    'candidate_count',
+  ] as const)
+    delete copy[field];
+  if (!Number.isSafeInteger(row.candidate_count))
+    throw new Error('Protected page count differs.');
+  return {
+    ...copy,
+    ...(media ? { media } : {}),
+    ...(body ? { body } : {}),
+  };
 }

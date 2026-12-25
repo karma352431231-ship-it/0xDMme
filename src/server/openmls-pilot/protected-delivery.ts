@@ -150,7 +150,7 @@ function readThread(
     ...(Object.hasOwn(data, 'message') ? ['message'] : []),
     ...(Object.hasOwn(data, 'profileOnly') ? ['profileOnly'] : []),
     ...(Object.hasOwn(data, 'latest') ? ['latest'] : []),
-    ...(Object.hasOwn(data, 'head') ? ['head'] : []),
+    ...(Object.hasOwn(data, 'known') ? ['known'] : []),
   ]);
   return delivery.thread(
     { session, directory: fingerprint(data['directory']) },
@@ -162,7 +162,9 @@ function readThread(
         : { message: uuid(data['message']) }),
       ...(data['profileOnly'] === true ? { profileOnly: true } : {}),
       ...(data['latest'] === true ? { latest: true } : {}),
-      ...(data['head'] === true ? { head: true } : {}),
+      ...(data['known'] === undefined
+        ? {}
+        : { known: knownRows(data['known']) }),
     },
   );
 }
@@ -180,6 +182,13 @@ function routeProtectedMedia(
     default:
       return undefined;
   }
+}
+
+/** Rows one device kept from the latest page: at most a page with its edits. */
+function knownRows(value: unknown): string[] {
+  if (!Array.isArray(value) || !value.length || value.length > 16 * 6)
+    throw new AccountError(400, 'Invalid protected page rows.');
+  return [...new Set(value.map(uuid))];
 }
 
 function listedPeers(value: unknown): string[] {

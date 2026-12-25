@@ -8,11 +8,6 @@ interface ProtectedHistoryPort {
     before: string | null,
     signal: AbortSignal,
   ): Promise<{ items: ProtectedTextView[]; next: string | null }>;
-  /** The page this device kept, only when the server still names its rows. */
-  reopen?(
-    peer: string,
-    signal: AbortSignal,
-  ): Promise<{ items: ProtectedTextView[]; next: string | null } | null>;
   available(): boolean;
   changed(): void;
   failed(error: unknown): void;
@@ -48,7 +43,6 @@ interface OpenThread {
   working: Promise<void> | null;
   following: Promise<void> | null;
   loaded: boolean;
-  reopened: boolean;
   removing: Set<string>;
 }
 
@@ -78,7 +72,6 @@ export class ProtectedHistory {
       working: null,
       following: null,
       loaded: false,
-      reopened: false,
       removing: new Set(),
     };
     this.thread = thread;
@@ -244,7 +237,6 @@ export class ProtectedHistory {
     )
       return Promise.resolve();
     const before = older ? thread.cursor : null;
-    if (!older) void this.reopen(thread);
     const work = this.port
       .read(thread.peer, before, thread.lifecycle.signal)
       .then((page) => {
@@ -256,19 +248,6 @@ export class ProtectedHistory {
       });
     thread.working = work;
     return work;
-  }
-
-  /** Beside the first full read, the kept page shows at once if the server
-   * still names its rows and the full read has not answered yet. Any failure
-   * leaves the full read to answer. */
-  private async reopen(thread: OpenThread): Promise<void> {
-    if (thread.loaded || thread.reopened || !this.port.reopen) return;
-    thread.reopened = true;
-    const page = await this.port
-      .reopen(thread.peer, thread.lifecycle.signal)
-      .catch(() => null);
-    if (page && !thread.loaded && !thread.lifecycle.signal.aborted)
-      this.replacePage(thread, page, false);
   }
 
   private replacePage(

@@ -11,7 +11,6 @@ import type { VaultAuthority } from '../src/client/vault-authority/index.ts';
 import { encodeDailyText } from '../src/shared/daily/index.ts';
 
 const peer = crypto.randomUUID();
-const head = 'c'.repeat(64);
 const item = (input: Partial<ProtectedTextView> = {}): ProtectedTextView => ({
   id: crypto.randomUUID(),
   kind: 'text',
@@ -67,7 +66,7 @@ async function fixture(t: TestContext) {
 await test('a kept protected page is ciphertext at rest and opens only for its own contact and device directory', async (t) => {
   const { authority, name } = await fixture(t);
   const copies = new ProtectedPageCopies();
-  const page = { items: [item()], next: '3', head };
+  const page = { items: [item()], next: '3' };
   await copies.save(authority, peer, page);
   assert.deepEqual(await loadProtectedPage(authority, peer), page);
   const raw = await localGet<{ cipher: { bytes: Uint8Array } }>(
@@ -85,17 +84,22 @@ await test('a kept protected page is ciphertext at rest and opens only for its o
   );
   assert.equal(await loadProtectedPage(authority, crypto.randomUUID()), null);
 
-  // The same rows are not sealed again on every periodic read.
+  // The same rows and marks are not sealed again on every periodic read, and
+  // the session answers the next read from memory.
   await localPut(authority.session.accountId, name, raw, 512);
-  await copies.save(authority, peer, { ...page, items: [item()] });
+  await copies.save(authority, peer, { ...page });
   assert.deepEqual(
     await localGet(authority.session.accountId, name),
     raw,
-    'An unchanged head keeps the existing record',
+    'An unchanged page keeps the existing record',
   );
+  const marked = { ...page, items: [{ ...page.items[0]!, received: false }] };
+  await copies.save(authority, peer, marked);
+  assert.notDeepEqual(await localGet(authority.session.accountId, name), raw);
+  assert.deepEqual(await copies.load(authority, peer), marked);
 });
 
-await test('pages with a view-once message, without a head or with another contact are not kept', async (t) => {
+await test('pages with a view-once message or with another contact are not kept', async (t) => {
   const { authority } = await fixture(t);
   const viewOnce = encodeDailyText({
     text: '',
@@ -104,12 +108,30 @@ await test('pages with a view-once message, without a head or with another conta
     viewOnce: { hash: 'b'.repeat(64), policy: 'mobile' },
   });
   const refused = [
-    { items: [item(), item({ text: viewOnce })], next: null, head },
-    { items: [item()], next: null },
-    { items: [item({ peer: crypto.randomUUID() })], next: null, head },
+    { items: [item(), item({ text: viewOnce })], next: null },
+    { items: [item({ peer: crypto.randomUUID() })], next: null },
   ];
   for (const page of refused) {
     await new ProtectedPageCopies().save(authority, peer, page);
     assert.equal(await loadProtectedPage(authority, peer), null);
   }
+});
+
+await test('a refused page leaves no copy in memory to read the next page from', async (t) => {
+  const { authority } = await fixture(t);
+  const copies = new ProtectedPageCopies();
+  const kept = { items: [item()], next: null };
+  await copies.save(authority, peer, kept);
+  const viewOnce = encodeDailyText({
+    text: '',
+    reply: null,
+    forwarded: false,
+    viewOnce: { hash: 'b'.repeat(64), policy: 'mobile' },
+  });
+  await copies.save(authority, peer, {
+    items: [...kept.items, item({ text: viewOnce })],
+    next: null,
+  });
+  // The stored copy, without the view-once message, is the base again.
+  assert.deepEqual(await copies.load(authority, peer), kept);
 });

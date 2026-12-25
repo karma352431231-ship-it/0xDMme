@@ -5156,14 +5156,24 @@ async function assertProtectedThread({
   );
   assert.equal(page['next'], null);
   assert.ok(Array.isArray(page['items']) && page['items'].length === 1);
-  assert.equal(await threadHead(reader, peer), page['head']);
+  const { id, senderAccount } = publication.manifest.scope;
+  // A kept own row comes back without its copy, while an incoming row this
+  // device has not acknowledged comes back whole; a row the page does not
+  // hold is simply not named.
+  const kept = await threadRows(reader, peer, [id, crypto.randomUUID()]);
+  if (senderAccount === reader.session.accountId) {
+    const { sequence } = object(page['items'][0]);
+    assert.deepEqual(kept, [
+      { id, sequence, known: true, recipient_received: false },
+    ]);
+  } else assert.deepEqual(kept, page['items']);
   await assert.rejects(
     reader.client.operate({
       operation: 'protected-thread',
       directory: reader.directory,
       peer: peer.session.accountId,
       before: '1',
-      head: true,
+      known: [id],
     }),
     { status: 400 },
   );
@@ -5175,22 +5185,23 @@ async function assertProtectedThread({
   assert.equal(entry['received'], false);
 }
 
-/** The server's fingerprint of the rows of the latest page, without them. */
-async function threadHead(
+/** The latest page, with the rows a device already kept named as known. */
+async function threadRows(
   reader: AuthorizedActor,
   peer: AuthorizedActor,
-): Promise<string> {
-  const { head } = object(
+  known: readonly string[],
+): Promise<unknown[]> {
+  const { items } = object(
     await reader.client.operate({
       operation: 'protected-thread',
       directory: reader.directory,
       peer: peer.session.accountId,
       before: null,
-      head: true,
+      known,
     }),
   );
-  assert.ok(typeof head === 'string' && /^[a-f0-9]{64}$/u.test(head));
-  return head;
+  assert.ok(Array.isArray(items));
+  return items as unknown[];
 }
 
 async function exerciseProtectedDelivery(
@@ -5678,10 +5689,23 @@ async function verifyProtectedMediaRemoval({
   await assert.rejects(remove(alice, await digest('different attachment')), {
     status: 409,
   });
-  // A copy kept on a device must stop matching once its message is removed.
-  const kept = await threadHead(alice, bob);
+  // A kept own row comes back without its copy, and once removed it is no
+  // longer named, so the device drops that row alone.
+  const [kept] = await threadRows(alice, bob, [message]);
+  assert.deepEqual(Object.keys(object(kept)).sort(), [
+    'id',
+    'known',
+    'recipient_received',
+    'sequence',
+  ]);
+  assert.equal(object(kept)['id'], message);
   assert.deepEqual(await remove(alice), { status: 'saved' });
-  assert.notEqual(await threadHead(alice, bob), kept);
+  assert.equal(
+    (await threadRows(alice, bob, [message])).some(
+      (row) => object(row)['id'] === message,
+    ),
+    false,
+  );
   assert.deepEqual(await remove(alice), { status: 'saved' });
   await assert.rejects(
     alice.client.operate({ operation: 'protected-history', id: message }),

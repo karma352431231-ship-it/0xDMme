@@ -2,6 +2,10 @@ import { preserveProtectedPeerProfile } from './protected-profile.ts';
 import { downloadProtectedBackupMedia } from './protected-media.ts';
 import { ProtectedPageCopies } from './protected-reopen.ts';
 import type { KeptProtectedPage } from './protected-reopen.ts';
+import type {
+  PilotConversations,
+  ProtectedPage,
+} from '../openmls-pilot/index.ts';
 import { readPrivateGalleryMedia } from './gallery-media.ts';
 import { historyWait, timedLoad } from '../chat-sync-diagnostics/index.ts';
 import { PrivateSendPreparation } from './send-preparation.ts';
@@ -330,7 +334,7 @@ export class Messages {
         );
         await this.identities.remember(peer, events);
         guard();
-        const page = await pilot.read({
+        const read = {
           authority,
           peer,
           peerHistory: events,
@@ -339,9 +343,10 @@ export class Messages {
           ...(typeof selection === 'string'
             ? { message: selection }
             : (selection ?? {})),
-        });
-        if (before === null && selection === undefined)
-          await this.protectedCopies.save(authority, peer, page);
+        };
+        if (before !== null || selection !== undefined) return pilot.read(read);
+        const page = await this.readLatestProtected(pilot, read);
+        await this.protectedCopies.save(authority, peer, page);
         return page;
       },
       work,
@@ -349,27 +354,15 @@ export class Messages {
     await this.savePins(work);
     return history;
   }
-  /** The page this device kept, shown only while the server still names the
-   * same rows; the full read that follows replaces it. */
-  async reopenProtectedHistory(
-    peer: string,
-    signal: AbortSignal,
-  ): Promise<KeptProtectedPage | null> {
-    const pilot = this.protectedText;
-    if (!pilot) return null;
-    const generation = this.generation;
-    return this.access.withVault(
-      false,
-      async (authority) => {
-        this.guard(generation);
-        const kept = await this.protectedCopies.load(authority, peer);
-        if (!kept) return null;
-        const head = await pilot.head(authority, peer, signal);
-        signal.throwIfAborted();
-        this.guard(generation);
-        return head === kept.head ? kept : null;
-      },
-      { priority: 'interactive' },
+  /** The latest page, opening only the rows this device has not kept: a
+   * removed or edited message changes its own rows and no others. */
+  private async readLatestProtected(
+    pilot: PilotConversations,
+    read: Parameters<PilotConversations['read']>[0],
+  ): Promise<ProtectedPage> {
+    const kept = await this.protectedCopies.load(read.authority, read.peer);
+    return pilot.read(
+      kept?.items.length ? { ...read, kept: kept.items } : read,
     );
   }
   /** The kept page as a candidate for a list row; the caller checks it against

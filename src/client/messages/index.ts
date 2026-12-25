@@ -196,8 +196,6 @@ export function startMessages(
     ? new ProtectedHistory({
         read: (peer, before, signal) =>
           controller.openProtectedHistory(peer, before, signal),
-        reopen: (peer, signal) =>
-          controller.reopenProtectedHistory(peer, signal),
         available: () =>
           networkAvailable() &&
           conversationVisible('[data-direct-conversation]'),

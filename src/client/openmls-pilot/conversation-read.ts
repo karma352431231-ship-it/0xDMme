@@ -31,6 +31,7 @@ import {
   openPooledPilotKeyPackage,
   retirePilotPackages,
 } from './device-package-pool.ts';
+import { keptView, knownRowIds } from './kept-rows.ts';
 import { readLiveConversation } from './live-delivery.ts';
 import { openProtectedMedia } from './media.ts';
 import {
@@ -72,6 +73,9 @@ export interface ReadConversationText {
   profileOnly?: boolean;
   latest?: boolean;
   privateAuthority?: VaultAuthority;
+  /** Views this device opened from the latest page before. The server answers
+   * those still on it without copies; only new rows are opened again. */
+  kept?: readonly ProtectedTextView[];
   signal: AbortSignal;
 }
 
@@ -84,41 +88,12 @@ interface ThreadReader {
   rootSeed: Bytes | null;
   deviceSeed: Bytes;
   retiredPackages: Set<string>;
+  kept: ReadonlyMap<string, ProtectedTextView>;
 }
 
 export interface ProtectedPage {
   items: ProtectedTextView[];
   next: string | null;
-  /** The server's fingerprint of the latest page, when this is that page. */
-  head?: string;
-}
-
-function readHead(value: unknown): string {
-  if (typeof value !== 'string' || !/^[a-f0-9]{64}$/u.test(value))
-    throw new Error('The protected history page head is invalid.');
-  return value;
-}
-
-/** Which rows the latest page holds now, without reading any of them. */
-export async function readConversationHead(
-  port: ConversationPort,
-  input: { authority: VaultAuthority; peer: string; signal: AbortSignal },
-): Promise<string> {
-  const { authority, peer, signal } = input;
-  const result = object(
-    await port.request(
-      authority,
-      {
-        operation: 'protected-thread',
-        directory: authority.directory,
-        peer,
-        before: null,
-        head: true,
-      },
-      signal,
-    ),
-  );
-  return readHead(result['head']);
 }
 
 function readCursor(value: unknown): string {
@@ -127,28 +102,30 @@ function readCursor(value: unknown): string {
   return value;
 }
 
+function threadRequest(input: ReadConversationText) {
+  const { authority, peer, before } = input;
+  return {
+    operation: 'protected-thread',
+    directory: authority.directory,
+    peer,
+    before,
+    ...(input.message ? { message: input.message } : {}),
+    ...(input.profileOnly ? { profileOnly: true } : {}),
+    ...(input.latest ? { latest: true } : {}),
+    ...(input.kept?.length ? { known: knownRowIds(input.kept) } : {}),
+  };
+}
+
 export async function readConversationText(
   port: ConversationPort,
   input: ReadConversationText,
 ): Promise<ProtectedPage> {
-  const { authority, peer, before, signal } = input;
+  const { authority, peer, signal } = input;
   const locator = authority.session;
   const scope = { ...locator, peer };
   const runtime = await port.runtime();
   const result = object(
-    await port.request(
-      authority,
-      {
-        operation: 'protected-thread',
-        directory: authority.directory,
-        peer,
-        before,
-        ...(input.message ? { message: input.message } : {}),
-        ...(input.profileOnly ? { profileOnly: true } : {}),
-        ...(input.latest ? { latest: true } : {}),
-      },
-      signal,
-    ),
+    await port.request(authority, threadRequest(input), signal),
   );
   const entries: unknown = result['items'];
   if (!Array.isArray(entries) || entries.length > 16 * 6)
@@ -175,6 +152,7 @@ export async function readConversationText(
             rootSeed: material?.seed ?? null,
             deviceSeed,
             retiredPackages: new Set(),
+            kept: new Map((input.kept ?? []).map((view) => [view.id, view])),
           },
           entries,
         ),
@@ -182,9 +160,6 @@ export async function readConversationText(
       return {
         items,
         next: result['next'] === null ? null : readCursor(result['next']),
-        ...(result['head'] === undefined
-          ? {}
-          : { head: readHead(result['head']) }),
       };
     } finally {
       current.group?.snapshot.fill(0);
@@ -212,7 +187,10 @@ async function readPage(
   for (const raw of [...entries].reverse()) {
     input.signal.throwIfAborted();
     const entry = object(raw);
-    const item = await readEntry(reader, entry);
+    const item =
+      entry['known'] === true
+        ? keptView(entry, reader.kept, current)
+        : await readEntry(reader, entry);
     if (item) items.push(item);
   }
   if (before !== current.receivedThrough)
