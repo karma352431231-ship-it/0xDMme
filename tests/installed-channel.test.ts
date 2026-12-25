@@ -19,20 +19,27 @@ function fixture() {
   };
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
   const window = { ZeroXSession: port };
+  const page = { visibilityState: 'visible' };
   Object.defineProperty(globalThis, 'window', {
     configurable: true,
     value: window,
+  });
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: page,
   });
   const channel = new InstalledSessionChannel();
   return {
     channel,
     window,
+    page,
     messages,
     reply(value: unknown) {
       port.onmessage?.({ data: value });
     },
     close() {
       channel.close();
+      Reflect.deleteProperty(globalThis, 'document');
       if (previous) Object.defineProperty(globalThis, 'window', previous);
       else Reflect.deleteProperty(globalThis, 'window');
     },
@@ -226,6 +233,41 @@ void test('installed startup stops polling after its absolute deadline', async (
     t.mock.timers.tick(60_000);
     await new Promise<void>((resolve) => setImmediate(resolve));
     assert.equal(f.messages.length, count);
+  } finally {
+    f.close();
+  }
+});
+
+// Android reports the page only once it is drawn, so a page that restarts
+// behind another app stays "initializing" until the person returns to it.
+void test('installed startup behind another app waits for the person to return', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 100_000 });
+  t.mock.method(performance, 'now', () => Date.now());
+  const f = fixture();
+  const drain = () => new Promise<void>((resolve) => setImmediate(resolve));
+  let replied = 0;
+  const answer = async (value: boolean) => {
+    const message = f.messages[replied];
+    if (message) {
+      replied++;
+      f.reply(JSON.stringify({ call: message.call, value }));
+    }
+    await drain();
+    t.mock.timers.tick(250);
+    await drain();
+  };
+  const ready = f.channel.ready().then(
+    () => true,
+    () => false,
+  );
+  try {
+    f.page.visibilityState = 'hidden';
+    for (let elapsed = 0; elapsed < 120_000; elapsed += 250)
+      await answer(false);
+    f.page.visibilityState = 'visible';
+    for (let elapsed = 0; elapsed < 5000; elapsed += 250) await answer(false);
+    await answer(true);
+    assert.equal(await ready, true);
   } finally {
     f.close();
   }

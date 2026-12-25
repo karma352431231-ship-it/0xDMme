@@ -94,17 +94,21 @@ export class InstalledSessionChannel implements NativeSessionBridge {
       throw unavailable();
   }
 
+  /** Android answers true only after the page is drawn, which never happens
+   * behind another app. Only time the person could see the page counts. */
   async ready(): Promise<void> {
-    const deadline = performance.now() + 30_000;
-    for (let attempt = 0; attempt < 120; attempt++) {
-      const remaining = deadline - performance.now();
-      if (remaining <= 0) throw unavailable();
+    let remaining = 30_000;
+    while (remaining > 0) {
+      const started = performance.now();
+      const visible = document.visibilityState !== 'hidden';
+      const spent = () => (visible ? performance.now() - started : 0);
       const value = await this.call('hello', {}, Math.min(15_000, remaining));
-      if (performance.now() >= deadline) throw unavailable();
+      if (spent() >= remaining) throw unavailable();
       if (value === true) return;
       if (value !== false) throw unavailable();
-      const delay = Math.min(250, deadline - performance.now());
+      const delay = Math.min(250, remaining - spent());
       await new Promise<void>((resolve) => setTimeout(resolve, delay));
+      remaining -= spent();
     }
     throw unavailable();
   }
