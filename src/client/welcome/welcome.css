@@ -875,12 +875,22 @@
   font-size: var(--fs-body);
   line-height: 1.4;
 }
-/* What is inside */
+/* What is inside a private chat */
+.welcome-section h3 {
+  margin: 0;
+  padding-top: clamp(44px, 5vw, 68px);
+  font-family: var(--font-display);
+  font-size: clamp(23px, 2.2vw, 31px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
 .welcome-features {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 16px;
-  padding-top: 44px;
+  padding-top: 24px;
 }
 .welcome-features > div {
   grid-column: span 4;

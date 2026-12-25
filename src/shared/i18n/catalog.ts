@@ -1,5 +1,9 @@
 /** Authored app text. Tuple order: English, Simplified Chinese. */
 export const catalog: Record<string, readonly [string, string]> = {
+  'Everything a private chat needs.': [
+    'Everything a private chat needs.',
+    '私密聊天所需的一切。',
+  ],
   'Creating one is free.': ['Creating one is free.', '创建完全免费。'],
   'X never cared about communities. Here, the active ones climb the ranking and get discovered.':
     [
@@ -169,10 +173,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   'You decide who gets in': ['You decide who gets in', '由你决定谁能联系你'],
   'Voice, stickers and GIFs': ['Voice, stickers and GIFs', '语音、贴纸和 GIF'],
   'All your devices': ['All your devices', '你的所有设备'],
-  'Everything a good chat needs.': [
-    'Everything a good chat needs.',
-    '好聊天所需的一切。',
-  ],
   'Example profiles': ['Example profiles', '个人资料示例'],
   'Step 1 of 2 · Privacy settings': [
     'Step 1 of 2 · Privacy settings',

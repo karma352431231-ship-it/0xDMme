@@ -27,9 +27,8 @@ ${heroSection(protectedMessaging)}
 ${rankingSection()}
 ${homeSection()}
 ${identitySection()}
-${sealedSection()}
+${sealedSection(protectedMessaging)}
 ${protectedMessaging ? quantumSection() : ''}
-${featureSection(protectedMessaging)}
 <section class="welcome-section welcome-closing" data-welcome-part>
   <h2>${t('Bring your community.')}</h2>
   <p class="welcome-text">${t('Creating one is free.')}</p>
@@ -128,7 +127,9 @@ function homeSection(): string {
 </section>`;
 }
 
-function sealedSection(): string {
+/** Everything about private chats stays together, so it never reads as a
+ * feature of communities. */
+function sealedSection(protectedMessaging: boolean): string {
   return `<section class="welcome-section" data-welcome-part>
   <div class="welcome-private">
     <div>
@@ -138,6 +139,7 @@ function sealedSection(): string {
     <div class="welcome-stage">${secretPing()}</div>
   </div>
   ${sealedExample()}
+  ${chatFeatures(protectedMessaging)}
 </section>`;
 }
 
@@ -155,7 +157,7 @@ function quantumSection(): string {
 </section>`;
 }
 
-function featureSection(protectedMessaging: boolean): string {
+function chatFeatures(protectedMessaging: boolean): string {
   const features: [WelcomeIcon, string, string][] = [
     [
       'accept',
@@ -174,15 +176,13 @@ function featureSection(protectedMessaging: boolean): string {
       t('Recovery code'),
       t('Get your messages back if you lose every device.'),
     ]);
-  return `<section class="welcome-section welcome-inside" data-welcome-part>
-  <h2>${t('Everything a good chat needs.')}</h2>
+  return `<h3>${t('Everything a private chat needs.')}</h3>
   <dl class="welcome-features">${features
     .map(
       ([symbol, name, text]) =>
         `<div>${icon(symbol)}<dt>${name}</dt><dd>${text}</dd></div>`,
     )
-    .join('')}</dl>
-</section>`;
+    .join('')}</dl>`;
 }
 
 /** Two identities that never meet: contacts see one, the web sees the other. */
