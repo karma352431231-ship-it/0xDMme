@@ -9,10 +9,6 @@ import {
 import { verifyInstalledConversationParts } from './openmls-conversation-browser.ts';
 import { verifyProtectedMedia } from './openmls-media-browser.ts';
 import {
-  runtimeSuite,
-  withLegacyArchive,
-} from '../../src/client/openmls-pilot/archive-formats.ts';
-import {
   prepareArchiveKey,
   withArchiveSeed,
 } from '../../src/client/openmls-pilot/archive-key-store.ts';
@@ -134,12 +130,7 @@ async function deliver(input: {
   reference: CapsuleReference;
 }) {
   const { runtime, alice, bob, reference } = input;
-  const scope = directScope(
-    crypto.randomUUID(),
-    alice.public,
-    bob.public,
-    runtimeSuite(runtime),
-  );
+  const scope = directScope(crypto.randomUUID(), alice.public, bob.public);
   const keyPackage = bob.device.key_package();
   const send = {
     device: alice.device,
@@ -267,7 +258,7 @@ async function restore(input: {
   );
 }
 
-async function run(runtime: OpenMlsBindings, reader = runtime) {
+async function run(runtime: OpenMlsBindings) {
   const credential = crypto.getRandomValues(new Uint8Array(32));
   const alice = participant(crypto.randomUUID(), runtime);
   const bob = participant(crypto.randomUUID(), runtime);
@@ -286,10 +277,10 @@ async function run(runtime: OpenMlsBindings, reader = runtime) {
     });
     originalDevice.free();
     originalDevice = undefined;
-    const replacement = participant(bob.public.accountId, reader);
+    const replacement = participant(bob.public.accountId, runtime);
     try {
       await restore({
-        runtime: reader,
+        runtime,
         candidate: replacement,
         capsule,
         credential,
@@ -298,8 +289,6 @@ async function run(runtime: OpenMlsBindings, reader = runtime) {
       });
       return {
         firstDirectTextDelivered: true,
-        archivedSuite: runtimeSuite(runtime),
-        activeSuite: runtimeSuite(reader),
         messageBytes: published.messageBytes,
         newDeviceRecoveredSameText: true,
         existingIdentityAuthorizedNewDevice: true,
@@ -346,8 +335,8 @@ async function archiveKeyProbe(runtime: OpenMlsBindings, step: string) {
   return { step, keyHash, unrelatedDeviceRefused: true };
 }
 
-async function loadRuntime(name: string): Promise<OpenMlsBindings> {
-  const moduleUrl = new URL(name, document.baseURI);
+async function loadRuntime(): Promise<OpenMlsBindings> {
+  const moduleUrl = new URL('openmls-pilot.js', document.baseURI);
   const runtime = (await import(moduleUrl.href)) as OpenMlsBindings & {
     default(): Promise<unknown>;
   };
@@ -358,12 +347,9 @@ async function loadRuntime(name: string): Promise<OpenMlsBindings> {
 const output = document.querySelector('output');
 expect(output !== null, 'Experimental output missing');
 try {
-  const runtime = withLegacyArchive(await loadRuntime('openmls-pilot.js'), () =>
-    loadRuntime('openmls-legacy.js'),
-  );
+  const runtime = await loadRuntime();
   const parameters = new URL(location.href).searchParams;
   const keyStep = parameters.get('archive-key');
-  const upgrade = parameters.has('archive-upgrade');
   output.textContent = JSON.stringify(
     parameters.has('media-attachment')
       ? await verifyProtectedMedia(runtime)
@@ -380,10 +366,7 @@ try {
             : parameters.has('conversation-client')
               ? await verifyInstalledConversationParts(runtime)
               : keyStep === null
-                ? await run(
-                    upgrade ? await loadRuntime('openmls-legacy.js') : runtime,
-                    runtime,
-                  )
+                ? await run(runtime)
                 : await archiveKeyProbe(runtime, keyStep),
   );
   output.dataset.status = 'passed';

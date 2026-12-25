@@ -5,11 +5,7 @@ use tls_codec::{
 };
 use wasm_bindgen::JsError;
 
-pub(super) const MAX_DIRECT_SNAPSHOT: usize = 1024 * 1024;
 pub(super) const MAX_DEVICE_SNAPSHOT: usize = 512 * 1024;
-#[cfg(not(feature = "group-capacity-probe"))]
-pub(super) const MAX_CONVERSATION_SNAPSHOT: usize = 3 * 1024 * 1024;
-#[cfg(feature = "group-capacity-probe")]
 pub(super) const MAX_CONVERSATION_SNAPSHOT: usize = 128 * 1024 * 1024;
 
 #[derive(TlsSize, TlsSerialize, TlsDeserializeBytes)]

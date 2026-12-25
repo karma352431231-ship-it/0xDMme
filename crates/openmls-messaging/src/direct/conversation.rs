@@ -2,17 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
 
-#[cfg(feature = "group-capacity-probe")]
 mod staged;
 
 const SIGNING_KEY_BYTES: usize = 1312;
-#[cfg(not(feature = "group-capacity-probe"))]
-const MAX_MEMBERS: usize = 64;
-#[cfg(feature = "group-capacity-probe")]
+/// Every device of the largest group: 200 people with 32 devices each.
 const MAX_MEMBERS: usize = 200 * 32;
-#[cfg(not(feature = "group-capacity-probe"))]
-const MAX_CONVERSATION_WELCOME: usize = 768 * 1024;
-#[cfg(feature = "group-capacity-probe")]
 const MAX_CONVERSATION_WELCOME: usize = 64 * 1024 * 1024;
 
 struct RosterDevice {
@@ -197,19 +191,11 @@ impl DirectDevice {
     }
 }
 
-#[cfg(feature = "session-persistence-probe")]
-fn checkpoint_roster_minimum() -> usize {
-    // A staged group can be saved before the first Welcome is accepted or
-    // after the last other member is removed. Direct openings still require
-    // at least two devices at their own start and join entry points.
-    if cfg!(feature = "group-capacity-probe") {
-        1
-    } else {
-        2
-    }
-}
+/// A staged group can be saved before the first Welcome is accepted or after
+/// the last other member is removed. Direct openings still require at least two
+/// devices at their own start and join entry points.
+const CHECKPOINT_ROSTER_MINIMUM: usize = 1;
 
-#[cfg(feature = "session-persistence-probe")]
 #[wasm_bindgen]
 impl DirectDevice {
     pub fn export_conversation_for_sealing(
@@ -220,7 +206,7 @@ impl DirectDevice {
             .group
             .as_ref()
             .ok_or_else(|| JsError::new("OpenMLS missing direct session"))?;
-        roster.verify_members(group.members(), checkpoint_roster_minimum())?;
+        roster.verify_members(group.members(), CHECKPOINT_ROSTER_MINIMUM)?;
         self.export_storage(session_snapshot::MAX_CONVERSATION_SNAPSHOT)
     }
 
@@ -235,7 +221,7 @@ impl DirectDevice {
             group_id,
             opened_snapshot,
             session_snapshot::MAX_CONVERSATION_SNAPSHOT,
-            |group| roster.verify_members(group.members(), checkpoint_roster_minimum()),
+            |group| roster.verify_members(group.members(), CHECKPOINT_ROSTER_MINIMUM),
         )
     }
 }

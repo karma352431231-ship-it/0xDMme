@@ -7,7 +7,6 @@ use wasm_bindgen::prelude::*;
 
 mod conversation;
 
-#[cfg(feature = "session-persistence-probe")]
 use crate::session_snapshot;
 
 pub(crate) const SUITE: Ciphersuite =
@@ -268,10 +267,9 @@ impl DirectDevice {
     }
 }
 
-#[cfg(feature = "session-persistence-probe")]
 #[wasm_bindgen]
 impl DirectDevice {
-    // Sensitive bytes for local sealing in the opt-in pilot.
+    // Sensitive bytes, only for local sealing by the caller.
     pub fn export_device_for_sealing(&self) -> Result<Vec<u8>, JsError> {
         if self.group.is_some() {
             return Err(JsError::new("OpenMLS device snapshot contains a group"));
@@ -301,39 +299,8 @@ impl DirectDevice {
         }
         Ok(Self::from_signer(device_id, provider, signer))
     }
-
-    pub fn export_session_for_sealing(&self) -> Result<Vec<u8>, JsError> {
-        let group = self
-            .group
-            .as_ref()
-            .ok_or_else(|| JsError::new("OpenMLS missing direct session"))?;
-        if group.members().count() != 2 {
-            return Err(JsError::new("OpenMLS unexpected snapshot group"));
-        }
-        self.export_storage(session_snapshot::MAX_DIRECT_SNAPSHOT)
-    }
-
-    pub fn restore_sealed_session(
-        device_id: &str,
-        group_id: &[u8],
-        opened_snapshot: &[u8],
-    ) -> Result<DirectDevice, JsError> {
-        Self::restore_group(
-            device_id,
-            group_id,
-            opened_snapshot,
-            session_snapshot::MAX_DIRECT_SNAPSHOT,
-            |group| {
-                if group.members().count() != 2 {
-                    return Err(JsError::new("OpenMLS unexpected snapshot group"));
-                }
-                Ok(())
-            },
-        )
-    }
 }
 
-#[cfg(feature = "session-persistence-probe")]
 impl DirectDevice {
     fn export_storage(&self, limit: usize) -> Result<Vec<u8>, JsError> {
         self.signer

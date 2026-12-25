@@ -37,13 +37,10 @@ if (shareTrees)
 const devices = members * devicesEach;
 assert.ok(devices > batchSize + 1, 'Use at least two admission batches.');
 
-const assets = new URL(
-  '../../.local/openmls-group-capacity/assets/',
-  import.meta.url,
-);
-const runtime = await import(new URL('openmls-capacity.js', assets).href);
+const assets = new URL('../../vendor/openmls-0.10.0-rc.2/', import.meta.url);
+const runtime = await import(new URL('openmls-pilot.js', assets).href);
 await runtime.default({
-  module_or_path: await readFile(new URL('openmls-capacity_bg.wasm', assets)),
+  module_or_path: await readFile(new URL('openmls-pilot_bg.wasm', assets)),
 });
 assert.equal(runtime.wire_suite(), 0x0020);
 

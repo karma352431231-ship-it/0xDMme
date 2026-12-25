@@ -13,7 +13,10 @@ import type {
   ArchiveAccess,
   ArchiveDevice,
 } from '../../shared/openmls-pilot/archive-access.ts';
-import { pilotSignatureBytes } from '../../shared/openmls-pilot/index.ts';
+import {
+  pilotSignatureBytes,
+  pilotSuite,
+} from '../../shared/openmls-pilot/index.ts';
 import type {
   ArchiveEnvelopes,
   ConversationScope,
@@ -32,7 +35,6 @@ import type {
 } from '../../shared/openmls-pilot/protected-delivery.ts';
 import type { SigningAuthority } from '../vault-authority/index.ts';
 import { archiveTextForDevices, openArchiveForDevice } from './archive.ts';
-import { archiveReader, runtimeSuite } from './archive-formats.ts';
 import type { Bytes, OpenMlsBindings, OpenMlsDevice } from './bindings.ts';
 import type { LivePacket } from '../../shared/openmls-pilot/live-delivery.ts';
 import { prepareLiveConversation } from './live-delivery.ts';
@@ -196,7 +198,7 @@ export async function prepareProtectedMessage(
 ): Promise<PreparedProtectedText> {
   const { runtime, sender, participants, id, senderDevice } = input;
   const scope: ConversationScope = {
-    suite: runtimeSuite(runtime),
+    suite: pilotSuite,
     id,
     senderDevice,
     senderAccount: participants.sender.directory.accountId,
@@ -326,11 +328,12 @@ export async function readProtectedDelivery(input: {
   ) {
     throw new Error('Experimental protected delivery rejected.');
   }
-  const reader = await archiveReader(runtime, manifest.scope.suite);
-  if (grant.keyHash !== (await digest(encode(reader.archive_public_key(seed)))))
+  if (
+    grant.keyHash !== (await digest(encode(runtime.archive_public_key(seed))))
+  )
     throw new Error('Experimental protected delivery rejected.');
   const text = await openArchiveForDevice({
-    reader,
+    reader: runtime,
     device,
     seed,
     envelope: base64(envelope, 2048),

@@ -26,14 +26,12 @@ import {
   protectedPublication,
 } from '../../shared/openmls-pilot/protected-delivery.ts';
 import type { ProtectedPublication } from '../../shared/openmls-pilot/protected-delivery.ts';
-import type { PilotSuite } from '../../shared/openmls-pilot/index.ts';
 import type { PilotProtectedDeliveryStore } from './protected-delivery-store.ts';
 import type { PilotStore } from './store.ts';
 import type { createProtectedMediaReader } from './media-delivery.ts';
 import type { createProtectedRemoval } from './removal.ts';
 
 interface ProtectedDependencies {
-  writeSuite: PilotSuite;
   delivery: PilotProtectedDeliveryStore;
   store: Pick<PilotStore, 'deviceKey'>;
   verify: PilotSignatureVerifier;
@@ -189,7 +187,7 @@ function inboxCursor(input: unknown): string {
 }
 
 async function publishProtected(
-  { delivery, store, verify, writeSuite }: ProtectedDependencies,
+  { delivery, store, verify }: ProtectedDependencies,
   session: AccountSession,
   publication: ProtectedPublication,
 ): Promise<{ hash: string }> {
@@ -215,7 +213,6 @@ async function publishProtected(
     authority: { session, directory: manifest.senderDirectory },
     publication,
     hash,
-    writeSuite,
   });
   return { hash };
 }

@@ -128,13 +128,12 @@ async function prepare(
   const sourceSeed = envelope ? seed : root;
   if (!sourceSeed) return;
   const wrapped = encode(
-    await rewrapLinkedArchive({
+    rewrapLinkedArchive({
       runtime,
       record: decodePilotArchive(scope, archive),
       source: local,
       seed: sourceSeed,
       ...(envelope ? { envelope } : {}),
-      linked: raw['linked'] === true,
       target,
       targetKey: base64(target.archiveKey, pilotArchiveKeyBytes),
     }),

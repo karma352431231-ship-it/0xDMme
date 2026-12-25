@@ -5,7 +5,6 @@ import { eventHash } from '../../shared/devices/index.ts';
 import type {
   PilotPacket,
   PilotPublication,
-  PilotSuite,
 } from '../../shared/openmls-pilot/index.ts';
 import type {
   ContactAuthority,
@@ -49,9 +48,8 @@ export class PilotDeliveryStore {
     publication: PilotPublication;
     hash: string;
     senderKey: string;
-    writeSuite: PilotSuite;
   }): Promise<void> {
-    const { authority, publication, hash, senderKey, writeSuite } = input;
+    const { authority, publication, hash, senderKey } = input;
     const { packet } = publication;
     const { id, senderAccount, recipientAccount, recipientDevice } =
       packet.scope;
@@ -60,11 +58,6 @@ export class PilotDeliveryStore {
       () => Promise.resolve(recipientAccount),
       async (client) => {
         if (await this.accepted(client, { id, senderAccount, hash })) return;
-        if (packet.scope.suite !== writeSuite)
-          throw new AccountError(
-            409,
-            'Experimental write suite is unavailable.',
-          );
         if (
           !(await this.contacts.messageDeliveryAllowed(
             client,

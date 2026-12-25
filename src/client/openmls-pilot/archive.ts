@@ -6,7 +6,6 @@ import type {
 import type { ArchiveDevice } from '../../shared/openmls-pilot/archive-access.ts';
 import { bytesHash } from '../../shared/vault/index.ts';
 import { openBlock, sealBlock } from '../vault-crypto/index.ts';
-import { archiveReader, requireRuntimeSuite } from './archive-formats.ts';
 import type { Bytes, OpenMlsBindings, OpenMlsDevice } from './bindings.ts';
 import type { DirectScope } from './direct.ts';
 
@@ -117,7 +116,6 @@ export async function archiveDirectText(input: {
   text: string;
 }): Promise<RecipientArchive & { signature: Bytes }> {
   const { runtime, sender, recipientKey, scope, text } = input;
-  requireRuntimeSuite(runtime, scope.suite);
   const raw = crypto.getRandomValues(new Uint8Array(32));
   try {
     const ciphertext = await sealBlock(
@@ -153,7 +151,6 @@ async function sealConversation(
   raw: Bytes,
 ): Promise<ConversationArchive & { signature: Bytes }> {
   const { runtime, sender, archiveKeys, scope, text } = input;
-  requireRuntimeSuite(runtime, scope.suite);
   if (scope.senderAccount === scope.recipientAccount)
     throw new Error('Experimental archive requires two distinct accounts');
   const record: ConversationArchive = {
@@ -262,8 +259,7 @@ export async function readDirectArchive(input: {
     throw new Error('Experimental archive signature rejected');
   }
   const { envelope, context } = archiveEnvelope(record, accountId);
-  const reader = await archiveReader(runtime, record.scope.suite);
-  const raw = reader.open_archive_key(seed, context, envelope);
+  const raw = runtime.open_archive_key(seed, context, envelope);
   return openArchivedContent(raw, record);
 }
 
@@ -307,24 +303,20 @@ async function openArchivedContent(
 
 /** Rewrap only one accepted message key. The provisioned device never receives
  * the source device seed or the independent account root. */
-export async function rewrapLinkedArchive(input: {
+export function rewrapLinkedArchive(input: {
   runtime: OpenMlsBindings;
   record: ConversationArchive;
   source: ArchiveDevice;
   seed: Bytes;
   envelope?: Bytes;
-  linked?: boolean;
   target: ArchiveDevice;
   targetKey: Bytes;
-}): Promise<Bytes> {
+}): Bytes {
   const { runtime, record, source, seed, envelope, target, targetKey } = input;
-  const reader = input.linked
-    ? runtime
-    : await archiveReader(runtime, record.scope.suite);
   const sourceCopy = envelope
     ? { envelope, context: deviceContext(record.scope, source) }
     : archiveEnvelope(record, source.accountId);
-  const raw = reader.open_archive_key(
+  const raw = runtime.open_archive_key(
     seed,
     sourceCopy.context,
     sourceCopy.envelope,

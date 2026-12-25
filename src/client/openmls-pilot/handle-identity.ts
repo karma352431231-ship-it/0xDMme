@@ -9,7 +9,6 @@ import { recoveryCodeStatement } from '../../shared/openmls-pilot/recovery-code.
 import type { RecoveryCodeProof } from '../../shared/openmls-pilot/recovery-code.ts';
 import type { VaultAuthority } from '../vault-authority/index.ts';
 import { prepareArchiveKey, withArchiveSeed } from './archive-key-store.ts';
-import { runtimeSuite } from './archive-formats.ts';
 import type { Bytes, OpenMlsBindings } from './bindings.ts';
 import { verifyAccountArchiveKey } from './conversation-authority.ts';
 import type { ConversationPort } from './conversation-authority.ts';
@@ -53,7 +52,6 @@ async function createOwnerCapsule(
         material,
         identity,
         reader: runtime,
-        suite: runtimeSuite(runtime),
       });
       const capsule = { reference, ciphertext: encode(ciphertext) };
       const statement = recoveryCodeStatement({

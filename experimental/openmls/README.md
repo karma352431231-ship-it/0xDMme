@@ -61,9 +61,8 @@ It exercises an explicitly versioned experimental suite in a separate build.
 The production chat transport, mobile key custody and public source delivery
 need their own integration and verification.
 
-After `npm ci`, install the Rust `wasm32-unknown-unknown` target and use
-`wasm-bindgen` CLI 0.2.130 to match the locked crate. The build accepts
-`OPENMLS_WASM_BINDGEN` when the CLI lives outside `PATH`.
+The library itself lives in `crates/openmls-messaging` and ships as reviewed
+files in `vendor/openmls-0.10.0-rc.2`, so these checks need no Rust tools.
 
 ```sh
 npm run build:openmls-pilot
@@ -74,14 +73,8 @@ Open the loopback page at `http://127.0.0.1:8042/`. It runs the first send,
 recipient verification, a new-device restore and the related refusal cases.
 The output records booleans and the encrypted packet size.
 
-The normal build writes the draft-08 suite with code point `0x0020`. The
-signed conversation scope also identifies the archive key derivation. An
-archive written by the previous `0x0052` pilot loads its pinned reader on
-demand. The encrypted capsule retains its matching derivation and signed
-identity. Open `http://127.0.0.1:8042/?archive-upgrade` to write with the old
-WASM and recover the same synthetic text with the new client on a new device.
-The authenticated server fixture accepts new publications using its configured
-write suite and can return receipts for previously accepted publications.
+The library writes one format, with code point `0x0020`. The signed
+conversation scope names it, and the server refuses any other name.
 
 ## Protected attachment descriptor
 
@@ -119,13 +112,10 @@ group files, handle files and physical devices require separate validation.
 
 ## Single-session group capacity probe
 
-The capacity build uses the draft-08 provider and an independent output
-directory. It measures a single MLS group under the approved limits of 200
-participants and 32 devices per account. The normal pilot retains its current
-roster and transport limits.
+This probe measures a single MLS group under the approved limits of 200
+participants and 32 devices per account.
 
 ```sh
-sh experimental/openmls/build-group-capacity.sh
 node experimental/openmls/check-group-capacity.mjs 64 1
 node experimental/openmls/check-group-capacity.mjs 200 1 --renew
 ```
@@ -160,13 +150,12 @@ Raw evidence stays in `.local/openmls-group-capacity/`.
 
 ### Staged admission in one MLS group
 
-The capacity build can add devices to the same MLS group in successive
+The library can add devices to the same MLS group in successive
 commits. The fixture prepares synthetic device keys and measures a JSON
 request that carries the encoded MLS Commit and Welcome for each stage.
 `--last-alone` leaves exactly one device for the final stage.
 
 ```sh
-sh experimental/openmls/build-group-capacity.sh
 node experimental/openmls/check-staged-group.mjs 8 1 2 --last-alone
 node experimental/openmls/check-staged-group.mjs 200 1 32 --last-alone
 node experimental/openmls/check-staged-group.mjs 200 1 16 --last-alone
@@ -207,7 +196,6 @@ digests have been checked. The recipient verifies the signed manifest and
 reassembles the original bytes before calling OpenMLS.
 
 ```sh
-sh experimental/openmls/build-group-capacity.sh
 node experimental/openmls/check-staged-group.mjs 8 1 2 --last-alone --parts
 node experimental/openmls/check-staged-group.mjs 200 1 32 --last-alone --parts
 node experimental/openmls/check-staged-group.mjs 200 4 32 --last-alone --parts
@@ -299,7 +287,6 @@ order and exchanges a live message after the other stages have completed.
 The fixture also checks wrong-epoch tree rejection and live revocation.
 
 ```sh
-sh experimental/openmls/build-group-capacity.sh
 node experimental/openmls/check-staged-group.mjs 8 1 2 --last-alone --shared-tree
 node experimental/openmls/check-staged-group.mjs 200 32 256 --last-alone --parts --shared-tree
 ```
@@ -346,7 +333,6 @@ requires discarding the temporary device instance and opening its sealed
 pre-join state.
 
 ```sh
-sh experimental/openmls/build-group-capacity.sh
 node experimental/openmls/check-protected-tree.mjs 80 32
 node experimental/openmls/check-protected-tree.mjs 6400 256
 OPENMLS_PRODUCT_BROWSER=1 sh experimental/openmls/run-http.sh
@@ -646,8 +632,7 @@ available when the reserve is exhausted or a recipient is offline.
 
 ## Protected outbox after process death
 
-The protected session probe uses the `session-persistence-probe` Cargo
-feature. It commits the sealed MLS state and the exact signed version 3
+The protected session probe commits the sealed MLS state and the exact signed version 3
 request in one IndexedDB record, using a nonextractable AES-GCM key. The
 seal binds the account, device, public group ID, accepted opening, local
 revision, and pending request digest. Writes compare the stored revision, and
@@ -658,14 +643,12 @@ PostgreSQL commits, stop the isolated test app, and release the response. A fres
 process restores the original group and retries the saved bytes. The fixture
 checks the incoming body digest on the server, the unique accepted delivery,
 the original receipt, and new traffic in both directions. A third process
-opens the same group with an empty outbox. The snapshot API is available in
-the feature-enabled probe build. Product integration and recovery from an
-arbitrary rollback of the entire local browser store remain open.
+opens the same group with an empty outbox. Recovery from an arbitrary rollback
+of the entire local browser store remains open.
 
 ## Integrated phone acceptance
 
-For the local recovery-code test build, generate the two OpenMLS WASM artifacts
-with `npm run build:openmls-pilot`, then build the installed assets with
+For the local recovery-code test build, build the installed assets with
 `OPENMLS_RECOVERY_TEST=1 npm run mobile:build`. Enable the same flag on the
 temporary mobile server and use a disposable loopback database named
 `hash_talk_test_openmls_recovery_<suffix>`. The packaged manifest marks the
@@ -761,8 +744,7 @@ builds and a disposable database.
    device and verify that new sends use the new directory.
 3. Recover the same account in a fresh test installation. Verify that wallet
    confirmation and the enrolled credential are both required. Read
-   history written under `0x0052` and `0x0020`, then send and receive a
-   message under `0x0020`.
+   earlier history, then send and receive a message.
 
 4. Exercise group invitations, admission, original files and gallery, replies,
    edits, reactions, receipts, removal, and offline continuation. Revoke a member

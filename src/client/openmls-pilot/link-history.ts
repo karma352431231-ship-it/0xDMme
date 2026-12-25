@@ -101,13 +101,12 @@ async function prepareGrant(
   if (!seed) return;
   const target = destination.access.body;
   const envelope = encode(
-    await rewrapLinkedArchive({
+    rewrapLinkedArchive({
       runtime: turn.runtime,
       record: decodePilotArchive(scope, archive),
       source: local,
       seed,
       ...(sourceEnvelope ? { envelope: sourceEnvelope } : {}),
-      linked: raw['link_proof'] !== null && raw['link_proof'] !== undefined,
       target,
       targetKey: base64(target.archiveKey, pilotArchiveKeyBytes),
     }),

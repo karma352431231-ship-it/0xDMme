@@ -3,7 +3,7 @@ import { canonical, fingerprint } from '../devices/index.ts';
 import { bytesHash } from '../vault/index.ts';
 import { pilotArchiveKeyBytes } from './archive-access.ts';
 import {
-  draft08PilotSuite,
+  parsePilotSuite,
   encodedBytes,
   pilotPublicKeyBytes,
   pilotSignatureBytes,
@@ -89,7 +89,8 @@ function capsuleBlock(value: unknown): CapsuleReference['block'] {
 
 export function recoveryCapsuleReference(value: unknown): CapsuleReference {
   const record = object(value);
-  const fields = [
+  keys(record, [
+    'suite',
     'accountId',
     'id',
     'epoch',
@@ -97,17 +98,11 @@ export function recoveryCapsuleReference(value: unknown): CapsuleReference {
     'identityKey',
     'archiveKey',
     'block',
-  ];
-  const suite = record['suite'];
-  if (Object.hasOwn(record, 'suite')) fields.push('suite');
-  keys(record, fields);
-  if (
-    record['epoch'] !== 1 ||
-    (fields.includes('suite') && suite !== draft08PilotSuite)
-  )
+  ]);
+  if (record['epoch'] !== 1)
     throw new AccountError(400, 'Invalid recovery capsule format.');
   return {
-    ...(suite === draft08PilotSuite ? { suite } : {}),
+    suite: parsePilotSuite(record['suite']),
     accountId: uuid(record['accountId']),
     id: uuid(record['id']),
     epoch: 1,

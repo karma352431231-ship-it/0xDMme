@@ -8,6 +8,9 @@ INVENTARIO_BLOCO_00.md
 vendor/emoji/annotations-*.json
 vendor/emoji/annotationsDerived-*.json
 
+# Generated loader, compared byte for byte with its reviewed hash.
+vendor/openmls-0.10.0-rc.2/openmls-pilot.js
+
 # Generated native assets and plugin copies; authored native metadata stays checked.
 mobile/android/app/src/main/assets/
 mobile/android/app/build/

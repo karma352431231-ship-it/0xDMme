@@ -1,6 +1,5 @@
 import { base64, encode, object, uuid } from '../../shared/account/index.ts';
 import type { AccountSession } from '../../shared/account/index.ts';
-import { pilotSuite } from '../../shared/openmls-pilot/index.ts';
 import type { CapsuleReference } from '../../shared/openmls-pilot/index.ts';
 import {
   recoveryCapsuleReference,
@@ -8,7 +7,6 @@ import {
 } from '../../shared/openmls-pilot/recovery-code.ts';
 import type { SignedRecoveryCodeUpdate } from '../../shared/openmls-pilot/recovery-code.ts';
 import type { SigningAuthority } from '../vault-authority/index.ts';
-import { archiveReader, runtimeSuite } from './archive-formats.ts';
 import type { Bytes, OpenMlsBindings } from './bindings.ts';
 import {
   rememberRecoveryMaterial,
@@ -120,20 +118,17 @@ async function signedUpdate({
   signal: AbortSignal;
 }): Promise<SignedRecoveryCodeUpdate> {
   const runtime = await port.runtime();
-  const suite = current ? (current.suite ?? pilotSuite) : runtimeSuite(runtime);
-  const reader = await archiveReader(runtime, suite);
   signal.throwIfAborted();
   const material = await localMaterial(runtime, session, current);
   try {
-    return await withRecoveryIdentity(reader, material, async (identity) => {
+    return await withRecoveryIdentity(runtime, material, async (identity) => {
       signal.throwIfAborted();
       const { reference, ciphertext } = await sealRecoveryCapsule({
         accountId: session.accountId,
         credential,
         material,
         identity,
-        reader,
-        suite,
+        reader: runtime,
       });
       if (
         current &&

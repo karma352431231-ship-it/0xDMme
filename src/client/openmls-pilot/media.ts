@@ -5,7 +5,6 @@ import { attachmentContent } from '../../shared/attachments/index.ts';
 import type { AttachmentContent } from '../../shared/attachments/index.ts';
 import { canonical, fingerprint } from '../../shared/devices/index.ts';
 import type { ConversationScope } from '../../shared/openmls-pilot/index.ts';
-import { draft08PilotSuite } from '../../shared/openmls-pilot/index.ts';
 import {
   protectedMediaBlock,
   protectedMediaBytes,
@@ -39,8 +38,6 @@ export async function sealProtectedMedia(
   input: AttachmentContent,
   social?: SocialMedia,
 ): Promise<{ block: ProtectedMediaBlock; ticket: string }> {
-  if (scope.suite !== draft08PilotSuite)
-    throw new Error('Protected media requires the draft-08 suite.');
   const content = social
     ? socialAttachment(input, social)
     : attachmentContent(input);

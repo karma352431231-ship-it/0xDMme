@@ -15,7 +15,6 @@ import type {
   ConversationScope,
   EncodedConversationArchive,
 } from '../../shared/openmls-pilot/index.ts';
-import type { PilotSuite } from '../../shared/openmls-pilot/index.ts';
 import { liveRosterMember } from '../../shared/openmls-pilot/live-delivery.ts';
 import type { ProtectedMediaBlock } from '../../shared/openmls-pilot/media.ts';
 import { matchesLiveAudience } from '../../shared/openmls-pilot/protected-delivery.ts';
@@ -77,7 +76,6 @@ interface ProtectedSend {
   authority: ContactAuthority;
   publication: ProtectedPublication;
   hash: string;
-  writeSuite: PilotSuite;
 }
 
 const missingDelivery = () =>
@@ -234,7 +232,6 @@ export class PilotProtectedDeliveryStore {
     authority,
     publication,
     hash,
-    writeSuite,
   }: ProtectedSend): Promise<void> {
     const { senderAccount, recipientAccount, id } = publication.manifest.scope;
     await this.contacts.withMessageParticipants(
@@ -243,11 +240,6 @@ export class PilotProtectedDeliveryStore {
       async (client) => {
         if (await this.alreadyAccepted(client, { id, senderAccount, hash }))
           return;
-        if (publication.manifest.scope.suite !== writeSuite)
-          throw new AccountError(
-            409,
-            'Experimental write suite is unavailable.',
-          );
         if (
           !(await this.contacts.messageDeliveryAllowed(
             client,

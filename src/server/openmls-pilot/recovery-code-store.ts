@@ -1,8 +1,6 @@
 import type { PoolClient } from 'pg';
 import { AccountError } from '../../shared/account/index.ts';
 import { canonical } from '../../shared/devices/index.ts';
-import { pilotSuite } from '../../shared/openmls-pilot/index.ts';
-import type { PilotSuite } from '../../shared/openmls-pilot/index.ts';
 import type {
   EncodedRecoveryCapsule,
   RecoveryCodeProof,
@@ -46,7 +44,6 @@ function checkReplacement(
 export async function saveRecoveryCode(
   client: PoolClient,
   update: RecoveryCodeUpdate,
-  writeSuite: PilotSuite,
   proof: RecoveryCodeProof,
 ): Promise<boolean> {
   const { capsule, previous } = update;
@@ -69,8 +66,6 @@ export async function saveRecoveryCode(
   }
   if (previous !== null)
     throw new AccountError(409, 'There is no recovery code to replace.');
-  if ((capsule.reference.suite ?? pilotSuite) !== writeSuite)
-    throw new AccountError(409, 'Recovery code requires the active format.');
   await client.query(
     'INSERT INTO openmls_pilot.accounts (account_id, capsule, recovery_proof) VALUES ($1, $2, $3)',
     [accountId, capsule, proof],

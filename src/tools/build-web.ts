@@ -1,7 +1,4 @@
-import {
-  addOpenMlsTestAssets,
-  openMlsWorkerInjection,
-} from './openmls-test-assets.ts';
+import { openMlsWorkerInjection } from './openmls/assets.ts';
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, unlink, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
@@ -15,6 +12,7 @@ const mime = new Map([
   ['.js', 'text/javascript; charset=utf-8'],
   ['.css', 'text/css; charset=utf-8'],
   ['.html', 'text/html; charset=utf-8'],
+  ['.txt', 'text/plain; charset=utf-8'],
   ['.svg', 'image/svg+xml'],
   ['.png', 'image/png'],
   ['.webmanifest', 'application/manifest+json'],
@@ -33,7 +31,6 @@ const files = new Map(
     defines: { OPENMLS_RECOVERY_TEST: recoveryCodeTest ? 'true' : 'false' },
   }),
 );
-if (recoveryCodeTest) await addOpenMlsTestAssets(root, files);
 function asset(name: string, bytes: Uint8Array): string {
   files.set(name, bytes);
   return `/${name}`;
@@ -50,9 +47,7 @@ async function bundleWorker(
       ...define,
       OPENMLS_RECOVERY_TEST: recoveryCodeTest ? 'true' : 'false',
     },
-    ...(recoveryCodeTest
-      ? { inject: [await openMlsWorkerInjection(root)] }
-      : {}),
+    ...(recoveryCodeTest ? { inject: [openMlsWorkerInjection(root)] } : {}),
     write: false,
     platform: 'browser',
     format: 'esm',
@@ -73,7 +68,7 @@ async function pruneGeneratedAssets(): Promise<void> {
       ? entry.name.slice(0, -3)
       : entry.name;
     if (
-      !/^(?:(?:app|i18n-catalog|emoji-catalog|language-start|source-document|phantom-probe|recovery-return|attachment-worker|voice-worklet)-[a-f0-9]{16}\.(?:js|css)|emoji-[a-f0-9]{16}\.json\.gz|source-[a-f0-9]{16}\.tar\.gz|matrix-crypto-18\.9\.0-source-[a-f0-9]{16}-\d{2}\.bin|openmls-(?:pilot|legacy)\.(?:js|wasm)|libsodium-\d+\.\d+\.\d+-sources-[a-f0-9]{16}\.tar\.xz)$/u.test(
+      !/^(?:(?:app|i18n-catalog|emoji-catalog|language-start|source-document|phantom-probe|recovery-return|attachment-worker|voice-worklet)-[a-f0-9]{16}\.(?:js|css)|emoji-[a-f0-9]{16}\.json\.gz|source-[a-f0-9]{16}\.tar\.gz|matrix-crypto-18\.9\.0-source-[a-f0-9]{16}-\d{2}\.bin|openmls-(?:pilot|legacy)\.(?:js|wasm)|openmls-[a-z0-9.-]+-(?:notices\.txt|sources-[a-f0-9]{16}\.tar\.gz)|libsodium-\d+\.\d+\.\d+-sources-[a-f0-9]{16}\.tar\.xz)$/u.test(
         original,
       ) ||
       files.has(entry.name)
@@ -96,6 +91,7 @@ const paths = [...files.keys()]
     (name) =>
       !name.endsWith('.tar.gz') &&
       !name.endsWith('.tar.xz') &&
+      !name.endsWith('.txt') &&
       !name.startsWith('matrix-crypto-18.9.0-source') &&
       name !== 'wallet.html' &&
       name !== 'recovery.html' &&

@@ -1,6 +1,6 @@
 import { AccountError, keys, object } from '../account/index.ts';
 import { canonical, digest } from '../devices/index.ts';
-import { conversationScope, draft08PilotSuite, encodedBytes } from './index.ts';
+import { conversationScope, encodedBytes } from './index.ts';
 import type { ConversationScope } from './index.ts';
 
 export type ProtectedBodyKind = 'text' | 'profile';
@@ -23,7 +23,7 @@ export function protectedBodyBlock(input: unknown): ProtectedBodyBlock {
   keys(data, ['version', 'scope', 'kind', 'ciphertext']);
   const scope = conversationScope(data['scope']);
   const kind = protectedBodyKind(data['kind']);
-  if (data['version'] !== 1 || scope.suite !== draft08PilotSuite)
+  if (data['version'] !== 1)
     throw new AccountError(400, 'Unsupported protected message body.');
   return {
     version: 1,

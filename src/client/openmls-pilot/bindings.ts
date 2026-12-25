@@ -81,9 +81,8 @@ export interface OpenMlsRecoveryIdentity {
 }
 
 export interface OpenMlsBindings {
-  wire_suite?(): number;
+  wire_suite(): number;
   staged_tree_part_lengths?(tree: Bytes): Uint32Array;
-  legacyArchive?(): Promise<ArchiveBindings>;
   DirectDevice: {
     new (deviceId: string): OpenMlsDevice;
     restore_device?(

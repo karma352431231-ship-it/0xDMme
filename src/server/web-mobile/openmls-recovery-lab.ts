@@ -1,6 +1,5 @@
 import { readFile } from 'node:fs/promises';
 import { AccountError } from '../../shared/account/index.ts';
-import { draft08PilotSuite } from '../../shared/openmls-pilot/index.ts';
 import type { PilotSignatureVerifier } from '../../shared/openmls-pilot/device-binding.ts';
 import type { Database } from '../database/index.ts';
 import { databasePool } from '../database/index.ts';
@@ -9,7 +8,7 @@ import { openRecoveryPilot } from '../openmls-pilot/index.ts';
 
 async function loadVerifier(): Promise<PilotSignatureVerifier> {
   const assets = new URL(
-    '../../../.local/openmls-pilot/assets/',
+    '../../../vendor/openmls-0.10.0-rc.2/',
     import.meta.url,
   );
   const module = (await import(new URL('openmls-pilot.js', assets).href)) as {
@@ -25,7 +24,7 @@ async function loadVerifier(): Promise<PilotSignatureVerifier> {
     ),
   });
   if (module.wire_suite() !== 0x0020)
-    throw new Error('The mobile recovery lab requires the draft-08 WASM.');
+    throw new Error('The mobile recovery lab requires the reviewed library.');
   return module.verify_identity_signature;
 }
 
@@ -89,7 +88,6 @@ export async function openMobileRecoveryLab({
           history: database.socialHistory,
           media: database.socialMedia,
         },
-        writeSuite: draft08PilotSuite,
         verify,
         ...(objects ? { media: { store: database.attachments, objects } } : {}),
       }),

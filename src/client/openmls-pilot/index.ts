@@ -1,4 +1,3 @@
-export { withLegacyArchive } from './archive-formats.ts';
 export type { OpenMlsBindings } from './bindings.ts';
 export { RecoveryCodeSettings } from './recovery-code-settings.ts';
 export { restoreMessaging } from './restore-messaging.ts';

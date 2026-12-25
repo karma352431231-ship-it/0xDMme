@@ -1,4 +1,3 @@
-import { addOpenMlsTestAssets } from './openmls-test-assets.ts';
 import { readFile } from 'node:fs/promises';
 import {
   appExternalContent,
@@ -41,6 +40,5 @@ export async function mobileProductAssets(
       new URL('mobile/ios/licenses/CAPACITOR_KEYBOARD_MIT.txt', root),
     ),
   );
-  if (options.recoveryCodeTest) await addOpenMlsTestAssets(root, files);
   return files;
 }

@@ -26,15 +26,10 @@ assert.ok(
   !renewing || count >= 3,
   'The renewal fixture needs a surviving peer.',
 );
-const directory = new URL(
-  '../../.local/openmls-group-capacity/assets/',
-  import.meta.url,
-);
-const runtime = await import(new URL('openmls-capacity.js', directory).href);
+const directory = new URL('../../vendor/openmls-0.10.0-rc.2/', import.meta.url);
+const runtime = await import(new URL('openmls-pilot.js', directory).href);
 await runtime.default({
-  module_or_path: await readFile(
-    new URL('openmls-capacity_bg.wasm', directory),
-  ),
+  module_or_path: await readFile(new URL('openmls-pilot_bg.wasm', directory)),
 });
 assert.equal(runtime.wire_suite(), 0x0020);
 

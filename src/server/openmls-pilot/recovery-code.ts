@@ -5,7 +5,6 @@ import {
   requireWalletSession,
 } from '../../shared/account/index.ts';
 import type { AccountSession } from '../../shared/account/index.ts';
-import type { PilotSuite } from '../../shared/openmls-pilot/index.ts';
 import { fingerprint, verify } from '../../shared/devices/index.ts';
 import {
   pilotPublicKeyBytes,
@@ -30,7 +29,6 @@ type Dependencies = {
   contacts: Pick<ContactStore, 'withMessageAuthority'>;
   devices: Pick<DeviceStore, 'currentInTransaction'>;
   verifyIdentity: PilotSignatureVerifier;
-  writeSuite: PilotSuite;
   quota: Pick<MessageStore, 'assertProtectedQuota'>;
 };
 
@@ -56,7 +54,7 @@ export function createRecoveryCodeOperations(dependencies: Dependencies) {
 }
 
 async function updateCode(
-  { contacts, devices, verifyIdentity, writeSuite, quota }: Dependencies,
+  { contacts, devices, verifyIdentity, quota }: Dependencies,
   session: AccountSession,
   data: Record<string, unknown>,
 ) {
@@ -92,7 +90,7 @@ async function updateCode(
       if (!device)
         throw new AccountError(403, 'Recovery code device is unauthorized.');
       await verify(device.signing, directoryProof, statement);
-      const changed = await saveRecoveryCode(client, body, writeSuite, {
+      const changed = await saveRecoveryCode(client, body, {
         directory: body.directory,
         revision: directory.revision,
         deviceId: session.deviceId,

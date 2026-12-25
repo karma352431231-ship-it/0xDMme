@@ -162,8 +162,8 @@ await test('only the isolated recovery build has a larger bounded OpenMLS asset 
   await writeFile(join(temporary, 'sw.js'), '// synthetic shell');
   const approved = [
     'openmls-pilot.wasm',
-    'openmls-legacy.wasm',
     'app-1234567890abcdef.js',
+    'openmls-0.10.0-rc.2-sources-1234567890abcdef.tar.gz',
   ];
   const manifest = [
     { path: '/index.html', type: 'text/html' },

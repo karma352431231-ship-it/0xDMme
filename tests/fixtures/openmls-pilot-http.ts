@@ -44,7 +44,6 @@ import {
   withRecoveryIdentity,
 } from '../../src/client/openmls-pilot/recovery.ts';
 import type { OpenMlsBindings } from '../../src/client/openmls-pilot/bindings.ts';
-import { runtimeSuite } from '../../src/client/openmls-pilot/archive-formats.ts';
 import { verifyGroupMaterial } from '../../src/client/openmls-pilot/group-material.ts';
 import { verifyGroupPublisher } from '../../src/client/openmls-pilot/group-publisher.ts';
 import {
@@ -182,7 +181,6 @@ import {
   pilotBodyLimit,
   pilotLargeBodyLimit,
   pilotPublicKeyBytes,
-  pilotSuite,
 } from '../../src/shared/openmls-pilot/index.ts';
 import type {
   ConversationScope,
@@ -553,7 +551,6 @@ async function exerciseDelivery(input: {
     crypto.randomUUID(),
     alice.participant,
     bob.participant,
-    runtimeSuite(runtime),
   );
   const delivery = encryptFirstText({
     device: alice.device,
@@ -844,7 +841,6 @@ async function exerciseConversationArchive(input: {
     crypto.randomUUID(),
     alice.participant,
     bob.participant,
-    runtimeSuite(runtime),
   );
   const delivery = encryptDirectText({
     device: alice.device,
@@ -1959,7 +1955,7 @@ async function applicationBrowserRequest(
   const asset = route === '/' ? 'index.html' : route.slice(1);
   if (
     request.method !== 'GET' ||
-    !/^(?:index\.html|probe\.js|attachment-worker\.js|matrix-crypto-18\.9\.0\.wasm|openmls-(?:pilot|legacy)(?:\.js|_bg\.wasm))$/u.test(
+    !/^(?:index\.html|probe\.js|attachment-worker\.js|matrix-crypto-18\.9\.0\.wasm|openmls-pilot(?:\.js|_bg\.wasm))$/u.test(
       asset,
     )
   ) {
@@ -4604,11 +4600,11 @@ async function exerciseMixedDelivery(
       publishRequest(
         await signedManifest(alice, publication, {
           ...manifest,
-          scope: { ...scope, suite: pilotSuite },
+          scope: { ...scope, suite: 'openmls-draft-0052-v1' as never },
         }),
       ),
     ),
-    { status: 409, message: 'Experimental write suite is unavailable.' },
+    { status: 400, message: 'Invalid experimental suite.' },
   );
   await assert.rejects(
     alice.client.operate({
@@ -5258,7 +5254,6 @@ async function preparedRecoveryCode(input: {
       material,
       identity,
       reader: runtime,
-      suite: runtimeSuite(runtime),
     });
     const body = {
       directory: owner.directory,
@@ -5298,12 +5293,7 @@ async function recoveredWithReplacement(input: {
     deviceId: writerId,
     signingKey: writer.signing_key(),
   };
-  const scope = directScope(
-    crypto.randomUUID(),
-    sender,
-    owner.participant,
-    runtimeSuite(runtime),
-  );
+  const scope = directScope(crypto.randomUUID(), sender, owner.participant);
   const archive = await archiveDirectText({
     runtime,
     sender: writer,
@@ -5686,7 +5676,6 @@ async function runHttpRegression(): Promise<void> {
       contacts: database.contacts,
       devices: database.devices,
       verify: runtime.verify_identity_signature,
-      writeSuite: runtimeSuite(runtime),
       groups: database.groups,
       groupMessages: database.groupMessages,
       viewOnce: database.viewOnce,
@@ -5753,7 +5742,7 @@ async function runHttpRegression(): Promise<void> {
       linkedDeviceBoundKeyToCurrentSignedDirectory: true,
       protectedDeliveryWithoutAnyKeyPackages: true,
       mixedPublicationDeliveredToReadyAndOfflineDevices: true,
-      signedLegacySuiteRefusedForNewWrites: true,
+      signedUnknownFormatRefused: true,
       sameMlsGroupDeliveredFollowUpsInBothDirections: true,
       offlineDeviceOpenedProtectedFollowUp: true,
       exactFollowUpRetriesAndPacketReplayChecked: true,

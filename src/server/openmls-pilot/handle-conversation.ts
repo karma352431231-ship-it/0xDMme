@@ -16,7 +16,6 @@ import {
   pilotPublicKeyBytes,
   pilotSignatureBytes,
 } from '../../shared/openmls-pilot/index.ts';
-import type { PilotSuite } from '../../shared/openmls-pilot/index.ts';
 import {
   matchesLiveAudience,
   protectedDeliveryHash,
@@ -60,7 +59,6 @@ interface HandleDependencies {
   history: Pick<SocialHistoryStore, 'owned' | 'received'>;
   media: Pick<SocialMediaStore, 'admit'>;
   verifier: PilotSignatureVerifier;
-  suite: PilotSuite;
 }
 const stale = () =>
   new AccountError(
@@ -229,8 +227,7 @@ async function verifyPublication(
   const { manifest, signature } = publication;
   if (
     manifest.scope.senderAccount !== context.actor.id ||
-    manifest.scope.senderDevice !== alias ||
-    manifest.scope.suite !== dependencies.suite
+    manifest.scope.senderDevice !== alias
   )
     throw new AccountError(403, 'Protected handle sender scope differs.');
   const hash = await protectedDeliveryHash(manifest);

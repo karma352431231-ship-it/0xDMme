@@ -19,3 +19,41 @@ permissions:
 jobs:
   reproducible-release:
     uses: ./.github/workflows/release-build.yml
+
+  # Compiles the message protection library and requires the vendored bytes.
+  message-protection:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            bindgen: aarch64-apple-darwin
+            sha256: b90ddb9357f584b1af897d58ad77e4cce2b48fc17e2a967bc249a87f72809444
+          - os: ubuntu-24.04
+            bindgen: x86_64-unknown-linux-musl
+            sha256: 9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      RUSTUP_TOOLCHAIN: 1.95.0
+      BINDGEN: wasm-bindgen-0.2.130-${{ matrix.bindgen }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - run: >-
+          rustup toolchain install 1.95.0 --profile minimal
+          --target wasm32-unknown-unknown
+      - name: Download the pinned wasm-bindgen
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 -o bindgen.tar.gz "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/$BINDGEN.tar.gz"
+          echo "${{ matrix.sha256 }}  bindgen.tar.gz" | shasum -a 256 -c -
+          tar -xzf bindgen.tar.gz
+      - run: npm run openmls:verify
+        env:
+          OPENMLS_WASM_BINDGEN: ${{ runner.temp }}/wasm-bindgen-0.2.130-${{ matrix.bindgen }}/wasm-bindgen

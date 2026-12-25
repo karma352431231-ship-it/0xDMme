@@ -1,16 +1,12 @@
 [package]
-name = "zeroxdmme-openmls-lab"
+name = "zeroxdmme-openmls-messaging"
 version = "0.1.0"
 edition = "2024"
+license = "GPL-3.0-only"
 publish = false
 
 [lib]
-path = "../src/lib.rs"
 crate-type = ["rlib", "cdylib"]
-
-[features]
-session-persistence-probe = []
-group-capacity-probe = ["session-persistence-probe"]
 
 [dependencies]
 openmls = { version = "=0.10.0-rc.2", features = ["draft-ietf-mls-pq-ciphersuites"] }

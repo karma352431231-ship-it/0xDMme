@@ -6,6 +6,7 @@ import { frontendMatrixSources } from './frontend-matrix-source.ts';
 import { frontendSource } from './frontend-source.ts';
 import { localizationPlugin } from './frontend-localization.ts';
 import { emojiAsset, frontendEmoji } from './frontend-emoji.ts';
+import { protectionAssets } from './openmls/assets.ts';
 import { frontendWalletMarks } from './frontend-wallet-marks.ts';
 import {
   frontendVendorSource,
@@ -169,11 +170,14 @@ export async function frontendAssets(
       ),
     ),
   );
+  const protection = await protectionAssets(root, entries.defines);
+  for (const [name, bytes] of protection.files) asset(name, bytes);
   const html = (
     await readFile(new URL('src/client/app/index.html', root), 'utf8')
   )
     .replace('{{SCRIPT}}', script)
     .replace('{{SOURCES}}', sources)
+    .replace('<!-- message-protection-links -->', protection.links)
     .replace('{{EMOJI_SOURCES}}', `/${emojiAsset}`)
     .replace('{{I18N_CATALOG}}', catalogUrl)
     .replace('<link rel="modulepreload" href="{{EMOJI_CATALOG}}" />', '')

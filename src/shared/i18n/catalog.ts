@@ -7316,6 +7316,14 @@ export const catalog: Record<string, readonly [string, string]> = {
       '此会话为临时会话：重启实验环境会丢弃消息和密钥。它尚不是产品聊天功能。',
     ],
   'Messaging engine sources': ['Messaging engine sources', '消息引擎源代码'],
+  'Message protection licenses': [
+    'Message protection licenses',
+    '消息保护许可证',
+  ],
+  'Message protection sources': [
+    'Message protection sources',
+    '消息保护源代码',
+  ],
   'Sources and licenses for this version': [
     'Sources and licenses for this version',
     '此版本的源代码与许可证',

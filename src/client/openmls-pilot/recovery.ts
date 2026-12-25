@@ -1,7 +1,6 @@
 import { base64, encode, keys, object } from '../../shared/account/index.ts';
 import { canonical } from '../../shared/devices/index.ts';
 import {
-  draft08PilotSuite,
   pilotSuite,
   recoveryStatement,
 } from '../../shared/openmls-pilot/index.ts';
@@ -9,12 +8,10 @@ import type {
   CapsuleReference,
   ConversationScope,
   EnrollmentBody,
-  PilotSuite,
 } from '../../shared/openmls-pilot/index.ts';
 import { bytesHash } from '../../shared/vault/index.ts';
 import { openBlock, sealBlock } from '../vault-crypto/index.ts';
 import { archiveAllowsAccount, readDirectArchive } from './archive.ts';
-import { archiveReader, runtimeSuite } from './archive-formats.ts';
 import type { DirectArchive } from './archive.ts';
 import type {
   ArchiveBindings,
@@ -93,7 +90,6 @@ export async function makeRecoveryCapsule(input: {
   credential: Bytes;
 }): Promise<RecoveryCapsule> {
   const { runtime, accountId, credential } = input;
-  const suite = runtimeSuite(runtime);
   const material = createRecoveryMaterial(runtime);
   try {
     return await withRecoveryIdentity(runtime, material, (identity) =>
@@ -103,7 +99,6 @@ export async function makeRecoveryCapsule(input: {
         material,
         identity,
         reader: runtime,
-        suite,
       }),
     );
   } finally {
@@ -152,17 +147,15 @@ export async function sealRecoveryCapsule({
   material,
   identity,
   reader,
-  suite,
 }: {
   accountId: string;
   credential: Bytes;
   material: RecoveryMaterial;
   identity: OpenMlsRecoveryIdentity;
   reader: ArchiveBindings;
-  suite: PilotSuite;
 }): Promise<RecoveryCapsule> {
   const header: RecoveryHeader = {
-    ...(suite === draft08PilotSuite ? { suite } : {}),
+    suite: pilotSuite,
     accountId,
     id: crypto.randomUUID(),
     epoch: 1,
@@ -272,12 +265,11 @@ export async function withOpenedRecovery<T>(
   let identityBytes: Bytes | undefined;
   try {
     identityBytes = base64(payload['identity'], 4096);
-    const reader = await archiveReader(runtime, reference.suite ?? pilotSuite);
-    if (encode(reader.archive_public_key(seed)) !== reference.archiveKey) {
+    if (encode(runtime.archive_public_key(seed)) !== reference.archiveKey) {
       throw new Error('Experimental recovery archive key mismatch');
     }
     const material = { seed, identity: identityBytes };
-    return await withRecoveryIdentity(reader, material, async (identity) => {
+    return await withRecoveryIdentity(runtime, material, async (identity) => {
       if (encode(identity.signing_key()) !== reference.identityKey) {
         throw new Error('Experimental recovery identity mismatch');
       }

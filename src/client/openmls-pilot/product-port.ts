@@ -7,7 +7,6 @@ import type { AccountSession } from '../../shared/account/index.ts';
 import { fetchApi, readApiJson } from '../api-response/index.ts';
 import type { OpenMlsBindings } from './bindings.ts';
 import type { ConversationPort } from './conversation-authority.ts';
-import { withLegacyArchive } from './archive-formats.ts';
 
 declare const OPENMLS_RECOVERY_TEST: boolean;
 
@@ -33,19 +32,22 @@ export async function operatePilot(
   return readApiJson(response, 'openmls-recovery');
 }
 
-export type PilotBindingLoader = (
-  name: 'openmls-pilot' | 'openmls-legacy',
-) => Promise<OpenMlsBindings>;
-async function loadBindings(
-  name: 'openmls-pilot' | 'openmls-legacy',
-): Promise<OpenMlsBindings> {
+export type PilotBindingLoader = () => Promise<OpenMlsBindings>;
+async function loadBindings(): Promise<OpenMlsBindings> {
   // Use package-root paths when the installed WebView restores its document.
-  const source = `/${name}.js`;
+  const source = '/openmls-pilot.js';
   const module = (await import(source)) as OpenMlsBindings & {
     default(input: { module_or_path: string }): Promise<unknown>;
   };
-  await module.default({ module_or_path: `/${name}.wasm` });
+  await module.default({ module_or_path: '/openmls-pilot.wasm' });
   return module;
+}
+
+/** A cached library from another version must not write in this format. */
+function requirePilotSuite(runtime: OpenMlsBindings): OpenMlsBindings {
+  if (runtime.wire_suite() !== 0x0020)
+    throw new Error('The message protection library is incompatible.');
+  return runtime;
 }
 
 /** Opens the same installed test protocol for both the foreground and background clients. */
@@ -56,8 +58,8 @@ export function installedPilotPort(
     return;
   let bindings: Promise<OpenMlsBindings> | undefined;
   const runtime = () =>
-    (bindings ??= load('openmls-pilot')
-      .then((loaded) => withLegacyArchive(loaded, () => load('openmls-legacy')))
+    (bindings ??= load()
+      .then(requirePilotSuite)
       .catch((error: unknown) => {
         bindings = undefined;
         throw error;

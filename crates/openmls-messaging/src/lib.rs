@@ -4,5 +4,5 @@ mod archive;
 mod direct;
 #[cfg(target_arch = "wasm32")]
 mod identity;
-#[cfg(all(target_arch = "wasm32", feature = "session-persistence-probe"))]
+#[cfg(target_arch = "wasm32")]
 mod session_snapshot;

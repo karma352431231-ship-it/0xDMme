@@ -47,7 +47,6 @@ import {
   pilotSignatureBytes,
   recoveryStatement,
 } from '../../shared/openmls-pilot/index.ts';
-import type { PilotSuite } from '../../shared/openmls-pilot/index.ts';
 import type {
   ContactStore,
   DeviceStore,
@@ -95,7 +94,6 @@ import type {
 } from '../../shared/openmls-pilot/device-binding.ts';
 
 interface PilotDependencies {
-  writeSuite: PilotSuite;
   store: PilotStore;
   delivery: PilotDeliveryStore;
   verify: PilotSignatureVerifier;
@@ -129,7 +127,6 @@ export async function openRecoveryPilot({
   contacts,
   devices,
   verify,
-  writeSuite,
   media,
   groups,
   groupMessages,
@@ -144,7 +141,6 @@ export async function openRecoveryPilot({
   contacts: ContactStore;
   devices: DeviceStore;
   verify: PilotSignatureVerifier;
-  writeSuite: PilotSuite;
   groupMessages?: Pick<
     GroupMessageStore,
     'admitProtectedIndex' | 'setProtectedAdmission'
@@ -205,8 +201,7 @@ export async function openRecoveryPilot({
   return createOpenMlsPilot({
     store,
     verify,
-    writeSuite,
-    ...handleAdapters(social, verify, writeSuite, {
+    ...handleAdapters(social, verify, {
       contacts,
       devices,
       quota: messages,
@@ -259,7 +254,6 @@ export async function openRecoveryPilot({
         }
       : {}),
     protectedOperation: createProtectedDeliveryOperations({
-      writeSuite,
       delivery: protectedDelivery,
       ...(media
         ? { readMedia: createProtectedMediaReader({ contacts, ...media }) }
@@ -283,7 +277,6 @@ export async function openRecoveryPilot({
       contacts,
       devices,
       verifyIdentity: verify,
-      writeSuite,
       quota: messages,
     }),
   });
@@ -329,7 +322,6 @@ function handleAdapters(
       }
     | undefined,
   verify: PilotSignatureVerifier,
-  suite: PilotSuite,
   link: import('./link-history.ts').LinkHistoryDependencies,
 ) {
   return social
@@ -346,7 +338,6 @@ function handleAdapters(
           history: social.history,
           media: social.media,
           verifier: verify,
-          suite,
         }),
         handleIdentity: createHandleIdentityOperations({
           social: social.dms,
@@ -538,7 +529,7 @@ function bindDevice(
 }
 
 async function publish(
-  { store, delivery, verify, writeSuite }: PilotDependencies,
+  { store, delivery, verify }: PilotDependencies,
   session: AccountSession,
   data: Record<string, unknown>,
 ): Promise<{ hash: string }> {
@@ -568,7 +559,6 @@ async function publish(
     publication,
     hash,
     senderKey,
-    writeSuite,
   });
   return { hash };
 }

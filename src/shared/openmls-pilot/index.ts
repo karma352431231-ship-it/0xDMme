@@ -1,9 +1,9 @@
 import { AccountError, base64, keys, object, uuid } from '../account/index.ts';
 import { canonical, digest, fingerprint } from '../devices/index.ts';
 
-export const pilotSuite = 'openmls-draft-0052-v1';
-export const draft08PilotSuite = 'openmls-draft-0020-v1';
-export type PilotSuite = typeof pilotSuite | typeof draft08PilotSuite;
+/** The only format accepted; its name is part of every signed scope. */
+export const pilotSuite = 'openmls-draft-0020-v1';
+export type PilotSuite = typeof pilotSuite;
 export const pilotPath = '/api/account/openmls-pilot';
 export const pilotLargePath = '/api/account/openmls-pilot/content';
 export const pilotLargeBodyLimit = 7_500_000;
@@ -59,7 +59,7 @@ export interface PilotPublication {
 }
 
 export interface CapsuleReference {
-  suite?: typeof draft08PilotSuite;
+  suite: PilotSuite;
   accountId: string;
   id: string;
   epoch: 1;
@@ -96,7 +96,7 @@ export function conversationScope(input: unknown): ConversationScope {
 }
 
 export function parsePilotSuite(value: unknown): PilotSuite {
-  if (value === pilotSuite || value === draft08PilotSuite) return value;
+  if (value === pilotSuite) return value;
   throw new AccountError(400, 'Invalid experimental suite.');
 }
 

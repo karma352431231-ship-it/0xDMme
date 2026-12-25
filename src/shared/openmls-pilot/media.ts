@@ -2,7 +2,7 @@ import { AccountError, keys, object } from '../account/index.ts';
 import { attachmentRefs, chatFileLimit } from '../attachments/index.ts';
 import type { AttachmentRef } from '../attachments/index.ts';
 import { canonical, digest } from '../devices/index.ts';
-import { conversationScope, draft08PilotSuite, encodedBytes } from './index.ts';
+import { conversationScope, encodedBytes } from './index.ts';
 import type { ConversationScope } from './index.ts';
 
 // Only the encrypted descriptor belongs here. File parts use the existing
@@ -20,7 +20,7 @@ export function protectedMediaBlock(input: unknown): ProtectedMediaBlock {
   const data = object(input);
   keys(data, ['version', 'scope', 'refs', 'ciphertext']);
   const scope = conversationScope(data['scope']);
-  if (data['version'] !== 1 || scope.suite !== draft08PilotSuite)
+  if (data['version'] !== 1)
     throw new AccountError(400, 'Unsupported protected media format.');
   return {
     version: 1,

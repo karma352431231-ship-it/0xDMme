@@ -44,6 +44,11 @@ function checkAssetSize(
 ): void {
   // Corresponding source downloads grow with the app and are not PWA assets.
   if (/^\/source-[a-f0-9]{16}\.tar\.gz$/u.test(path)) return;
+  if (
+    recoveryCodeTest &&
+    /^\/openmls-[a-z0-9.-]+-sources-[a-f0-9]{16}\.tar\.gz$/u.test(path)
+  )
+    return;
   const maximum = assetSizeLimit(path, recoveryCodeTest);
   if (size > maximum) throw new Error('Asset exceeds the limit.');
 }
@@ -52,8 +57,8 @@ function assetSizeLimit(path: string, recoveryCodeTest: boolean): number {
   if (path === '/matrix-crypto-18.9.0.wasm') return 8 * 1024 * 1024;
   // Keep in step with the deployment check in infra/staging/deploy_remote.py.
   if (/^\/app-[a-f0-9]{16}\.js$/u.test(path)) return 3 * 1024 * 1024;
-  // Only the isolated OpenMLS build can serve the additional WASM modules.
-  if (recoveryCodeTest && /^\/openmls-(?:pilot|legacy)\.wasm$/u.test(path))
+  // Only the isolated OpenMLS build can serve the additional WASM module.
+  if (recoveryCodeTest && path === '/openmls-pilot.wasm')
     return 4 * 1024 * 1024;
   return 2 * 1024 * 1024;
 }

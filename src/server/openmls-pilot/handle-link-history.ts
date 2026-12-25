@@ -137,7 +137,6 @@ async function page(
       manifest,
       archive,
       envelope: row.linked?.envelope ?? envelopes[position] ?? null,
-      linked: row.linked !== null,
     });
   }
   return {

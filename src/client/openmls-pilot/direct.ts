@@ -1,9 +1,6 @@
 import { canonical } from '../../shared/devices/index.ts';
 import { pilotSuite } from '../../shared/openmls-pilot/index.ts';
-import type {
-  DirectScope,
-  PilotSuite,
-} from '../../shared/openmls-pilot/index.ts';
+import type { DirectScope } from '../../shared/openmls-pilot/index.ts';
 import type { Bytes, OpenMlsDevice } from './bindings.ts';
 
 export type { DirectScope } from '../../shared/openmls-pilot/index.ts';
@@ -29,10 +26,9 @@ export function directScope(
   id: string,
   sender: Participant,
   recipient: Participant,
-  suite: PilotSuite = pilotSuite,
 ): DirectScope {
   return {
-    suite,
+    suite: pilotSuite,
     id,
     senderAccount: sender.accountId,
     senderDevice: sender.deviceId,
@@ -96,12 +92,7 @@ function checkedScope({
   sender,
   recipient,
 }: OpenDirectText<DirectMessage>): DirectScope {
-  const expected = directScope(
-    delivery.scope.id,
-    sender,
-    recipient,
-    delivery.scope.suite,
-  );
+  const expected = directScope(delivery.scope.id, sender, recipient);
   if (canonical(delivery.scope) !== canonical(expected)) {
     throw new Error('Experimental delivery scope mismatch');
   }

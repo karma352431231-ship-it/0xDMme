@@ -8,9 +8,7 @@ import { TextEncoder } from 'node:util';
 
 const evidence = new URL('../../.local/openmls-pilot/', import.meta.url);
 const snapshots = argv.includes('--snapshots');
-const assets = snapshots
-  ? new URL('../../.local/openmls-conversation/assets/', import.meta.url)
-  : new URL('assets/', evidence);
+const assets = new URL('../../vendor/openmls-0.10.0-rc.2/', import.meta.url);
 const runtime = await import(new URL('openmls-pilot.js', assets).href);
 await runtime.default({
   module_or_path: await readFile(new URL('openmls-pilot_bg.wasm', assets)),

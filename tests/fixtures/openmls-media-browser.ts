@@ -15,7 +15,7 @@ import {
 } from '../../src/shared/attachments/index.ts';
 import type { AttachmentContent } from '../../src/shared/attachments/index.ts';
 import { canonical } from '../../src/shared/devices/index.ts';
-import { draft08PilotSuite } from '../../src/shared/openmls-pilot/index.ts';
+import { pilotSuite } from '../../src/shared/openmls-pilot/index.ts';
 import type { ConversationScope } from '../../src/shared/openmls-pilot/index.ts';
 import {
   protectedMediaBytes,
@@ -82,7 +82,7 @@ async function refused(work: () => Promise<unknown>, reason: RegExp) {
 
 export async function verifyProtectedMedia(runtime: OpenMlsBindings) {
   const scope: ConversationScope = {
-    suite: draft08PilotSuite,
+    suite: pilotSuite,
     id: crypto.randomUUID(),
     senderAccount: crypto.randomUUID(),
     senderDevice: crypto.randomUUID(),

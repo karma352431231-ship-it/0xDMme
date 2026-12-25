@@ -1,70 +1,23 @@
-import { execFile } from 'node:child_process';
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 import { build } from 'esbuild';
+import {
+  openMlsOutputs,
+  readOpenMlsFile,
+  readOpenMlsProvenance,
+} from './openmls/provenance.ts';
 
-const run = promisify(execFile);
 const root = new URL('../../', import.meta.url);
 const scratch = new URL('.local/openmls-pilot/', root);
 const assets = new URL('assets/', scratch);
-const target = new URL('target/', scratch);
 await mkdir(assets, { recursive: true });
 
-async function buildWasm(manifest: string, name: string): Promise<void> {
-  await run(
-    'cargo',
-    [
-      'build',
-      '--locked',
-      '--release',
-      '--target',
-      'wasm32-unknown-unknown',
-      '--manifest-path',
-      manifest,
-      ...(name === 'openmls-pilot'
-        ? ['--features', 'group-capacity-probe']
-        : []),
-    ],
-    {
-      cwd: root,
-      env: { ...process.env, CARGO_TARGET_DIR: fileURLToPath(target) },
-    },
+const provenance = await readOpenMlsProvenance(root);
+for (const name of openMlsOutputs)
+  await writeFile(
+    new URL(name, assets),
+    await readOpenMlsFile(root, provenance, name),
   );
-  await run(
-    process.env['OPENMLS_WASM_BINDGEN'] ?? 'wasm-bindgen',
-    [
-      fileURLToPath(
-        new URL(
-          'wasm32-unknown-unknown/release/zeroxdmme_openmls_lab.wasm',
-          target,
-        ),
-      ),
-      '--target',
-      'web',
-      '--out-dir',
-      fileURLToPath(assets),
-      '--out-name',
-      name,
-    ],
-    { cwd: root },
-  );
-}
-
-try {
-  await buildWasm('experimental/openmls/draft-08/Cargo.toml', 'openmls-pilot');
-  await buildWasm('experimental/openmls/Cargo.toml', 'openmls-legacy');
-} catch (error: unknown) {
-  if (
-    error &&
-    typeof error === 'object' &&
-    'stderr' in error &&
-    typeof error.stderr === 'string'
-  ) {
-    process.stderr.write(error.stderr);
-  }
-  throw error;
-}
 
 await build({
   entryPoints: [
