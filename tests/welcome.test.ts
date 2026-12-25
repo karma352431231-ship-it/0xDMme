@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { plainWorkspace } from '../src/client/app/panel-route.ts';
-import { spotlightCommunities } from '../src/client/communities/spotlight.ts';
+import { welcomeMarkup, welcomeState } from '../src/client/welcome/index.ts';
 import {
-  Welcome,
-  welcomeMarkup,
-  welcomeState,
-} from '../src/client/welcome/index.ts';
+  rankingSteps,
+  standings,
+} from '../src/client/welcome/ranking-example.ts';
 
 await test('the home page appears only for a confirmed visitor', () => {
   const visitor = {
@@ -47,45 +46,28 @@ await test('a shared post, community, profile or DM link opens its content, not 
     assert.equal(plainWorkspace(address), false, address);
 });
 
-await test('the home page ranking shows only communities in use this week, never NSFW ones', () => {
-  const item = (name: string, participants: number, nsfw = false) =>
-    ({
-      participants,
-      community: { name, classification: { nsfw, topics: [] } },
-    }) as unknown as Parameters<typeof spotlightCommunities>[0][number];
-  const shown = spotlightCommunities([
-    item('busy', 9),
-    item('adult', 8, true),
-    item('quiet', 0),
-    ...['a', 'b', 'c', 'd', 'e'].map((name) => item(name, 1)),
-  ]);
-  assert.deepEqual(
-    shown.map(({ community }) => community.name),
-    ['busy', 'a', 'b', 'c', 'd'],
+await test('the example ranking keeps its promise: fewest followers, from last place to first', () => {
+  const at = (step: number) =>
+    standings(step).toSorted((a, b) => a.place - b.place);
+  const first = at(0),
+    last = at(rankingSteps - 1);
+  assert.equal(first.at(-1)?.name, 'Sharki Classic');
+  assert.equal(last[0]?.name, 'Sharki Classic');
+  assert.equal(
+    last[0]?.followers,
+    Math.min(...last.map(({ followers }) => followers)),
   );
+  for (let step = 0; step < rankingSteps; step++)
+    assert.deepEqual(
+      at(step).map(({ place }) => place),
+      [0, 1, 2, 3, 4],
+      `step ${step}`,
+    );
 });
 
-await test('the ranking is read only while the page is on screen, once per visit', () => {
-  const host = {} as HTMLElement;
-  const page = { querySelector: () => host, isConnected: true };
-  const reads: AbortSignal[] = [];
-  const welcome = new Welcome({
-    shell: () => null,
-    firstVisit: false,
-    protectedMessaging: false,
-    ranking: (_host, signal) => reads.push(signal),
-    changed: () => {},
-  });
-  Object.assign(welcome, { page });
-  welcome.routed(true);
-  assert.equal(reads.length, 0);
-  welcome.sessionRead(true);
-  welcome.routed(true);
-  assert.equal(reads.length, 1);
-  welcome.sessionChanged(true);
-  assert.equal(reads[0]?.aborted, true);
-  // A page the router already replaced is not read again.
-  page.isConnected = false;
-  welcome.sessionChanged(false);
-  assert.equal(reads.length, 1);
+await test('the example ranking says it is an example', () => {
+  assert.match(
+    welcomeMarkup(false),
+    /class="welcome-board-head">.*<span>Example<\/span>/u,
+  );
 });

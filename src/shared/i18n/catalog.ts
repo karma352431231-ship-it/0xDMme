@@ -1,6 +1,25 @@
 /** Authored app text. Tuple order: English, Simplified Chinese. */
 export const catalog: Record<string, readonly [string, string]> = {
-  'Take it': ['Take it', '占据此位'],
+  Example: ['Example', '示例'],
+  Ideas: ['Ideas', '想法'],
+  Team: ['Team', '团队'],
+  'Fewest followers, most activity: Sharki Classic climbs to the top.': [
+    'Fewest followers, most activity: Sharki Classic climbs to the top.',
+    '关注者最少，却最活跃：Sharki Classic 登上榜首。',
+  ],
+  'Example ranking: Sharki Classic has the fewest followers and climbs from last to first place because its people are the most active.':
+    [
+      'Example ranking: Sharki Classic has the fewest followers and climbs from last to first place because its people are the most active.',
+      '示例排行榜：Sharki Classic 的关注者最少，但成员最活跃，从最后一名升至第一名。',
+    ],
+  'News, ideas and help from the people building the app.': [
+    'News, ideas and help from the people building the app.',
+    '来自应用开发者的新闻、想法和帮助。',
+  ],
+  'What should we build next?': [
+    'What should we build next?',
+    '我们接下来做什么？',
+  ],
   'Active communities deserve the spotlight.': [
     'Active communities deserve the spotlight.',
     '活跃社区，值得被看见。',
@@ -22,12 +41,7 @@ export const catalog: Record<string, readonly [string, string]> = {
   ],
   'Trending communities': ['Trending communities', '热门社区'],
   'See the full ranking': ['See the full ranking', '查看完整排行榜'],
-  'This spot is open': ['This spot is open', '此位置虚位以待'],
   '{0} active': ['{0} active', '{0} 人活跃'],
-  'Could not load the ranking.': [
-    'Could not load the ranking.',
-    '无法加载排行榜。',
-  ],
   "You can't buy a spot here.": [
     "You can't buy a spot here.",
     '这里的名次买不到。',
@@ -83,8 +97,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     '任命管理员、授予徽章，并用标签整理帖子。',
   ],
   'Example community page': ['Example community page', '社区页面示例'],
-  'Your community': ['Your community', '你的社区'],
-  'your-name': ['your-name', 'your-name'],
   'Public name, private wallet.': [
     'Public name, private wallet.',
     '公开的名字，保密的钱包。',

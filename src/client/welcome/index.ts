@@ -4,6 +4,7 @@
  * belonging to the account module: the page only gives it a place.
  */
 import { welcomeMarkup } from './content.ts';
+import { playRankingExample } from './ranking-example.ts';
 import { welcomeState } from './state.ts';
 import type { SessionAnswer, WelcomeState } from './state.ts';
 
@@ -15,15 +16,13 @@ export class Welcome {
   private readonly facts: Parameters<typeof welcomeState>[0];
   private current: WelcomeState = 'off';
   private page: HTMLElement | null = null;
-  /** One ranking read per page on screen; it ends when the page leaves. */
-  private reading: AbortController | null = null;
+  /** The ranking example runs only while its page is on screen. */
+  private ranking: AbortController | null = null;
   private readonly options: {
     shell: () => HTMLElement | null;
     firstVisit: boolean;
     /** The page may promise post-quantum protection only when this app uses it. */
     protectedMessaging: boolean;
-    /** Draws the communities' real ranking; the communities module owns it. */
-    ranking: (host: HTMLElement, signal: AbortSignal) => void;
     changed: (state: WelcomeState) => void;
   };
   constructor(options: Welcome['options']) {
@@ -100,14 +99,14 @@ export class Welcome {
   }
   private startRanking(): void {
     // Coming back, the router announces the page before mounting a new one.
-    if (!this.page?.isConnected || this.reading) return;
+    if (!this.page?.isConnected || this.ranking) return;
     const host = this.page.querySelector<HTMLElement>('[data-welcome-ranking]');
     if (!host) return;
-    this.reading = new AbortController();
-    this.options.ranking(host, this.reading.signal);
+    this.ranking = new AbortController();
+    playRankingExample(host, this.ranking.signal);
   }
   private stopRanking(): void {
-    this.reading?.abort();
-    this.reading = null;
+    this.ranking?.abort();
+    this.ranking = null;
   }
 }

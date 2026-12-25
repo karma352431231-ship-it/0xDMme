@@ -282,7 +282,7 @@
   word-break: keep-all;
 }
 
-/* Ping looks over the top of the real ranking. */
+/* Ping looks over the top of the ranking. */
 .welcome-podium > .welcome-ping {
   width: 60%;
   margin: 0 auto -6.5%;
@@ -306,9 +306,12 @@
   font-size: 18px;
 }
 .welcome-board-head span,
-.spotlight-note {
+.welcome-board-note {
   color: var(--text-muted);
   font-size: var(--fs-body);
+}
+.welcome-board > .welcome-board-note {
+  padding: 12px 14px 0;
 }
 .welcome-board-more {
   display: flex;
@@ -318,6 +321,145 @@
   color: var(--accent-text);
   font-size: var(--fs-body);
   font-weight: 600;
+}
+
+/* Rows are placed by --place, so a new ranking slides into position. */
+.welcome-ranking {
+  --row: 62px;
+  position: relative;
+  height: calc(var(--row) * 5);
+}
+.welcome-rank-row {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  grid-template-columns: 22px 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  height: var(--row);
+  padding: 0 14px;
+  border-radius: 16px;
+  background: var(--panel);
+  transform: translateY(calc(var(--place, 0) * 100%));
+  transition: transform 0.8s cubic-bezier(0.3, 1.15, 0.4, 1);
+}
+.welcome-rank-row[data-move='up'] {
+  z-index: 1;
+}
+/* The week's activity, against the most active community. */
+.welcome-rank-row > i {
+  position: absolute;
+  inset: 3px 0;
+  border-radius: inherit;
+  background: var(--surface-3);
+  clip-path: inset(0 calc(100% - var(--share, 0) * 100%) 0 0 round 14px);
+  transition: clip-path 0.9s ease-out;
+}
+.welcome-rank-row[data-star] > i {
+  background: var(--brand-grad);
+  opacity: 0.32;
+}
+.welcome-rank-row > :not(i) {
+  position: relative;
+}
+.welcome-rank-row > b {
+  color: var(--text-muted);
+  font: 600 14px var(--font-mono);
+  text-align: right;
+}
+.welcome-rank-photo {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+/* One picture holds the five photos, side by side; the frame hides a pixel
+ * around each, so a neighbour never shows at the edge. */
+.welcome-rank-photo > img {
+  display: block;
+  max-width: none;
+  margin: -1px;
+}
+.welcome-rank-photo[data-picture='1'] > img {
+  margin-left: -47px;
+}
+.welcome-rank-photo[data-picture='2'] > img {
+  margin-left: -93px;
+}
+.welcome-rank-photo[data-picture='3'] > img {
+  margin-left: -139px;
+}
+.welcome-rank-photo[data-picture='4'] > img {
+  margin-left: -185px;
+}
+.welcome-rank-name,
+.welcome-rank-numbers {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+}
+.welcome .welcome-rank-name > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.welcome-rank-numbers {
+  justify-items: end;
+  font-size: var(--fs-body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.welcome-rank-row small {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+.welcome-rank-numbers > small[data-trend='up'] {
+  color: var(--ok);
+}
+.welcome-rank-numbers > small[data-trend='down'] {
+  color: var(--danger);
+}
+.welcome [data-topic='meme'] {
+  --tone: var(--topic-meme);
+}
+.welcome [data-topic='ai'] {
+  --tone: var(--topic-ai);
+}
+.welcome [data-topic='tech'] {
+  --tone: var(--topic-tech);
+}
+.welcome-topic::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+/* Symbols: one line, in the brand's gradient */
+.welcome-ink {
+  position: absolute;
+}
+.welcome-ink stop {
+  stop-color: var(--icon-ink-start);
+}
+.welcome-ink stop:nth-child(2) {
+  stop-color: var(--icon-ink-middle);
+}
+.welcome-ink stop:nth-child(3) {
+  stop-color: var(--icon-ink-end);
+}
+.welcome-icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: url('#welcome-ink');
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* What counts */
@@ -336,7 +478,10 @@
   list-style: none;
 }
 .welcome-signals li {
-  padding: 13px 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 0;
   border-bottom: 1px solid var(--line);
   font-family: var(--font-display);
   font-size: clamp(20px, 1.9vw, 27px);
@@ -344,12 +489,9 @@
   letter-spacing: -0.015em;
   line-height: 1.25;
 }
-.welcome-signals li::before {
-  content: '▲';
-  margin-right: 14px;
-  color: var(--ok);
-  font-size: 0.6em;
-  vertical-align: 0.2em;
+.welcome-signals .welcome-icon {
+  width: 32px;
+  height: 32px;
 }
 
 /* A page of one's own */
@@ -361,6 +503,7 @@
   padding-top: 44px;
 }
 .welcome-card {
+  position: relative;
   display: grid;
   padding-bottom: 26px;
   border: 1px solid var(--line-strong);
@@ -372,33 +515,95 @@
   height: clamp(110px, 11vw, 168px);
   background: var(--brand-grad);
 }
-.welcome-card-photo {
-  display: grid;
-  place-items: center;
-  width: 84px;
-  height: 84px;
-  margin: -42px 0 12px 24px;
-  border: 4px solid var(--panel);
-  border-radius: 50%;
-  background: var(--surface-3);
-  color: var(--text-muted);
-  font-size: 30px;
+.welcome-card-example {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text-soft);
+  font-size: var(--fs-small);
+  font-weight: 600;
 }
-.welcome-card strong {
+.welcome-card-photo {
+  box-sizing: content-box;
+  width: 80px;
+  height: 80px;
+  margin: -44px 0 12px 20px;
+  border: 4px solid var(--panel);
+  border-radius: 24px;
+}
+.welcome-card > :is(strong, small, p) {
   padding: 0 24px;
+}
+.welcome-card > strong {
   font-family: var(--font-display);
   font-size: 24px;
 }
-.welcome-card small {
-  padding: 2px 24px 0;
+.welcome-card > small {
   color: var(--text-muted);
   font-size: var(--fs-body);
   overflow-wrap: anywhere;
+}
+.welcome-card > p {
+  padding-top: 10px;
+}
+.welcome-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 24px 18px;
+  font-size: var(--fs-small);
+}
+.welcome-card-tags > span {
+  padding: 3px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+}
+.welcome-card-post {
+  display: grid;
+  gap: 6px;
+  padding: 18px 24px 0;
+  border-top: 1px solid var(--line);
+}
+.welcome-card-post > p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.welcome-card-post > p:first-child {
+  font-size: var(--fs-body);
+}
+.welcome-card-post > p:first-child > span {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.welcome-card-post > p:last-child {
+  color: var(--text-muted);
+  font-size: var(--fs-body);
+}
+.welcome-card-post .welcome-icon {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+}
+.welcome-card-post .welcome-icon + .welcome-icon {
+  margin-left: 12px;
 }
 .welcome-parts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 32px 36px;
+}
+.welcome-parts .welcome-icon {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 10px;
 }
 .welcome-parts dt {
   font-weight: 700;
@@ -463,6 +668,9 @@
   padding-bottom: 36px;
 }
 .welcome .welcome-sealed-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding-block: 24px 14px;
   color: var(--text-muted);
   font-size: var(--fs-body);
@@ -569,6 +777,9 @@
   border-top: 1px solid var(--line);
 }
 .welcome-features dt {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   font-weight: 600;
 }
 .welcome-features dd {
@@ -663,6 +874,11 @@
   .welcome-podium {
     margin-top: 12px;
   }
+  .welcome-rank-row {
+    grid-template-columns: 14px 44px minmax(0, 1fr) auto;
+    gap: 9px;
+    padding: 0 10px;
+  }
   .welcome .welcome-title {
     font-size: clamp(34px, 11vw, 60px);
   }
@@ -692,7 +908,7 @@
     grid-template-columns: minmax(0, 1fr);
     margin-top: 32px;
   }
-  .welcome-sealed-head {
+  .welcome .welcome-sealed-head {
     display: none;
   }
   .welcome-sealed > p.welcome-stored,
@@ -703,9 +919,22 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
   }
+  .welcome-features dd {
+    padding-left: 40px;
+  }
   .welcome-parts {
     grid-template-columns: minmax(0, 1fr);
-    gap: 22px;
+    gap: 26px;
+  }
+  /* The symbol stands beside its text. */
+  .welcome-parts > div {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    column-gap: 18px;
+  }
+  .welcome-parts .welcome-icon {
+    grid-row: span 2;
+    margin: 0;
   }
   .welcome-keys {
     flex-direction: column;
@@ -714,8 +943,31 @@
     margin: -10px 0 0;
   }
 }
+/* Narrow rows keep the followers, which the example is about; the dot still
+ * tells the topic. */
+@media (max-width: 430px) {
+  .welcome-rank-name > small:lang(zh) > span {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  .welcome-rank-name > small > span {
+    display: none;
+  }
+  .welcome-rank-row {
+    gap: 7px;
+    padding: 0 7px;
+  }
+  .welcome-rank-row strong {
+    font-size: 14px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .welcome-ping g {
     animation: none;
+  }
+  .welcome-rank-row,
+  .welcome-rank-row > i {
+    transition: none;
   }
 }

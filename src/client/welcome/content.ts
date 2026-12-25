@@ -1,5 +1,8 @@
 import { t } from '../../shared/i18n/index.ts';
+import { icon, iconInk } from './icons.ts';
+import type { WelcomeIcon } from './icons.ts';
 import { guardingPing, wavingPing } from './ping-figures.ts';
+import { rankingExample } from './ranking-example.ts';
 
 /**
  * Communities lead the page (owner, 25/12/2026): the ranking opens it, and
@@ -7,7 +10,7 @@ import { guardingPing, wavingPing } from './ping-figures.ts';
  * value enters this markup.
  */
 export function welcomeMarkup(protectedMessaging: boolean): string {
-  return `<div class="welcome-bar" data-welcome-part>
+  return `${iconInk}<div class="welcome-bar" data-welcome-part>
   <a class="welcome-brand" href="/"><img src="/logo.svg" alt="" width="34" height="34"/><span>0xDMme</span></a>
   <a class="welcome-link" href="#communities?view=explore">${t('Ranking')}</a>
   <a class="welcome-link" href="#communities">${t('Communities')}</a>
@@ -50,8 +53,9 @@ function heroSection(protectedMessaging: boolean): string {
   <div class="welcome-stage welcome-podium" data-welcome-part>
     ${wavingPing()}
     <div class="welcome-board">
-      <p class="welcome-board-head"><strong>${t('Trending communities')}</strong><span>${t('7 days')}</span></p>
-      <div data-welcome-ranking></div>
+      <p class="welcome-board-head"><strong>${t('Trending communities')}</strong><span>${t('Example')}</span></p>
+      ${rankingExample()}
+      <p class="welcome-board-note">${t('Fewest followers, most activity: Sharki Classic climbs to the top.')}</p>
       <a class="welcome-board-more" href="#communities?view=explore">${t('See the full ranking')}</a>
     </div>
   </div>
@@ -60,12 +64,12 @@ function heroSection(protectedMessaging: boolean): string {
 
 /** What Trending counts (rankingScore in shared/community-ranking). */
 function rankingSection(): string {
-  const signals = [
-    t('People taking part'),
-    t('Posts that start conversations'),
-    t('Upvotes and shares'),
-    t('Members who come back'),
-    t('Many voices, not just one'),
+  const signals: [WelcomeIcon, string][] = [
+    ['people', t('People taking part')],
+    ['talk', t('Posts that start conversations')],
+    ['vote', t('Upvotes and shares')],
+    ['back', t('Members who come back')],
+    ['voices', t('Many voices, not just one')],
   ];
   return `<section class="welcome-section welcome-signals" data-welcome-part>
   <div>
@@ -75,31 +79,35 @@ function rankingSection(): string {
   </div>
   <div>
     <p class="welcome-signals-head">${t('What moves a community up')}</p>
-    <ul>${signals.map((signal) => `<li>${signal}</li>`).join('')}</ul>
+    <ul>${signals.map(([symbol, signal]) => `<li>${icon(symbol)}${signal}</li>`).join('')}</ul>
   </div>
 </section>`;
 }
 
-/** A blank community page, not an invented community. */
+/** The app's own community stands in for the visitor's. */
 function homeSection(): string {
-  const parts: [string, string][] = [
+  const parts: [WelcomeIcon, string, string][] = [
     [
+      'page',
       t('A page of its own'),
       t('Your name, photo, banner and a short link to share anywhere.'),
     ],
     [
+      'discover',
       t('Found by new people'),
       t(
         'Posts reach the Discover feed, in front of people who do not follow you yet.',
       ),
     ],
     [
+      'door',
       t('Open doors'),
       t(
         'Anyone with a public profile can post and reply, without asking to join.',
       ),
     ],
     [
+      'shield',
       t('Your team, your rules'),
       t('Name moderators, hand out badges and organize posts with tags.'),
     ],
@@ -109,12 +117,23 @@ function homeSection(): string {
   <div class="welcome-home">
     <div class="welcome-card" role="img" aria-label="${t('Example community page')}">
       <span class="welcome-card-banner"></span>
-      <span class="welcome-card-photo">+</span>
-      <strong>${t('Your community')}</strong>
-      <small>0xdmme.app/communities/${t('your-name')}</small>
+      <span class="welcome-card-example">${t('Example')}</span>
+      <img class="welcome-card-photo" src="/logo.svg" alt="" width="84" height="84"/>
+      <strong>0xDMme</strong>
+      <small>0xdmme.app/communities/0xdmme</small>
+      <p>${t('News, ideas and help from the people building the app.')}</p>
+      <div class="welcome-card-tags"><span class="welcome-topic" data-topic="tech">${t('community.topic.tech')}</span><span>${t('News')}</span><span>${t('Ideas')}</span><span>${t('Help')}</span></div>
+      <div class="welcome-card-post">
+        <p><b>@0xdmme</b><span>${t('Team')}</span></p>
+        <p>${t('What should we build next?')}</p>
+        <p>${icon('vote')}128${icon('comment')}46</p>
+      </div>
     </div>
     <dl class="welcome-parts">${parts
-      .map(([name, text]) => `<div><dt>${name}</dt><dd>${text}</dd></div>`)
+      .map(
+        ([symbol, name, text]) =>
+          `<div>${icon(symbol)}<dt>${name}</dt><dd>${text}</dd></div>`,
+      )
       .join('')}</dl>
   </div>
 </section>`;
@@ -143,8 +162,8 @@ function sealedSection(): string {
   <h2>${t("Take it private. We can't read it.")}</h2>
   <p class="welcome-text">${t('Met someone in a community? Keep talking in a private chat or group.')} ${t('Your device seals each message before it leaves, and only the devices in the conversation can open it. Our server delivers the sealed copy. It still sees delivery details, such as when a message was sent.')}</p>
   <div class="welcome-sealed" role="group" aria-label="${t('Example conversation')}">
-    <p class="welcome-sealed-head">${t('On your devices')}</p>
-    <p class="welcome-sealed-head">${t('On our server')}</p>
+    <p class="welcome-sealed-head">${icon('devices')}${t('On your devices')}</p>
+    <p class="welcome-sealed-head">${icon('server')}${t('On our server')}</p>
     ${rows
       .map(
         (row) =>
@@ -171,28 +190,41 @@ function quantumSection(): string {
 }
 
 function featureSection(protectedMessaging: boolean): string {
-  const features: [string, string][] = [
+  const features: [WelcomeIcon, string, string][] = [
     [
+      'accept',
       t('You decide who gets in'),
       t('Nobody can message you until you accept the request.'),
     ],
-    [t('Groups'), t('Up to 200 people, sealed like any private chat.')],
-    [t('View once'), t('Messages, photos and files that open a single time.')],
     [
+      'people',
+      t('Groups'),
+      t('Up to 200 people, sealed like any private chat.'),
+    ],
+    [
+      'once',
+      t('View once'),
+      t('Messages, photos and files that open a single time.'),
+    ],
+    [
+      'status',
       t('Status'),
       t('Share with approved contacts. It disappears after 24 hours.'),
     ],
     [
+      'voice',
       t('Voice, stickers and GIFs'),
       t('The everyday things, in private chats and groups.'),
     ],
     [
+      'devices',
       t('All your devices'),
       t('Link a phone or computer with a QR code, and remove it any time.'),
     ],
   ];
   if (protectedMessaging)
     features.push([
+      'key',
       t('Recovery code'),
       t(
         'Lost every device? Your wallet and a code only you hold bring your messages back.',
@@ -201,7 +233,10 @@ function featureSection(protectedMessaging: boolean): string {
   return `<section class="welcome-section welcome-inside" data-welcome-part>
   <h2>${t('Everything a good chat needs.')}</h2>
   <dl class="welcome-features">${features
-    .map(([name, text]) => `<div><dt>${name}</dt><dd>${text}</dd></div>`)
+    .map(
+      ([symbol, name, text]) =>
+        `<div><dt>${icon(symbol)}${name}</dt><dd>${text}</dd></div>`,
+    )
     .join('')}</dl>
 </section>`;
 }
