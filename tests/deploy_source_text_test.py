@@ -92,6 +92,21 @@ class CommunityUploadReviewTests(SourceTextReviewTests):
             self.exports[self.before].pop(path)
 
 
+class ProtectedMessagingReviewTests(SourceTextReviewTests):
+    before = reviewed_code.PROTECTED_MESSAGING_BEFORE
+    reviewed = reviewed_code.PROTECTED_MESSAGING_REVIEWED
+    review_modules = reviewed_code.PROTECTED_MESSAGING_MODULES
+
+    def setUp(self):
+        super().setUp()
+        for name in ('direct-message-relation.ts', 'group-view-once-protected.ts',
+                     'linked-ephemerals.ts', 'protected-daily.ts', 'protected-status.ts',
+                     'view-once-protected.ts'):
+            path = 'src/server/database/' + name
+            (self.live / path).unlink()
+            self.exports[self.before].pop(path)
+
+
 class BlockRuleReviewTests(SourceTextReviewTests):
     before = reviewed_code.BLOCK_RULE_BEFORE
     reviewed = reviewed_code.BLOCK_RULE_REVIEWED

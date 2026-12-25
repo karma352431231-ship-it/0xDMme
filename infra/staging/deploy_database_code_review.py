@@ -369,6 +369,42 @@ COMMUNITY_UPLOAD_MODULES = frozenset({
     'community-media-owner.ts', 'community-uploads.ts', 'index.ts', 'pool.ts',
 })
 
+# Extension points for the optional protected messaging mode. The server entry
+# never connects them, so accepted formats, quotas and the schema stay the same.
+PROTECTED_MESSAGING_BEFORE = 'c635e3074cbdf1e1cd94b35975fddd7a103cdaa7'
+PROTECTED_MESSAGING_REVIEWED = 'b51694b27e4a985e21b34a6d74f729729f22f568'
+PROTECTED_MESSAGING_MODULES = frozenset({
+    'attachments.ts',
+    'backups.ts',
+    'contacts.ts',
+    'daily.ts',
+    'devices.ts',
+    'direct-message-relation.ts',
+    'group-media.ts',
+    'group-message-updates.ts',
+    'group-messages.ts',
+    'group-retention.ts',
+    'group-view-once-protected.ts',
+    'group-view-once.ts',
+    'groups.ts',
+    'index.ts',
+    'linked-ephemerals.ts',
+    'messages.ts',
+    'personal-cleanup-authority.ts',
+    'protected-daily.ts',
+    'protected-status.ts',
+    'push-private-activity.ts',
+    'social-actions.ts',
+    'social-crypto.ts',
+    'social-dm.ts',
+    'social-history.ts',
+    'social-media.ts',
+    'social-message-deletion.ts',
+    'status.ts',
+    'view-once-protected.ts',
+    'view-once.ts',
+})
+
 
 def database_code_reviewed(candidate, live):
     """Exact reviewed code-only transitions; retain every migration guard."""
@@ -440,6 +476,7 @@ def database_code_reviewed(candidate, live):
         (set(RUNTIME_DIAGNOSTICS_MODULES), RUNTIME_DIAGNOSTICS_BEFORE, RUNTIME_DIAGNOSTICS_REVIEWED),
         (COMMUNITY_UPLOAD_MODULES, COMMUNITY_UPLOAD_BEFORE, COMMUNITY_UPLOAD_REVIEWED),
         (set(BLOCK_RULE_MODULES), BLOCK_RULE_BEFORE, BLOCK_RULE_REVIEWED),
+        (PROTECTED_MESSAGING_MODULES, PROTECTED_MESSAGING_BEFORE, PROTECTED_MESSAGING_REVIEWED),
     ]
     # Several reviews may cover the same module set (successive releases of one
     # module); the transition is reviewed when any of them matches exactly.
