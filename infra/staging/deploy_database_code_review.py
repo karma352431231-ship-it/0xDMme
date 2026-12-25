@@ -405,6 +405,14 @@ PROTECTED_MESSAGING_MODULES = frozenset({
     'view-once.ts',
 })
 
+# Admission hooks for the same optional mode. They default to accepting
+# everything, and the server entry never registers them.
+PROTECTED_ADMISSION_BEFORE = '821db45b78e28caa53ff8686e7577c84faa84345'
+PROTECTED_ADMISSION_REVIEWED = 'eb7cfbe331d37e02596013a8308545188679be9a'
+PROTECTED_ADMISSION_MODULES = frozenset({
+    'group-messages.ts', 'groups.ts', 'messages.ts', 'protected-status.ts', 'status.ts',
+})
+
 
 def database_code_reviewed(candidate, live):
     """Exact reviewed code-only transitions; retain every migration guard."""
@@ -477,6 +485,7 @@ def database_code_reviewed(candidate, live):
         (COMMUNITY_UPLOAD_MODULES, COMMUNITY_UPLOAD_BEFORE, COMMUNITY_UPLOAD_REVIEWED),
         (set(BLOCK_RULE_MODULES), BLOCK_RULE_BEFORE, BLOCK_RULE_REVIEWED),
         (PROTECTED_MESSAGING_MODULES, PROTECTED_MESSAGING_BEFORE, PROTECTED_MESSAGING_REVIEWED),
+        (PROTECTED_ADMISSION_MODULES, PROTECTED_ADMISSION_BEFORE, PROTECTED_ADMISSION_REVIEWED),
     ]
     # Several reviews may cover the same module set (successive releases of one
     # module); the transition is reviewed when any of them matches exactly.

@@ -107,6 +107,12 @@ class ProtectedMessagingReviewTests(SourceTextReviewTests):
             self.exports[self.before].pop(path)
 
 
+class ProtectedAdmissionReviewTests(SourceTextReviewTests):
+    before = reviewed_code.PROTECTED_ADMISSION_BEFORE
+    reviewed = reviewed_code.PROTECTED_ADMISSION_REVIEWED
+    review_modules = reviewed_code.PROTECTED_ADMISSION_MODULES
+
+
 class BlockRuleReviewTests(SourceTextReviewTests):
     before = reviewed_code.BLOCK_RULE_BEFORE
     reviewed = reviewed_code.BLOCK_RULE_REVIEWED
