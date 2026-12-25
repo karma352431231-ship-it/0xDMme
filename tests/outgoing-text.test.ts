@@ -131,3 +131,19 @@ await test('shared pending presentation preserves the public text limit and evic
   outgoing.reset();
   assert.equal(outgoing.has('one'), false);
 });
+
+await test('a refusal keeps its reason until the message leaves or is tried again', () => {
+  const outgoing = new OutgoingTexts();
+  const draft = { id: 'a', peer: 'peer', text: 'Synthetic' };
+  outgoing.restore([draft]);
+  outgoing.failTransfer('Refused');
+  assert.equal(outgoing.refusal, 'Refused');
+  outgoing.acknowledge(draft);
+  assert.equal(outgoing.refusal, null);
+  outgoing.restore([{ ...draft, id: 'b' }]);
+  outgoing.failTransfer('Refused');
+  outgoing.beginTransfer();
+  assert.equal(outgoing.refusal, null);
+  outgoing.failTransfer();
+  assert.equal(outgoing.refusal, null, 'A lost connection has no reason');
+});

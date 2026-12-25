@@ -168,6 +168,8 @@ function markReceived(
   const received = new Set(receipts.map((receipt) => receipt.id));
   for (const item of items) if (received.has(item.id)) item.status = 'received';
 }
+type ProtectedSelection = string | { profileOnly: true } | { latest: true };
+
 /** Authority serializes SDK/IDB mutations across tabs; views are published only after the final server check. */
 export class Messages {
   private readonly access: VaultAccess;
@@ -272,45 +274,73 @@ export class Messages {
     });
   }
 
-  async protectedHistory(
+  protectedHistory(
     peer: string,
     before: string | null,
     signal: AbortSignal,
-    selection?: string | { profileOnly: true },
+    selection?: ProtectedSelection,
   ) {
+    return this.readProtected({ peer, before, signal, selection });
+  }
+  /** The conversation on screen goes ahead of background work, as its
+   * ordinary history does. */
+  openProtectedHistory(
+    peer: string,
+    before: string | null,
+    signal: AbortSignal,
+  ) {
+    return this.readProtected(
+      { peer, before, signal },
+      { priority: 'interactive' },
+    );
+  }
+  private async readProtected(
+    request: {
+      peer: string;
+      before: string | null;
+      signal: AbortSignal;
+      selection?: ProtectedSelection | undefined;
+    },
+    work: VaultWorkOptions = {},
+  ) {
+    const { peer, before, signal, selection } = request;
     const pilot = this.protectedText;
     if (!pilot) return { items: [], next: null };
     const generation = this.generation;
-    await this.loadPins();
-    const history = await this.access.withVault(false, async (authority) => {
-      this.guard(generation);
-      const guard = () => {
-        signal.throwIfAborted();
+    await this.loadPins(work);
+    const history = await this.access.withVault(
+      false,
+      async (authority) => {
         this.guard(generation);
-      };
-      const api = (operation: string, payload: Record<string, unknown>) =>
-        messageApi(authority, operation, payload, { guard, signal });
-      const events = await this.contactRead(peer, () =>
-        currentPeerHistory(
-          api,
-          { account: peer, pin: this.identities.get(peer) },
-          this.identities.history(peer) ?? [],
-        ),
-      );
-      await this.identities.remember(peer, events);
-      guard();
-      return pilot.read({
-        authority,
-        peer,
-        peerHistory: events,
-        before,
-        signal,
-        ...(typeof selection === 'string'
-          ? { message: selection }
-          : (selection ?? {})),
-      });
-    });
-    await this.savePins();
+        const guard = () => {
+          signal.throwIfAborted();
+          this.guard(generation);
+        };
+        const api = (operation: string, payload: Record<string, unknown>) =>
+          messageApi(authority, operation, payload, { guard, signal });
+        const events = await this.contactRead(peer, () =>
+          currentPeerHistory(
+            api,
+            { account: peer, pin: this.identities.get(peer) },
+            this.identities.history(peer) ?? [],
+          ),
+        );
+        await this.identities.remember(peer, events);
+        guard();
+        return pilot.read({
+          authority,
+          peer,
+          peerHistory: events,
+          before,
+          signal,
+          ...(typeof selection === 'string'
+            ? { message: selection }
+            : (selection ?? {})),
+        });
+      },
+      work,
+    );
+    await this.savePins(work);
     return history;
   }
   async refreshProtectedProfile(peer: string): Promise<void> {

@@ -122,6 +122,12 @@ function readProtectedOperation(
       );
     case 'protected-thread':
       return readThread(delivery, session, data);
+    case 'protected-latest':
+      keys(data, ['operation', 'directory', 'peers']);
+      return delivery.latest(
+        { session, directory: fingerprint(data['directory']) },
+        listedPeers(data['peers']),
+      );
     case 'protected-receipt':
       keys(data, ['operation', 'directory', 'peer', 'id']);
       return delivery.receipt(
@@ -143,6 +149,7 @@ function readThread(
     'before',
     ...(Object.hasOwn(data, 'message') ? ['message'] : []),
     ...(Object.hasOwn(data, 'profileOnly') ? ['profileOnly'] : []),
+    ...(Object.hasOwn(data, 'latest') ? ['latest'] : []),
   ]);
   return delivery.thread(
     { session, directory: fingerprint(data['directory']) },
@@ -153,6 +160,7 @@ function readThread(
         ? {}
         : { message: uuid(data['message']) }),
       ...(data['profileOnly'] === true ? { profileOnly: true } : {}),
+      ...(data['latest'] === true ? { latest: true } : {}),
     },
   );
 }
@@ -170,6 +178,12 @@ function routeProtectedMedia(
     default:
       return undefined;
   }
+}
+
+function listedPeers(value: unknown): string[] {
+  if (!Array.isArray(value) || !value.length || value.length > 16)
+    throw new AccountError(400, 'Invalid direct conversation.');
+  return [...new Set(value.map(uuid))];
 }
 
 function optionalCursor(value: unknown): string | null {

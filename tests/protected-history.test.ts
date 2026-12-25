@@ -72,3 +72,57 @@ await test('leaving a suspended conversation or changing the account forgets it'
   assert.equal(f.reads.length, 1);
   assert.equal(f.shown(), 0);
 });
+
+await test('news during a read is followed by one more read, shared by every request', async (t) => {
+  const finish: (() => void)[] = [];
+  const history = new ProtectedHistory({
+    read: () =>
+      new Promise((resolve) =>
+        finish.push(() => resolve({ items: [item], next: null })),
+      ),
+    available: () => true,
+    changed() {},
+    failed: (error) => assert.fail(String(error)),
+  });
+  t.after(() => history.close());
+  history.open(peer);
+  history.hint();
+  history.hint();
+  const refreshed = history.refresh();
+  assert.equal(finish.length, 1);
+
+  finish[0]?.();
+  await turn();
+  assert.equal(finish.length, 2);
+  finish[1]?.();
+  await refreshed;
+  await turn();
+  assert.equal(finish.length, 2);
+});
+
+await test('a conversation selected before it is on screen is read as soon as it appears', async (t) => {
+  let visible = false,
+    reads = 0;
+  const history = new ProtectedHistory({
+    read: () => {
+      reads++;
+      return Promise.resolve({ items: [item], next: null });
+    },
+    available: () => visible,
+    changed() {},
+    failed: (error) => assert.fail(String(error)),
+  });
+  t.after(() => history.close());
+  history.open(peer);
+  await turn();
+  assert.equal(reads, 0);
+
+  visible = true;
+  history.open(peer);
+  await turn();
+  assert.equal(reads, 1);
+  // Later ordinary publications do not repeat a read already made.
+  history.verified(peer);
+  await turn();
+  assert.equal(reads, 1);
+});

@@ -2,6 +2,7 @@ import { pendingTransmission } from './pending-transmission.ts';
 import { transmitSocialMedia } from './media-transmission.ts';
 import {
   installedPilotPort,
+  pageProtection,
   PilotHandleConversations,
 } from '../openmls-pilot/index.ts';
 import type { PilotHandleTurn } from '../openmls-pilot/index.ts';
@@ -293,7 +294,7 @@ export class SocialDms {
   constructor(access: VaultAccess, sync: VaultSync) {
     this.access = access;
     this.sync = sync;
-    const port = installedPilotPort();
+    const port = installedPilotPort(pageProtection());
     this.protectedHandles = port
       ? new PilotHandleConversations(port)
       : undefined;

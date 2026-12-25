@@ -234,6 +234,7 @@ try {
       service: new AccountService({
         store: database.authentication,
         origin: config.origin,
+        ...(protection ? { protectedAccounts: protection.accounts } : {}),
       }),
       origin: config.origin,
       approvalDocument,

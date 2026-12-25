@@ -1126,7 +1126,11 @@ async function withPilotHttp(
   assert.ok(address && typeof address === 'object');
   const origin = `http://127.0.0.1:${address.port}`;
   const handler = createAccountHandler({
-    service: new AccountService({ store: database.authentication, origin }),
+    service: new AccountService({
+      store: database.authentication,
+      origin,
+      protectedAccounts: everyAccount,
+    }),
     origin,
     devices: new DeviceService(database.devices, origin),
     contacts: new ContactService(database.contacts, database.devices),
@@ -3458,7 +3462,7 @@ async function exerciseUnreadyStatusAudience(
     };
     const draft = async () => {
       const id = crypto.randomUUID();
-      await statuses.begin(owner, id);
+      await statuses.begin(owner, id, { protected: true });
       // The device store used by `create` exists only in a browser.
       const encryption = Reflect.construct(ProtectedStatusEncryption, [
         runtime,
@@ -3610,7 +3614,7 @@ async function exerciseAccountWithoutCode(
         } as MessagePacket,
         await digest('synthetic earlier message'),
       ),
-      { status: 409, message: 'Protected private messaging is required.' },
+      { status: 409, message: 'A new version is ready.' },
     );
     const missing = {
       status: 409,
@@ -3671,7 +3675,7 @@ async function exerciseAccountWithoutCode(
       },
     );
     const id = crypto.randomUUID();
-    await database.statuses.begin(owner, id);
+    await database.statuses.begin(owner, id, { protected: true });
     assert.deepEqual(
       await database.statuses.contactsPage(owner, { id, after: null }),
       { accounts: [member.session.accountId], next: null },

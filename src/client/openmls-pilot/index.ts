@@ -4,6 +4,7 @@ export { restoreMessaging } from './restore-messaging.ts';
 export { hasRecoveryMaterial } from './recovery-material-store.ts';
 export { PilotConversations } from './conversations.ts';
 export type { ProtectedTextView } from './conversation-read.ts';
+export type { LatestMessage } from './latest-messages.ts';
 
 export { PilotGroups } from './groups.ts';
 
@@ -17,6 +18,11 @@ export type { ProtectedGroupOncePayload } from './group-view-once.ts';
 export type { ProtectedDirectOncePayload } from './direct-view-once.ts';
 
 export { installedPilotPort, operatePilot } from './product-port.ts';
+export {
+  pageProtection,
+  protectionIncluded,
+  rememberProtection,
+} from './protection-mode.ts';
 
 export type { PilotBindingLoader } from './product-port.ts';
 

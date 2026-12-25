@@ -38,9 +38,11 @@ export function readProtectedThread(
     before: string | null;
     message?: string;
     profileOnly?: boolean;
+    /** One conversation-list row: the newest message with its edits. */
+    latest?: boolean;
   },
 ) {
-  const { authority, peer, before, message, profileOnly } = input;
+  const { authority, peer, before, message, profileOnly, latest } = input;
   const { accountId, deviceId } = authority.session;
   if (peer === accountId)
     throw new AccountError(400, 'Invalid direct conversation.');
@@ -98,7 +100,7 @@ export function readProtectedThread(
           peer,
           before,
           allowed,
-          pageSize,
+          latest ? 1 : pageSize,
           message ?? null,
           profileOnly ?? false,
         ],

@@ -79,6 +79,13 @@ export function t(
  * says why, so a block is not disclosed. */
 const contactUnavailable = 'Contact unavailable for this operation.';
 
+/** Refusals that describe the conversation, not a failure to investigate. */
+const plainReasons = new Set([
+  contactUnavailable,
+  'A new version is ready.',
+  'Someone in this conversation cannot receive protected messages yet.',
+]);
+
 function translatedDiagnostic(message: string): string | undefined {
   // API diagnostics append only fixed operation/status identifiers.
   const diagnostic =
@@ -87,7 +94,7 @@ function translatedDiagnostic(message: string): string | undefined {
     );
   if (!diagnostic) return;
   const reason = translatedError(diagnostic[1]!);
-  return diagnostic[1] === contactUnavailable
+  return plainReasons.has(diagnostic[1]!)
     ? reason
     : `${reason} ${diagnostic[2]}`;
 }

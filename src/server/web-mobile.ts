@@ -183,6 +183,7 @@ try {
       recoveryDocument,
       service: new AccountService({
         store: database.authentication,
+        ...(recoveryLab ? { protectedAccounts: recoveryLab.accounts } : {}),
         origin: mobile.origin,
       }),
     }),

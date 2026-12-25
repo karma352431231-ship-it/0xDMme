@@ -71,6 +71,8 @@ export interface AccountSession {
   /** The wallet that confirmed this session, when it is not simply the
    * account's main wallet: a backup wallet opens its own recovery capsule. */
   wallet?: { ecosystem: Ecosystem; address: string };
+  /** The server accepts only protected messages from this account. */
+  protectedMessages?: true;
 }
 
 export interface EncryptedProfile {
@@ -114,7 +116,15 @@ export function accountSession(value: unknown): AccountSession {
     profileRevision: data['profileRevision'],
     walletConfirmed: data['walletConfirmed'] === true,
     ...sessionWallet(data['wallet']),
+    ...sessionProtection(data['protectedMessages']),
   };
+}
+function sessionProtection(
+  value: unknown,
+): Pick<AccountSession, 'protectedMessages'> {
+  if (value === undefined) return {};
+  if (value !== true) throw new AccountError(400, 'Invalid session.');
+  return { protectedMessages: true };
 }
 function sessionWallet(value: unknown): Pick<AccountSession, 'wallet'> {
   if (value === undefined) return {};

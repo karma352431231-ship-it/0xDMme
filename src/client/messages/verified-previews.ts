@@ -1,7 +1,11 @@
 import { conversationPreview } from '../conversation-preview/index.ts';
-import type { ConversationPreviewLoader } from '../conversation-preview/index.ts';
+import type {
+  ConversationPreview,
+  ConversationPreviewLoader,
+} from '../conversation-preview/index.ts';
 import { dailyViews } from '../daily-text/index.ts';
 import type { MessageView, ConversationProjection } from './controller.ts';
+import type { ProtectedPreviews } from './protected-previews.ts';
 import type { HistoryUpdate } from '../message-visibility/index.ts';
 
 interface PreviewPublication {
@@ -11,6 +15,8 @@ interface PreviewPublication {
   online: boolean;
   localOnly: boolean;
   previews: ConversationPreviewLoader;
+  /** Holds the contact's newer row when these rows are not all of them. */
+  protectedRows?: ProtectedPreviews | undefined;
 }
 
 /** Selected-window receipts already passed the UI's current-window guard.
@@ -47,7 +53,30 @@ export function publishVerifiedConversationPreview(
     input.localOnly
   )
     return;
-  const peer = projection.peer;
+  const { peer } = projection;
+  const latest = latestRow(rows, peer);
+  previews.publish(
+    peer,
+    keepRead(
+      input.protectedRows?.newest(peer, latest) ?? latest,
+      previews.values.get(peer),
+    ),
+  );
+}
+
+/** A receipt seen for the same message stays with it. */
+function keepRead(
+  preview: ConversationPreview | null,
+  previous: ConversationPreview | undefined,
+): ConversationPreview | null {
+  if (!preview || previous?.id !== preview.id) return preview;
+  return { ...preview, read: preview.read || previous.read };
+}
+
+function latestRow(
+  rows: readonly MessageView[],
+  peer: string,
+): ConversationPreview | null {
   const latest = dailyViews(rows)
     .filter((row) => row.peer === peer && !row.archived)
     .reduce<ReturnType<typeof dailyViews<MessageView>>[number] | null>(
@@ -55,17 +84,9 @@ export function publishVerifiedConversationPreview(
         !last || (row.sequence ?? 0) > (last.sequence ?? 0) ? row : last,
       null,
     );
-  const previous = previews.values.get(peer);
-  previews.publish(
-    peer,
-    latest
-      ? conversationPreview({
-          ...latest,
-          displayText: latest.content.text,
-          read: previous?.id === latest.id && previous.read,
-        })
-      : null,
-  );
+  return latest
+    ? conversationPreview({ ...latest, displayText: latest.content.text })
+    : null;
 }
 
 /** A removal gate also closes the selected preview; navigation alone does not. */

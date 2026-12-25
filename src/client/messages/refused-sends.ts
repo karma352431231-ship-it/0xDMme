@@ -1,3 +1,6 @@
+import { AccountError } from '../../shared/account/index.ts';
+import { translatedError } from '../../shared/i18n/index.ts';
+
 interface RefusedSendPorts {
   /** Own messages still kept in this device's outbox. */
   pending: () => Promise<readonly unknown[]>;
@@ -28,4 +31,11 @@ export class RefusedSends {
   retry(): void {
     for (const queue of this.ports.queues) queue.retry();
   }
+}
+
+/** The server's answer to messages it refused; a lost connection has none. */
+export function refusalReason(error: unknown): string | null {
+  return error instanceof AccountError && error.status === 409
+    ? translatedError(error.message)
+    : null;
 }

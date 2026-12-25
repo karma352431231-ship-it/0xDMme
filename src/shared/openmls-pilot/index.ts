@@ -16,6 +16,11 @@ export const pilotSignatureBytes = 2420;
 export const recoveryProofRequired =
   'Messaging recovery code proof is required.';
 
+/** The answer to a client that still sends the earlier formats for a protected
+ * account. Every published version can show this text, also the ones older than
+ * protection itself. */
+export const newVersionRequired = 'A new version is ready.';
+
 export interface ConversationScope {
   suite: PilotSuite;
   id: string;

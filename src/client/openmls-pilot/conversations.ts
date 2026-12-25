@@ -20,6 +20,8 @@ import {
   sendConversationMessage,
 } from './conversation-send.ts';
 import type { ConversationMessage } from './conversation-send.ts';
+import { latestMessages } from './latest-messages.ts';
+import type { LatestMessage } from './latest-messages.ts';
 import { RecoveryRequirement } from './recovery-requirement.ts';
 
 /** Owns runtime activation and the protected conversation operations. */
@@ -93,6 +95,22 @@ export class PilotConversations {
     const signal = AbortSignal.any([input.signal, this.lifecycle.signal]);
     await this.activate(input.authority, signal);
     return readConversationText(this.port, { ...input, signal });
+  }
+
+  /** Names the newest message of each conversation, without its content. */
+  async latest(
+    authority: VaultAuthority,
+    peers: readonly string[],
+    signal: AbortSignal,
+  ): Promise<LatestMessage[]> {
+    const current = AbortSignal.any([signal, this.lifecycle.signal]);
+    await this.activate(authority, current);
+    const payload = {
+      operation: 'protected-latest',
+      directory: authority.directory,
+      peers,
+    };
+    return latestMessages(await this.port.request(authority, payload, current));
   }
 
   async acceptedProfile(

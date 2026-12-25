@@ -70,6 +70,7 @@ export interface ReadConversationText {
   message?: string;
   advance?: boolean;
   profileOnly?: boolean;
+  latest?: boolean;
   privateAuthority?: VaultAuthority;
   signal: AbortSignal;
 }
@@ -109,6 +110,7 @@ export async function readConversationText(
         before,
         ...(input.message ? { message: input.message } : {}),
         ...(input.profileOnly ? { profileOnly: true } : {}),
+        ...(input.latest ? { latest: true } : {}),
       },
       signal,
     ),
@@ -273,7 +275,9 @@ async function commitRead(
 ) {
   const { input } = reader;
   const { entry, manifest, senderKey, opened, own } = proof;
-  if ((!input.message && !input.profileOnly) || input.advance)
+  // A single copy says nothing about the ones before it.
+  const single = !!input.message || input.profileOnly || input.latest;
+  if (!single || input.advance)
     await trackOpenedCopy(reader, {
       entry,
       manifest,

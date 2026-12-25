@@ -18,18 +18,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Save your recovery code before messaging.',
     '请先保存你的恢复码，再发送消息。',
   ],
-  'Protected private messaging is required.': [
-    'Protected private messaging is required.',
-    '私聊消息必须使用受保护的格式。',
-  ],
-  'Protected group messaging is required.': [
-    'Protected group messaging is required.',
-    '群消息必须使用受保护的格式。',
-  ],
-  'Protected handle messaging is required.': [
-    'Protected handle messaging is required.',
-    '公开身份消息必须使用受保护的格式。',
-  ],
   'Message protection is not available for this account yet.': [
     'Message protection is not available for this account yet.',
     '此账户暂时还不能使用消息保护。',
@@ -7456,6 +7444,10 @@ export const catalog: Record<string, readonly [string, string]> = {
       'A positive result here does not prove compatibility across wallets, devices or future updates. QR linking and current recovery remain in the app.',
       '此处成功不代表钱包、设备或未来更新之间的兼容性。应用仍保留二维码关联和现有恢复流程。',
     ],
+  'Update 0xDMme to send and receive messages.': [
+    'Update 0xDMme to send and receive messages.',
+    '请更新 0xDMme 以收发消息。',
+  ],
   'A new version is ready.': ['A new version is ready.', '新版本已就绪。'],
   "Use fictional text and secrets only. Synthetic identity: Alice. This page does not use messaging clients' state.":
     [

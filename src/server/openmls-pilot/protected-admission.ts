@@ -6,6 +6,7 @@ import type {
   MessageStore,
 } from '../database/index.ts';
 import { accountsWithRecovery } from './archive-material.ts';
+import { newVersionRequired } from '../../shared/openmls-pilot/index.ts';
 import { requireProtectedRecipients } from './protected-accounts.ts';
 import type { ProtectedAccounts } from './protected-accounts.ts';
 
@@ -38,16 +39,12 @@ export function requireProtectedAdmission(
     groups?: Pick<GroupStore, 'setMemberAdmission'> | undefined;
   },
 ): void {
-  const required = (message: string) => (sender: string) =>
+  const required = (sender: string) =>
     accounts.includes(sender)
-      ? Promise.reject(new AccountError(409, message))
+      ? Promise.reject(new AccountError(409, newVersionRequired))
       : Promise.resolve();
-  stores.messages.setProtectedAdmission(
-    required('Protected private messaging is required.'),
-  );
-  stores.groupMessages?.setProtectedAdmission(
-    required('Protected group messaging is required.'),
-  );
+  stores.messages.setProtectedAdmission(required);
+  stores.groupMessages?.setProtectedAdmission(required);
   stores.groups?.setMemberAdmission(async (client, actor, entering) => {
     if (!accounts.includes(actor)) return;
     requireProtectedRecipients(accounts, entering);

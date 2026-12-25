@@ -50,12 +50,15 @@ function requirePilotSuite(runtime: OpenMlsBindings): OpenMlsBindings {
   return runtime;
 }
 
-/** Opens the same installed test protocol for both the foreground and background clients. */
+/** Opens the installed protocol for the foreground and background clients,
+ * only when the server accepts protected messages from this account. */
 export function installedPilotPort(
+  active: boolean,
   load: PilotBindingLoader = loadBindings,
 ): ConversationPort | undefined {
   if (typeof OPENMLS_RECOVERY_TEST === 'undefined' || !OPENMLS_RECOVERY_TEST)
     return;
+  if (!active) return;
   let bindings: Promise<OpenMlsBindings> | undefined;
   const runtime = () =>
     (bindings ??= load()

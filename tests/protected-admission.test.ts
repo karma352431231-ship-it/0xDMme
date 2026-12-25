@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { SocialContext } from '../src/server/database/index.ts';
+import { AccountService } from '../src/server/account/service.ts';
+import type {
+  AuthenticationStore,
+  SocialContext,
+} from '../src/server/database/index.ts';
 import { readMessageProtection } from '../src/server/message-protection/index.ts';
 import { createProtectedHandlePolicy } from '../src/server/openmls-pilot/handle-identity.ts';
 import { everyAccount } from '../src/server/openmls-pilot/index.ts';
@@ -36,10 +40,10 @@ function earlierFormats(accounts: ProtectedAccounts) {
 }
 
 await test('protection closes every earlier format, whoever is talking', async () => {
-  for (const [name, admission] of earlierFormats(everyAccount))
+  for (const [, admission] of earlierFormats(everyAccount))
     await assert.rejects(admission(other), {
       status: 409,
-      message: `Protected ${name} messaging is required.`,
+      message: 'A new version is ready.',
     });
 });
 
@@ -67,4 +71,22 @@ await test('protection stays off by default and refuses an ambiguous setting', (
     { ...list, HASH_TALK_MESSAGE_PROTECTION_ACCOUNTS: `${listed},${listed}` },
   ])
     assert.throws(() => readMessageProtection(environment));
+});
+
+await test('only the sessions of a listed account learn that it is protected', async () => {
+  const accounts = readMessageProtection(list);
+  assert.ok(accounts);
+  const flag = async (accountId: string, protectedAccounts = accounts) => {
+    const store = {
+      session: () => Promise.resolve({ accountId }),
+    } as unknown as AuthenticationStore;
+    const service = new AccountService({
+      store,
+      origin: 'https://0xdmme.app',
+      protectedAccounts,
+    });
+    return (await service.session('token')).protectedMessages;
+  };
+  assert.equal(await flag(listed), true);
+  assert.equal(await flag(other), undefined);
 });

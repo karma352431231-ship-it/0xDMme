@@ -24,6 +24,7 @@ export class OutgoingTexts {
   private readonly held = new Map<string, OutgoingText>();
   private readonly offscreen = new Set<string>();
   private transferFailed = false;
+  private reason: string | null = null;
   private loading: { key: string; task: Promise<TextDraft[]> } | null = null;
   constructor(
     options: {
@@ -113,16 +114,27 @@ export class OutgoingTexts {
   }
   beginTransfer(): void {
     this.transferFailed = false;
+    this.reason = null;
     for (const value of this.held.values())
       if (value.failure === 'send') value.failure = null;
   }
-  failTransfer(): void {
+  /** A refusal carries its reason, which stays with the unsent messages. */
+  failTransfer(reason: string | null = null): void {
     this.transferFailed = true;
+    this.reason = reason;
     for (const value of this.held.values())
       if (value.saved && !value.accepted) value.failure = 'send';
   }
+  /** Why the server refused the messages still marked as unsent. */
+  get refusal(): string | null {
+    const unsent = [...this.held.values()].some(
+      ({ failure }) => failure === 'send',
+    );
+    return unsent ? this.reason : null;
+  }
   retry(): void {
     this.transferFailed = false;
+    this.reason = null;
     for (const value of this.held.values()) value.failure = null;
   }
   reset(): void {
@@ -130,6 +142,7 @@ export class OutgoingTexts {
     this.bytes = 0;
     this.offscreen.clear();
     this.transferFailed = false;
+    this.reason = null;
   }
   async restorePending(input: {
     peer: string;

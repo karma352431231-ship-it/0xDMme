@@ -17,6 +17,7 @@ import type { PilotSignatureVerifier } from '../../shared/openmls-pilot/device-b
 import { handleIdentityCapsule } from '../../shared/openmls-pilot/handle-identity.ts';
 import type { HandleIdentityCapsule } from '../../shared/openmls-pilot/handle-identity.ts';
 import {
+  newVersionRequired,
   pilotPublicKeyBytes,
   pilotSignatureBytes,
 } from '../../shared/openmls-pilot/index.ts';
@@ -228,9 +229,7 @@ export function createProtectedHandlePolicy(accounts: ProtectedAccounts) {
     /** The earlier handle format is closed for protected accounts. */
     publish: (context: SocialContext) =>
       accounts.includes(context.authority.session.accountId)
-        ? Promise.reject(
-            new AccountError(409, 'Protected handle messaging is required.'),
-          )
+        ? Promise.reject(new AccountError(409, newVersionRequired))
         : Promise.resolve(),
   };
 }

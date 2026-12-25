@@ -1,4 +1,8 @@
-import { installedPilotPort, operatePilot } from '../openmls-pilot/index.ts';
+import {
+  installedPilotPort,
+  operatePilot,
+  pageProtection,
+} from '../openmls-pilot/index.ts';
 import { readVerifiedDeviceDirectory } from '../devices/index.ts';
 import {
   RecoveryCodeSettings,
@@ -28,7 +32,7 @@ export function startOpenMlsRecovery(
   access: VaultAccess,
   confirmWallet: () => void,
 ) {
-  const port = installedPilotPort();
+  const port = installedPilotPort(pageProtection());
   if (!port) return;
   const runtime = () => port.runtime();
   const conversations = new PilotConversations(port);

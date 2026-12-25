@@ -83,6 +83,12 @@ import {
   mountOpenMlsRecovery,
   startOpenMlsRecovery,
 } from './openmls-recovery.ts';
+import { ProtectionSession } from './protection-session.ts';
+import {
+  pageProtection,
+  protectionIncluded,
+  rememberProtection,
+} from '../openmls-pilot/index.ts';
 import type { PageKey } from './pages.ts';
 import { mountLanguageSettings, startLanguage } from '../language/index.ts';
 import { SessionBoot } from './session-boot.ts';
@@ -377,6 +383,19 @@ const accountWallets = startAccountWallets({
   withAnotherWallet: (work) => account.withAnotherWallet(work),
   confirmWallet: () => account.confirmWallet(),
 });
+// Each account answers whether its messages are protected; the standalone
+// wallet document has no messages.
+const protection = new ProtectionSession({
+  included: protectionIncluded(),
+  active: pageProtection(),
+  remember: rememberProtection,
+  blocked: interruptionReason,
+  restart: () => location.reload(),
+  outdated: (needed) => {
+    const notice = document.getElementById('update-required');
+    if (notice) notice.hidden = !needed;
+  },
+});
 function renderAccountShell(session: AccountSession | null): void {
   const shell = document.getElementById('app-shell');
   if (!shell) return;
@@ -404,6 +423,7 @@ const account = startAccount({
   changed: (session) => {
     navigationVisits.setSession(session);
     connectedAccount = session;
+    protection.setSession(session);
     sessionBoot.setSession(session);
     renderAccountShell(session);
     devices.setSession(session);

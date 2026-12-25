@@ -55,7 +55,7 @@ await test('a protected account list leaves everyone else on the current app', a
   await t.test('a listed account cannot use the earlier format', async () => {
     await assert.rejects(send(listed, outside), {
       status: 409,
-      message: 'Protected private messaging is required.',
+      message: 'A new version is ready.',
     });
     // An answer lost before the change is still confirmed.
     assert.deepEqual(await c.db.messages.admit(listed, accepted, hash), {
@@ -95,9 +95,18 @@ await test('a protected account list leaves everyone else on the current app', a
       'INSERT INTO hash_talk.contact_controls(account_id,revision) SELECT unnest($1::uuid[]),1 ON CONFLICT(account_id) DO UPDATE SET revision=1',
       [[listed, outside].map(({ session }) => session.accountId)],
     );
+    // An app from before protection learns at once that it must be updated.
+    await assert.rejects(c.db.statuses.begin(listed, crypto.randomUUID()), {
+      status: 409,
+      message: 'A new version is ready.',
+    });
     const audience = async (author: MessageUser) => {
       const id = crypto.randomUUID();
-      await c.db.statuses.begin(author, id);
+      await c.db.statuses.begin(
+        author,
+        id,
+        author === listed ? { protected: true } : {},
+      );
       return c.db.statuses.contactsPage(author, {
         id,
         after: null,

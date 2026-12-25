@@ -89,7 +89,14 @@ export class StatusPublication {
     return draft;
   }
   async publish(input: PublicationInput): Promise<void> {
-    const saved = object(await input.api('status-begin', { id: this.id }));
+    const saved = object(
+      await input.api('status-begin', {
+        id: this.id,
+        ...(this.encryption instanceof ProtectedStatusEncryption
+          ? { protected: true }
+          : {}),
+      }),
+    );
     if (!['draft', 'published'].includes(String(saved['state'])))
       throw new Error('Publication ended or removed.');
     if (!this.encryption) throw new Error('Status draft ended.');

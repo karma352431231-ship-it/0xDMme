@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { protectedBackupCleanup } from '../../src/server/openmls-pilot/direct-backup.ts';
+import { latestProtectedMessages } from '../../src/server/openmls-pilot/latest-messages.ts';
 import type { GroupEvent } from '../../src/shared/groups/index.ts';
 import { groupEventHash } from '../../src/shared/groups/index.ts';
 import { assertGroupReconciled } from '../fixtures/group-quota-database.ts';
@@ -98,6 +99,43 @@ await test('personal cleanup accepts protected messages beside every earlier kin
   assert.equal((await delivery(c, target.id))?.collected, true);
   assert.equal((await delivery(c, target.id))?.grants, 0);
   await assertPersonalReconciled(c);
+});
+
+await test('the conversation list follows the newest visible message and its edits', async (t) => {
+  const c = await messageReceiptFixture(t);
+  const pair = await messagePair(c);
+  const { sender, recipient } = pair;
+  await enroll(c.inspector, [sender, recipient]);
+  c.db.backups.setProtectedMessages(protectedBackupCleanup(undefined));
+  const peer = recipient.session.accountId;
+  const latest = async (user = sender, other = peer) =>
+    (await latestProtectedMessages(c.db.contacts, user, [other])).items[0];
+  assert.equal(await latest(), undefined);
+  const first = await protectedMessage(c.inspector, pair);
+  const second = await protectedMessage(c.inspector, pair);
+  const before = await latest();
+  assert.equal(before?.id, second.id);
+
+  const edit = await protectedMessage(c.inspector, pair);
+  await c.inspector.query(
+    `UPDATE hash_talk.protected_deliveries SET copy=jsonb_set(copy,'{manifest}',coalesce(copy->'manifest','{}'::jsonb)||jsonb_build_object('relation',jsonb_build_object('id',$2::text,'type','edit'))) WHERE id=$1`,
+    [edit.id, second.id],
+  );
+  const edited = await latest();
+  assert.equal(edited?.id, second.id);
+  assert.ok(BigInt(edited.revision) > BigInt(before.revision));
+
+  // Removing it for oneself changes only the own list.
+  await c.inspector.query(
+    'UPDATE hash_talk.protected_deliveries SET deletion=$2 WHERE id=$1',
+    [edit.id, '{}'],
+  );
+  await c.db.backups.clean(sender, proof(sender, [second]));
+  assert.equal((await latest())?.id, first.id);
+  assert.equal(
+    (await latest(recipient, sender.session.accountId))?.id,
+    second.id,
+  );
 });
 
 async function createGroup(c: MessageReceiptFixture, users: MessageUser[]) {

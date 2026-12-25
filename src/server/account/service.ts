@@ -57,13 +57,24 @@ function validatedEcosystem(value: unknown) {
   }
 }
 
+/** Tells an account's own sessions which message formats the server accepts. */
+interface ProtectedAccountList {
+  includes(accountId: string): boolean;
+}
+
 export class AccountService {
   private readonly store: AuthenticationStore;
   private readonly origin: string;
+  private readonly protectedAccounts: ProtectedAccountList | undefined;
   readonly opening: LoginOpening;
   private readonly secondWallet = new SecondWalletGate();
-  constructor(options: { store: AuthenticationStore; origin: string }) {
+  constructor(options: {
+    store: AuthenticationStore;
+    origin: string;
+    protectedAccounts?: ProtectedAccountList;
+  }) {
     this.store = options.store;
+    this.protectedAccounts = options.protectedAccounts;
     this.origin = options.origin;
     this.opening = new LoginOpening(options.origin);
   }
@@ -334,7 +345,10 @@ export class AccountService {
   }
 
   async session(sessionToken: string): Promise<AccountSession> {
-    return this.store.session(tokenHash(sessionToken));
+    const session = await this.store.session(tokenHash(sessionToken));
+    return this.protectedAccounts?.includes(session.accountId)
+      ? { ...session, protectedMessages: true }
+      : session;
   }
   /** Devices signed in to the caller's account. Each restore extends a
    * session to the full lifetime, so its deadline dates its last use. */

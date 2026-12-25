@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { AccountError } from '../../shared/account/index.ts';
+import { newVersionRequired } from '../../shared/openmls-pilot/index.ts';
 import type {
   StatusEnvelope,
   StatusPacket,
@@ -41,7 +42,6 @@ export function protectedEnvelopes(
   });
 }
 export function protectedPacket(packet: StatusPacket): ProtectedStatusPacket {
-  if (packet.version !== 2)
-    throw new AccountError(409, 'Protected status format required.');
+  if (packet.version !== 2) throw new AccountError(409, newVersionRequired);
   return packet;
 }

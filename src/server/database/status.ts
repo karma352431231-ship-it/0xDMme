@@ -3,6 +3,7 @@ import { protectedEnvelopes, protectedPacket } from './protected-status.ts';
 import type { ProtectedStatusAuthority } from './protected-status.ts';
 import type { ContentCapacity } from './content-capacity.ts';
 import type pg from 'pg';
+import { newVersionRequired } from '../../shared/openmls-pilot/index.ts';
 import { AccountError } from '../../shared/account/index.ts';
 import { canonical, digest } from '../../shared/devices/index.ts';
 import {
@@ -144,7 +145,11 @@ export class StatusStore {
       return work(client, row);
     });
   }
-  async begin(a: ContactAuthority, id: string): Promise<unknown> {
+  async begin(
+    a: ContactAuthority,
+    id: string,
+    draft: { protected?: true } = {},
+  ): Promise<unknown> {
     return this.contacts.withMessageAuthority(a, async (client) => {
       const existing = await client.query<StatusRow>(
         'SELECT * FROM hash_talk.status_posts WHERE id=$1',
@@ -154,6 +159,8 @@ export class StatusStore {
         this.owned(existing.rows[0], a);
         return this.summary(existing.rows[0]);
       }
+      if (!draft.protected && this.protectionFor(a.session.accountId))
+        throw new AccountError(409, newVersionRequired);
       const pending = await client.query<{ count: number }>(
         "SELECT count(*)::integer AS count FROM hash_talk.status_posts WHERE author=$1 AND state='draft'",
         [a.session.accountId],

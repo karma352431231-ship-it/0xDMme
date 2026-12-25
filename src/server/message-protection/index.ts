@@ -51,6 +51,7 @@ export async function startMessageProtection(input: {
     process.stderr.write('Message protection database connection lost.\n');
   });
   return {
+    accounts,
     operate: createProtectedMessaging({
       accounts,
       pool,

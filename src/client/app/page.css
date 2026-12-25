@@ -191,6 +191,9 @@ footer {
   border-radius: 5px;
   background: var(--accent);
 }
+#update:not([hidden]) ~ #update-required {
+  display: none;
+}
 #update-result {
   flex-basis: 100%;
   text-align: center;

@@ -40,6 +40,7 @@ import {
 } from './live-package-store.ts';
 import type { PilotDeviceBinding } from '../../shared/openmls-pilot/device-binding.ts';
 import type { RecoveryCodeProof } from '../../shared/openmls-pilot/recovery-code.ts';
+import { latestProtectedMessages } from './latest-messages.ts';
 import { readProtectedThread } from './thread-store.ts';
 import { attachProtectedDirectOnce, enqueuePush } from '../database/index.ts';
 
@@ -196,7 +197,11 @@ export class PilotProtectedDeliveryStore {
     authority: ContactAuthority,
     peer: string,
     before: string | null,
-    selection: { message?: string; profileOnly?: boolean } = {},
+    selection: {
+      message?: string;
+      profileOnly?: boolean;
+      latest?: boolean;
+    } = {},
   ) {
     return readProtectedThread(this.contacts, {
       authority,
@@ -204,6 +209,10 @@ export class PilotProtectedDeliveryStore {
       before,
       ...selection,
     });
+  }
+
+  latest(authority: ContactAuthority, peers: readonly string[]) {
+    return latestProtectedMessages(this.contacts, authority, peers);
   }
 
   receipt(authority: ContactAuthority, peer: string, id: string) {

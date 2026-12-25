@@ -100,9 +100,14 @@ export class StatusService {
     this.signals = new StatusSignals(posts);
     this.actions = {
       'status-begin': async (a, d) => {
-        keys(d, ['id']);
+        const isProtected = d['protected'] === true;
+        keys(d, ['id', ...(isProtected ? ['protected'] : [])]);
         await this.clean();
-        return posts.begin(a, uuid(d['id']));
+        return posts.begin(
+          a,
+          uuid(d['id']),
+          isProtected ? { protected: true } : {},
+        );
       },
       'status-contacts': (a, d) => {
         keys(d, ['id', 'after']);

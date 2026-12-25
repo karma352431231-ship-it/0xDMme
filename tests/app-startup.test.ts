@@ -25,6 +25,11 @@ const featureExports: Record<string, string[]> = {
   account: ['startAccount'],
   devices: ['startDevices', 'startEnrollmentEntry', 'mountEnrollmentLogin'],
   'openmls-recovery': ['startOpenMlsRecovery', 'mountOpenMlsRecovery'],
+  'openmls-pilot': [
+    'pageProtection',
+    'protectionIncluded',
+    'rememberProtection',
+  ],
   'message-live': ['MessageReadiness'],
   backups: ['startBackups'],
   'vault-ui': ['startVault'],
@@ -208,6 +213,9 @@ async function page(
       pwaStarts++;
       return { render: () => {} };
     },
+    pageProtection: () => false,
+    protectionIncluded: () => false,
+    rememberProtection: () => true,
     startOpenMlsRecovery: () => undefined,
     mountOpenMlsRecovery: () => {},
     MessageReadiness,
@@ -269,6 +277,8 @@ async function page(
     Element: Node,
     Event,
     queueMicrotask,
+    setTimeout,
+    clearTimeout,
     matchMedia: () => Object.assign(new EventTarget(), { matches: !approval }),
     localStorage: { getItem: () => null, setItem: () => {} },
     URLSearchParams,

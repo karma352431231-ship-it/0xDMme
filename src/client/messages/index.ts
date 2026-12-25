@@ -113,7 +113,7 @@ import type {
 } from '../vault-authority/index.ts';
 import type { VaultSync } from '../vault-sync/index.ts';
 import { Messages } from './controller.ts';
-import type { MessageView } from './controller.ts';
+import type { ConversationProjection, MessageView } from './controller.ts';
 import { MessageDirectory } from './directory-controller.ts';
 import type { ConversationPeer } from './directory-controller.ts';
 import { MessageDirectoryUi } from './directory-ui.ts';
@@ -123,9 +123,10 @@ import { ConversationPreviewLoader } from '../conversation-preview/index.ts';
 import { uploadStatus } from '../upload-progress/index.ts';
 import { MessageComposer } from './composer.ts';
 import { ContactAvailability } from './contact-availability.ts';
-import { RefusedSends } from './refused-sends.ts';
+import { refusalReason, RefusedSends } from './refused-sends.ts';
 import { RecoveryNotice } from './recovery-notice.ts';
 import { ProtectedHistory } from './protected-history.ts';
+import { accountProtectedPreviews } from './protected-previews.ts';
 import { ProtectedMedia } from './protected-media.ts';
 import { removeProtectedMessages } from './protected-removal.ts';
 export function startMessages(
@@ -194,7 +195,7 @@ export function startMessages(
   const protectedHistory: ProtectedHistory | undefined = options.protectedText
     ? new ProtectedHistory({
         read: (peer, before, signal) =>
-          controller.protectedHistory(peer, before, signal),
+          controller.openProtectedHistory(peer, before, signal),
         available: () =>
           networkAvailable() &&
           conversationVisible('[data-direct-conversation]'),
@@ -204,11 +205,44 @@ export function startMessages(
             ordinaryRows;
           outgoing.observed(rows);
           mediaSubmissions.observed(selected?.accountId, rows);
+          publishOpenRow();
           renderHistory();
         },
         failed: reportTextSaveError,
       })
     : undefined;
+  const protectedPreviews = accountProtectedPreviews({
+    access,
+    pilot: options.protectedText,
+    read: (peer, signal) =>
+      controller.protectedHistory(peer, null, signal, { latest: true }),
+    more: refreshDirectoryPreviews,
+  });
+  /** The open conversation publishes its own list row, from both formats. */
+  function publishOpenRow(): void {
+    const peer = selected?.accountId;
+    if (!peer) return;
+    protectedPreviews?.observe(
+      peer,
+      protectedHistory?.combine(null, peer) ?? null,
+    );
+    if (ordinaryRows) publishRows(ordinaryRows, { peer, latest: true });
+  }
+  function publishRows(
+    shown: readonly MessageView[] | null,
+    projection: ConversationProjection | undefined,
+    update?: HistoryUpdate,
+  ): void {
+    publishVerifiedConversationPreview({
+      rows: shown,
+      ...(update ? { update } : {}),
+      projection,
+      previews,
+      online: networkAvailable(),
+      localOnly: selected?.localOnly ?? false,
+      protectedRows: protectedPreviews,
+    });
+  }
   function resumeProtectedHistory(peer: string | null): void {
     if (networkAvailable() && !selected?.localOnly)
       protectedHistory?.verified(peer);
@@ -249,14 +283,7 @@ export function startMessages(
         online: networkAvailable(),
         localOnly: selected?.localOnly ?? false,
       });
-      publishVerifiedConversationPreview({
-        rows: value,
-        update,
-        projection,
-        previews,
-        online: networkAvailable(),
-        localOnly: selected?.localOnly ?? false,
-      });
+      publishRows(value, projection, update);
       renderHistory(update, projection.load);
     },
     {
@@ -279,6 +306,7 @@ export function startMessages(
           previews,
           online: networkAvailable(),
           localOnly: false,
+          protectedRows: protectedPreviews,
         }),
       receipt: (receipt) => {
         receiptPreviews.commit(receipt);
@@ -325,7 +353,10 @@ export function startMessages(
       : {}),
   });
   const previews = new ConversationPreviewLoader({
-    load: (peers) => controller.directoryPreviews(peers),
+    load: async (peers) => {
+      const ordinary = await controller.directoryPreviews(peers);
+      return protectedPreviews?.merge(peers, ordinary) ?? ordinary;
+    },
     changed: renderContacts,
     available: () =>
       synchronization.backgroundReady && !synchronization.visibleUpdatePending,
@@ -539,7 +570,10 @@ export function startMessages(
         void checkVoiceAuthority();
       hideLiveHistory(event);
     },
-    appended: () => controller.appended(),
+    appended: () => {
+      controller.appended();
+      protectedNews();
+    },
     request: (update, work, scope) =>
       synchronization.request(update, work, scope),
     inbox: (scope) => synchronization.requestInbox(scope),
@@ -717,11 +751,7 @@ export function startMessages(
       !live.connecting,
     run: (step) => synchronization.directory(step),
     previews: async () => {
-      const admitted = await previews.prepare(
-        directoryData.peers
-          .filter((peer) => !peer.localOnly)
-          .map((peer) => peer.accountId),
-      );
+      const admitted = await previews.prepare(listedPeers());
       if (previews.failed) throw new Error('Could not complete the operation.');
       return admitted;
     },
@@ -1012,11 +1042,17 @@ export function startMessages(
     if (['invalidated', 'revoked', 'ended'].includes(event))
       groups.suspend(event === 'revoked' || event === 'ended');
   }
+  /** The account receiver reads ordinary messages only. */
+  function protectedNews(): void {
+    protectedHistory?.hint();
+    protectedPreviews?.follow(listedPeers);
+  }
   function hideLiveHistory(event: LiveEvent): void {
     // Delivery/presence hints may come from the page being prepared. Let that
     // bounded page confirm and commit its cursor before the queued probe runs.
     if (event === 'changed') {
       controller.hint();
+      protectedNews();
       return;
     }
     stopPreload();
@@ -1133,14 +1169,20 @@ export function startMessages(
     const strip = text.closest<HTMLElement>('.chat-feedback');
     if (strip) strip.dataset['state'] = upToDate ? 'ok' : 'notice';
   }
+  function listedPeers(): string[] {
+    return directoryData.peers
+      .filter((peer) => !peer.localOnly)
+      .map((peer) => peer.accountId);
+  }
   function refreshDirectoryPreviews(): void {
-    void previews.refresh(
-      directoryData.peers
-        .filter((peer) => !peer.localOnly)
-        .map((peer) => peer.accountId),
-    );
+    void previews.refresh(listedPeers());
   }
   function announceSynchronized(): void {
+    // An update elsewhere does not explain away a message that did not leave.
+    if (outgoing.refusal) {
+      message = outgoing.refusal;
+      return;
+    }
     message = controller.synchronizationIssues.length
       ? t(
           'Some conversations need key recovery or renewed consent. Other conversations continue syncing.',
@@ -1426,7 +1468,7 @@ export function startMessages(
     try {
       await controller.sendPending(work, yieldAfterMessage);
     } catch (error: unknown) {
-      outgoing.failTransfer();
+      outgoing.failTransfer(refusalReason(error));
       mediaSubmissions.failTransfer();
       renderHistory();
       throw error;
@@ -2070,6 +2112,7 @@ export function startMessages(
     visits.reset();
     synchronization.cancelOpening();
     if (reason !== 'directory') previews.clear();
+    if (reason === 'invalidate') protectedPreviews?.clear();
     renderContacts();
     stopPreload();
     menu.close();
@@ -2414,6 +2457,7 @@ export function startMessages(
       outgoing.reset();
       continuity.reset();
       previews.clear();
+      protectedPreviews?.clear();
       historyUi.clear();
       externalAbort.abort();
       externalAbort = new AbortController();

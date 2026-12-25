@@ -41,6 +41,8 @@ interface OpenThread {
   older: Map<string, MessageView>;
   cursor: string | null;
   working: Promise<void> | null;
+  following: Promise<void> | null;
+  loaded: boolean;
   removing: Set<string>;
 }
 
@@ -56,7 +58,10 @@ export class ProtectedHistory {
   }
 
   open(peer: string): void {
-    if (this.thread?.peer === peer) return;
+    if (this.thread?.peer === peer) {
+      this.hint();
+      return;
+    }
     this.close();
     const thread: OpenThread = {
       peer,
@@ -65,6 +70,8 @@ export class ProtectedHistory {
       older: new Map(),
       cursor: null,
       working: null,
+      following: null,
+      loaded: false,
       removing: new Set(),
     };
     this.thread = thread;
@@ -88,12 +95,31 @@ export class ProtectedHistory {
 
   /** The ordinary history of this peer was verified under current authority. */
   verified(peer: string | null): void {
-    if (peer !== null && peer === this.suspended) this.open(peer);
+    if (peer === null) return;
+    if (peer === this.suspended) this.open(peer);
+    else if (peer === this.thread?.peer && !this.thread.loaded) this.hint();
   }
 
+  /** News, or the conversation reaching the screen, is read now instead of at
+   * the next periodic turn. */
+  hint(): void {
+    void this.refresh().catch(() => {
+      // The periodic turn reads again and reports a lasting failure.
+    });
+  }
+
+  /** A read in progress may predate the news, so one more follows it; every
+   * request made meanwhile shares that one. */
   refresh(): Promise<void> {
     const thread = this.thread;
-    return thread ? this.read(thread, false) : Promise.resolve();
+    if (!thread) return Promise.resolve();
+    if (!thread.working) return this.read(thread, false);
+    const again = () => {
+      thread.following = null;
+      return this.read(thread, false);
+    };
+    thread.following ??= thread.working.then(again, again);
+    return thread.following;
   }
 
   get olderAvailable(): boolean {
@@ -229,6 +255,7 @@ export class ProtectedHistory {
     page: Awaited<ReturnType<ProtectedHistoryPort['read']>>,
     older: boolean,
   ): void {
+    thread.loaded = true;
     const latest = new Map(
       page.items.map((item) => [item.id, protectedMessageView(item)]),
     );

@@ -44,7 +44,10 @@ export async function privateNotificationDetails(input: {
   const access = new BackgroundVaultAccess(session, input.signal),
     sync = new VaultSync(access);
   sync.setSession(session);
-  const protectedMessaging = notificationPilot(input.bindings);
+  const protectedMessaging = notificationPilot(
+    session.protectedMessages === true,
+    input.bindings,
+  );
   const messages = notificationMessages({
     ...input,
     session,
@@ -83,8 +86,8 @@ export async function privateNotificationDetails(input: {
     access.close();
   }
 }
-function notificationPilot(bindings?: PilotBindingLoader) {
-  const port = installedPilotPort(bindings);
+function notificationPilot(active: boolean, bindings?: PilotBindingLoader) {
+  const port = installedPilotPort(active, bindings);
   if (!port) return { direct: {}, group: {}, close() {} };
   const conversations = new PilotConversations(port);
   const groups = new PilotGroups(port, conversations);
