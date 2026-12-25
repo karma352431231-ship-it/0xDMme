@@ -146,3 +146,41 @@ await test('an open conversation keeps its row, and news elsewhere rereads the l
   f.previews.observe('ana', null);
   assert.equal(f.previews.newest('ana', preview('old', 4))?.id, 'old');
 });
+await test('a kept page answers for a row only with the same message at the same revision', async () => {
+  const cases = [
+    {
+      name: 'same message and revision',
+      id: 'protected',
+      revision: '5',
+      read: false,
+    },
+    { name: 'another newest message', id: 'newer', revision: '5', read: true },
+    { name: 'an edit since', id: 'protected', revision: '7', read: true },
+  ];
+  for (const c of cases) {
+    const calls: string[] = [];
+    const kept = [row({ text: words('Kept words') })];
+    const previews = new ProtectedPreviews({
+      latest: (peers) =>
+        Promise.resolve(
+          peers.map((peer) => ({ peer, id: c.id, revision: c.revision })),
+        ),
+      read: (peer) => {
+        calls.push(peer);
+        return Promise.resolve([
+          row({ id: c.id, sequence: Number(c.revision) }),
+        ]);
+      },
+      kept: () => Promise.resolve(kept),
+      receipts: () => Promise.resolve(new Set()),
+      more() {},
+    });
+    const merged = await previews.merge(['ana'], new Map());
+    assert.equal(calls.length > 0, c.read, c.name);
+    assert.equal(
+      merged.get('ana')?.text,
+      c.read ? 'Protected words' : 'Kept words',
+      c.name,
+    );
+  }
+});

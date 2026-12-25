@@ -86,6 +86,41 @@ interface ThreadReader {
   retiredPackages: Set<string>;
 }
 
+export interface ProtectedPage {
+  items: ProtectedTextView[];
+  next: string | null;
+  /** The server's fingerprint of the latest page, when this is that page. */
+  head?: string;
+}
+
+function readHead(value: unknown): string {
+  if (typeof value !== 'string' || !/^[a-f0-9]{64}$/u.test(value))
+    throw new Error('The protected history page head is invalid.');
+  return value;
+}
+
+/** Which rows the latest page holds now, without reading any of them. */
+export async function readConversationHead(
+  port: ConversationPort,
+  input: { authority: VaultAuthority; peer: string; signal: AbortSignal },
+): Promise<string> {
+  const { authority, peer, signal } = input;
+  const result = object(
+    await port.request(
+      authority,
+      {
+        operation: 'protected-thread',
+        directory: authority.directory,
+        peer,
+        before: null,
+        head: true,
+      },
+      signal,
+    ),
+  );
+  return readHead(result['head']);
+}
+
 function readCursor(value: unknown): string {
   if (typeof value !== 'string' || !/^\d{1,19}$/u.test(value))
     throw new Error('The protected history page cursor is invalid.');
@@ -95,7 +130,7 @@ function readCursor(value: unknown): string {
 export async function readConversationText(
   port: ConversationPort,
   input: ReadConversationText,
-): Promise<{ items: ProtectedTextView[]; next: string | null }> {
+): Promise<ProtectedPage> {
   const { authority, peer, before, signal } = input;
   const locator = authority.session;
   const scope = { ...locator, peer };
@@ -147,6 +182,9 @@ export async function readConversationText(
       return {
         items,
         next: result['next'] === null ? null : readCursor(result['next']),
+        ...(result['head'] === undefined
+          ? {}
+          : { head: readHead(result['head']) }),
       };
     } finally {
       current.group?.snapshot.fill(0);

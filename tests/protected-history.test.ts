@@ -126,3 +126,69 @@ await test('a conversation selected before it is on screen is read as soon as it
   await turn();
   assert.equal(reads, 1);
 });
+
+await test('a kept page the server still names shows before the full read, and never after it', async (t) => {
+  const kept: ProtectedTextView = { ...item, text: 'Synthetic kept text' };
+  const cases = [
+    {
+      name: 'confirmed copy first',
+      copy: true,
+      copyFirst: true,
+      before: 'Synthetic kept text',
+    },
+    { name: 'full read first', copy: true, copyFirst: false, before: null },
+    { name: 'no confirmed copy', copy: false, copyFirst: true, before: null },
+  ];
+  for (const c of cases) {
+    let finishRead!: () => void;
+    let finishCopy!: () => void;
+    const history = new ProtectedHistory({
+      read: () =>
+        new Promise((resolve) => {
+          finishRead = () => resolve({ items: [item], next: null });
+        }),
+      reopen: () =>
+        new Promise((resolve) => {
+          finishCopy = () =>
+            resolve(c.copy ? { items: [kept], next: null } : null);
+        }),
+      available: () => true,
+      changed() {},
+      failed: (error) => assert.fail(String(error)),
+    });
+    t.after(() => history.close());
+    const text = () => history.combine([], peer)?.[0]?.text ?? null;
+    history.open(peer);
+    await turn();
+    if (c.copyFirst) finishCopy();
+    else finishRead();
+    await turn();
+    assert.equal(text(), c.copyFirst ? c.before : item.text, c.name);
+    if (c.copyFirst) finishRead();
+    else finishCopy();
+    await turn();
+    // The verified full read always has the last word.
+    assert.equal(text(), item.text, c.name);
+  }
+});
+
+await test('a failing copy check leaves the full read to answer, and later reads never ask again', async (t) => {
+  let checks = 0;
+  const history = new ProtectedHistory({
+    read: () => Promise.resolve({ items: [item], next: null }),
+    reopen: () => {
+      checks++;
+      return Promise.reject(new Error('Synthetic refusal'));
+    },
+    available: () => true,
+    changed() {},
+    failed: (error) => assert.fail(String(error)),
+  });
+  t.after(() => history.close());
+  history.open(peer);
+  await turn();
+  await history.refresh();
+  await turn();
+  assert.equal(history.combine([], peer)?.[0]?.text, item.text);
+  assert.equal(checks, 1);
+});

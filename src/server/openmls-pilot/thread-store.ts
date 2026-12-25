@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { ProtectedBodyBlock } from '../../shared/openmls-pilot/body.ts';
 import { AccountError } from '../../shared/account/index.ts';
 import type { ArchiveAccess } from '../../shared/openmls-pilot/archive-access.ts';
@@ -40,9 +41,14 @@ export function readProtectedThread(
     profileOnly?: boolean;
     /** One conversation-list row: the newest message with its edits. */
     latest?: boolean;
+    /** Only the fingerprint of the latest page, for a copy kept on the device. */
+    head?: boolean;
   },
 ) {
   const { authority, peer, before, message, profileOnly, latest } = input;
+  const whole = before === null && !message && !profileOnly && !latest;
+  if (input.head && !whole)
+    throw new AccountError(400, 'Invalid protected page head.');
   const { accountId, deviceId } = authority.session;
   if (peer === accountId)
     throw new AccountError(400, 'Invalid direct conversation.');
@@ -106,7 +112,13 @@ export function readProtectedThread(
         ],
       );
       const page = rows.filter(({ page_member }) => page_member);
+      const next =
+        page.length < (rows[0]?.candidate_count ?? 0)
+          ? page.at(-1)!.sequence
+          : null;
+      if (input.head) return { head: pageHead(rows, next) };
       return {
+        ...(whole ? { head: pageHead(rows, next) } : {}),
         items: rows.map(({ media, body, ...row }) => {
           delete row.page_member;
           const { candidate_count: candidateCount, ...copy } = row;
@@ -118,11 +130,20 @@ export function readProtectedThread(
             ...(body ? { body } : {}),
           };
         }),
-        next:
-          page.length < (rows[0]?.candidate_count ?? 0)
-            ? page.at(-1)!.sequence
-            : null,
+        next,
       };
     },
   );
+}
+
+/** Names exactly which rows the latest page holds. Delivery marks are left out:
+ * they change often and the full read that follows always refreshes them. */
+function pageHead(rows: readonly ThreadRow[], next: string | null): string {
+  const members = rows.map(({ sequence, page_member }) => [
+    sequence,
+    page_member === true,
+  ]);
+  return createHash('sha256')
+    .update(JSON.stringify([members, next]))
+    .digest('hex');
 }

@@ -16,6 +16,8 @@ interface ProtectedPreviewPort {
   latest(peers: readonly string[]): Promise<readonly LatestMessage[]>;
   /** The newest protected message of one conversation, with its edits. */
   read(peer: string): Promise<readonly ProtectedTextView[]>;
+  /** The latest page this device kept for the conversation, if any. */
+  kept?(peer: string): Promise<readonly ProtectedTextView[] | null>;
   /** Which of these own messages the recipient reported as read. */
   receipts(ids: readonly string[]): Promise<ReadonlySet<string>>;
   /** Asks for another list read when this one left conversations behind. */
@@ -160,6 +162,17 @@ export class ProtectedPreviews {
 
   private async read(item: LatestMessage, generation: number): Promise<void> {
     const { peer, revision } = item;
+    const kept = await this.keptRow(item);
+    if (generation !== this.generation) return;
+    if (kept) this.held.set(peer, { revision, preview: kept });
+    else await this.readServer(item, generation);
+  }
+
+  private async readServer(
+    item: LatestMessage,
+    generation: number,
+  ): Promise<void> {
+    const { peer, revision } = item;
     try {
       const views = (await this.port.read(peer)).map(protectedMessageView);
       if (generation !== this.generation) return;
@@ -175,6 +188,19 @@ export class ProtectedPreviews {
         retryAt: Date.now() + retryAfter,
       });
     }
+  }
+
+  /** The kept page answers for the row only when it holds the very message
+   * the server names, at the same revision. */
+  private async keptRow(
+    item: LatestMessage,
+  ): Promise<ConversationPreview | null> {
+    const items = await this.port.kept?.(item.peer).catch(() => null);
+    if (!items) return null;
+    const newest = newestRow(items.map(protectedMessageView));
+    return newest?.preview.id === item.id && newest.revision === item.revision
+      ? newest.preview
+      : null;
   }
 
   private async updateReceipts(
@@ -226,9 +252,12 @@ export function accountProtectedPreviews(input: {
     peer: string,
     signal: AbortSignal,
   ) => Promise<{ items: readonly ProtectedTextView[] }>;
+  kept: (
+    peer: string,
+  ) => Promise<{ items: readonly ProtectedTextView[] } | null>;
   more: () => void;
 }): ProtectedPreviews | undefined {
-  const { access, pilot, read, more } = input;
+  const { access, pilot, read, kept, more } = input;
   if (!pilot) return;
   const deadline = () => AbortSignal.timeout(readDeadline);
   return new ProtectedPreviews({
@@ -237,6 +266,7 @@ export function accountProtectedPreviews(input: {
         pilot.latest(authority, peers, deadline()),
       ),
     read: async (peer) => (await read(peer, deadline())).items,
+    kept: async (peer) => (await kept(peer))?.items ?? null,
     receipts: async (ids) => {
       const signal = deadline();
       const value = await access.withVault(false, (authority) =>

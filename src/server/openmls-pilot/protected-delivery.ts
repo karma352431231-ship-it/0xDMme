@@ -150,6 +150,7 @@ function readThread(
     ...(Object.hasOwn(data, 'message') ? ['message'] : []),
     ...(Object.hasOwn(data, 'profileOnly') ? ['profileOnly'] : []),
     ...(Object.hasOwn(data, 'latest') ? ['latest'] : []),
+    ...(Object.hasOwn(data, 'head') ? ['head'] : []),
   ]);
   return delivery.thread(
     { session, directory: fingerprint(data['directory']) },
@@ -161,6 +162,7 @@ function readThread(
         : { message: uuid(data['message']) }),
       ...(data['profileOnly'] === true ? { profileOnly: true } : {}),
       ...(data['latest'] === true ? { latest: true } : {}),
+      ...(data['head'] === true ? { head: true } : {}),
     },
   );
 }

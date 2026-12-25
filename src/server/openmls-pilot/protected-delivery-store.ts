@@ -201,6 +201,7 @@ export class PilotProtectedDeliveryStore {
       message?: string;
       profileOnly?: boolean;
       latest?: boolean;
+      head?: boolean;
     } = {},
   ) {
     return readProtectedThread(this.contacts, {

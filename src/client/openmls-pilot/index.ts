@@ -3,7 +3,7 @@ export { RecoveryCodeSettings } from './recovery-code-settings.ts';
 export { restoreMessaging } from './restore-messaging.ts';
 export { hasRecoveryMaterial } from './recovery-material-store.ts';
 export { PilotConversations } from './conversations.ts';
-export type { ProtectedTextView } from './conversation-read.ts';
+export type { ProtectedPage, ProtectedTextView } from './conversation-read.ts';
 export type { LatestMessage } from './latest-messages.ts';
 
 export { PilotGroups } from './groups.ts';

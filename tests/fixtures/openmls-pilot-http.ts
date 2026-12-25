@@ -5156,12 +5156,41 @@ async function assertProtectedThread({
   );
   assert.equal(page['next'], null);
   assert.ok(Array.isArray(page['items']) && page['items'].length === 1);
+  assert.equal(await threadHead(reader, peer), page['head']);
+  await assert.rejects(
+    reader.client.operate({
+      operation: 'protected-thread',
+      directory: reader.directory,
+      peer: peer.session.accountId,
+      before: '1',
+      head: true,
+    }),
+    { status: 400 },
+  );
   const entry = object(page['items'][0]);
   assert.deepEqual(entry['manifest'], publication.manifest);
   assert.deepEqual(entry['archive'], publication.archive);
   assert.equal(entry['signature'], publication.signature);
   assert.equal(typeof entry['envelope'], 'string');
   assert.equal(entry['received'], false);
+}
+
+/** The server's fingerprint of the rows of the latest page, without them. */
+async function threadHead(
+  reader: AuthorizedActor,
+  peer: AuthorizedActor,
+): Promise<string> {
+  const { head } = object(
+    await reader.client.operate({
+      operation: 'protected-thread',
+      directory: reader.directory,
+      peer: peer.session.accountId,
+      before: null,
+      head: true,
+    }),
+  );
+  assert.ok(typeof head === 'string' && /^[a-f0-9]{64}$/u.test(head));
+  return head;
 }
 
 async function exerciseProtectedDelivery(
@@ -5649,7 +5678,10 @@ async function verifyProtectedMediaRemoval({
   await assert.rejects(remove(alice, await digest('different attachment')), {
     status: 409,
   });
+  // A copy kept on a device must stop matching once its message is removed.
+  const kept = await threadHead(alice, bob);
   assert.deepEqual(await remove(alice), { status: 'saved' });
+  assert.notEqual(await threadHead(alice, bob), kept);
   assert.deepEqual(await remove(alice), { status: 'saved' });
   await assert.rejects(
     alice.client.operate({ operation: 'protected-history', id: message }),

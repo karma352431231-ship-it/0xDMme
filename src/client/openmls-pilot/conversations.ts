@@ -13,7 +13,10 @@ import { messageBody } from '../../shared/messages/index.ts';
 import type { VaultAuthority } from '../vault-authority/index.ts';
 import { activateConversationDevice } from './conversation-authority.ts';
 import type { ConversationPort } from './conversation-authority.ts';
-import { readConversationText } from './conversation-read.ts';
+import {
+  readConversationHead,
+  readConversationText,
+} from './conversation-read.ts';
 import type { ReadConversationText } from './conversation-read.ts';
 import {
   discardConversationAttachment,
@@ -95,6 +98,21 @@ export class PilotConversations {
     const signal = AbortSignal.any([input.signal, this.lifecycle.signal]);
     await this.activate(input.authority, signal);
     return readConversationText(this.port, { ...input, signal });
+  }
+
+  /** The fingerprint of a conversation's latest page, without its content. */
+  async head(
+    authority: VaultAuthority,
+    peer: string,
+    signal: AbortSignal,
+  ): Promise<string> {
+    const current = AbortSignal.any([signal, this.lifecycle.signal]);
+    await this.activate(authority, current);
+    return readConversationHead(this.port, {
+      authority,
+      peer,
+      signal: current,
+    });
   }
 
   /** Names the newest message of each conversation, without its content. */

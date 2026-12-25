@@ -196,6 +196,8 @@ export function startMessages(
     ? new ProtectedHistory({
         read: (peer, before, signal) =>
           controller.openProtectedHistory(peer, before, signal),
+        reopen: (peer, signal) =>
+          controller.reopenProtectedHistory(peer, signal),
         available: () =>
           networkAvailable() &&
           conversationVisible('[data-direct-conversation]'),
@@ -216,6 +218,7 @@ export function startMessages(
     pilot: options.protectedText,
     read: (peer, signal) =>
       controller.protectedHistory(peer, null, signal, { latest: true }),
+    kept: (peer) => controller.keptProtectedHistory(peer),
     more: refreshDirectoryPreviews,
   });
   /** The open conversation publishes its own list row, from both formats. */

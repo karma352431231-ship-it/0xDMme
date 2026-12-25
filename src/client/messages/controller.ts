@@ -1,5 +1,7 @@
 import { preserveProtectedPeerProfile } from './protected-profile.ts';
 import { downloadProtectedBackupMedia } from './protected-media.ts';
+import { ProtectedPageCopies } from './protected-reopen.ts';
+import type { KeptProtectedPage } from './protected-reopen.ts';
 import { readPrivateGalleryMedia } from './gallery-media.ts';
 import { historyWait, timedLoad } from '../chat-sync-diagnostics/index.ts';
 import { PrivateSendPreparation } from './send-preparation.ts';
@@ -193,6 +195,7 @@ export class Messages {
   private readonly sendPreparation: PrivateSendPreparation;
   private readonly outbox: MessageOutbox;
   private readonly protectedText: MessageControllerEvents['protectedText'];
+  private readonly protectedCopies = new ProtectedPageCopies();
   private readonly contacts: MessageControllerEvents['contacts'];
   private readonly reader: ConversationReader;
   /** Media opened in this session; see media-memory for its lifetime. */
@@ -327,7 +330,7 @@ export class Messages {
         );
         await this.identities.remember(peer, events);
         guard();
-        return pilot.read({
+        const page = await pilot.read({
           authority,
           peer,
           peerHistory: events,
@@ -337,11 +340,47 @@ export class Messages {
             ? { message: selection }
             : (selection ?? {})),
         });
+        if (before === null && selection === undefined)
+          await this.protectedCopies.save(authority, peer, page);
+        return page;
       },
       work,
     );
     await this.savePins(work);
     return history;
+  }
+  /** The page this device kept, shown only while the server still names the
+   * same rows; the full read that follows replaces it. */
+  async reopenProtectedHistory(
+    peer: string,
+    signal: AbortSignal,
+  ): Promise<KeptProtectedPage | null> {
+    const pilot = this.protectedText;
+    if (!pilot) return null;
+    const generation = this.generation;
+    return this.access.withVault(
+      false,
+      async (authority) => {
+        this.guard(generation);
+        const kept = await this.protectedCopies.load(authority, peer);
+        if (!kept) return null;
+        const head = await pilot.head(authority, peer, signal);
+        signal.throwIfAborted();
+        this.guard(generation);
+        return head === kept.head ? kept : null;
+      },
+      { priority: 'interactive' },
+    );
+  }
+  /** The kept page as a candidate for a list row; the caller checks it against
+   * the message the server names. */
+  async keptProtectedHistory(peer: string): Promise<KeptProtectedPage | null> {
+    if (!this.protectedText) return null;
+    const generation = this.generation;
+    return this.access.withVault(false, async (authority) => {
+      this.guard(generation);
+      return this.protectedCopies.load(authority, peer);
+    });
   }
   async refreshProtectedProfile(peer: string): Promise<void> {
     if (!this.protectedText || !this.session || !networkAvailable()) return;
