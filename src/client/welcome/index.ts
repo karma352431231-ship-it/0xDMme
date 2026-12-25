@@ -3,7 +3,6 @@
  * text, pictures and the decision of when it appears. The sign-in card keeps
  * belonging to the account module: the page only gives it a place.
  */
-import { protectionOnForEveryone } from './announcement.ts';
 import { welcomeMarkup } from './content.ts';
 import { playRankingExample } from './ranking-example.ts';
 import { playSealedExample } from './sealed-example.ts';
@@ -23,7 +22,7 @@ export class Welcome {
   private readonly options: {
     shell: () => HTMLElement | null;
     firstVisit: boolean;
-    /** Whether this app was built with post-quantum protection. */
+    /** The page may promise post-quantum protection only when this app uses it. */
     protectedMessaging: boolean;
     changed: (state: WelcomeState) => void;
   };
@@ -65,9 +64,7 @@ export class Welcome {
   mount(host: HTMLElement, signIn: HTMLElement): void {
     const page = document.createElement('div');
     page.className = 'welcome';
-    page.innerHTML = welcomeMarkup(
-      protectionOnForEveryone && this.options.protectedMessaging,
-    );
+    page.innerHTML = welcomeMarkup(this.options.protectedMessaging);
     page.querySelector('[data-welcome-sign-in]')?.append(signIn);
     page
       .querySelector('[data-welcome-enter]')
