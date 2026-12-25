@@ -48,15 +48,6 @@ export class PilotConversations {
     this.forked = shared !== undefined;
   }
 
-  /** Starts loading the protected runtime while the rest of the app starts,
-   * instead of when the first protected read needs it. */
-  preload(): void {
-    void this.port.runtime().catch(() => {
-      // The runtime forgets a failed load; the first read loads it again and
-      // reports the failure there.
-    });
-  }
-
   /** Which kept rows the account still shows. This opens nothing, so it needs
    * neither the runtime nor the account turn and can run during startup. */
   async presentRows(

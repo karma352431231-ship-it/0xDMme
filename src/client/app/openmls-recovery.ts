@@ -36,7 +36,6 @@ export function startOpenMlsRecovery(
   if (!port) return;
   const runtime = () => port.runtime();
   const conversations = new PilotConversations(port);
-  conversations.preload();
   const groups = new PilotGroups(port, conversations);
   const status = new PilotStatus(port, conversations);
   const backupProtection = new PilotBackupProtection(port, conversations);
