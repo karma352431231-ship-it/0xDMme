@@ -22,6 +22,22 @@ import type { createCommunityAccount } from './community-fixture.ts';
 
 type Actor = Awaited<ReturnType<typeof createCommunityAccount>>;
 
+/** Releasing the lease closes its session; PostgreSQL frees the advisory lock
+ * when that session ends, slightly later. Any other refusal still fails. */
+async function afterOwnerRelease<T>(claim: () => Promise<T>): Promise<T> {
+  const deadline = Date.now() + 5_000;
+  for (;;) {
+    try {
+      return await claim();
+    } catch (error: unknown) {
+      const held =
+        error instanceof Error && /recovery owner/u.test(error.message);
+      if (!held || Date.now() >= deadline) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
 function listen(
   server: ReturnType<typeof createWebServer>['server'],
   socketPath: string,
@@ -169,7 +185,9 @@ export async function verifyCommunityUploadIsolation(
     embedded();
   }
 
-  const upload = await createCommunityUploadServer(options);
+  const upload = await afterOwnerRelease(() =>
+    createCommunityUploadServer(options),
+  );
   activeUpload = upload;
   await assert.rejects(
     db.claimMediaOwner(options.ownerLost),
@@ -298,6 +316,8 @@ export async function verifyCommunityUploadIsolation(
     200,
   );
   await upload.close();
-  const restored = await db.claimMediaOwner(options.ownerLost);
+  const restored = await afterOwnerRelease(() =>
+    db.claimMediaOwner(options.ownerLost),
+  );
   restored();
 }
