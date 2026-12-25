@@ -30,8 +30,11 @@ import deploy_runtime as runtime
 DATA = Path('/var/lib/0xdmme/data')
 UNIT = '0xdmme-test.service'
 ORIGIN = 'https://0xdmme.app'
-MAX_ARCHIVE = 16 * 1024 * 1024
+# The protected build adds about 10 MB to the ~13 MB archive.
+MAX_ARCHIVE = 32 * 1024 * 1024
 MAX_RELEASE = 128 * 1024 * 1024
+# The archive travels as base64 inside the JSON input, with the reviewed files.
+MAX_INPUT = MAX_ARCHIVE * 4 // 3 + 8 * 1024 * 1024
 MEASUREMENTS = {}
 
 
@@ -53,8 +56,9 @@ def measured(stage):
 
 
 # Bound serialized metadata instead of authored module count. One MiB fits beside
-# the maximum base64 archive within the existing 24 MiB deployment input budget.
-# Owner-approved on 17/10/2026; transfer/extraction/runtime byte budgets stay fixed.
+# the maximum base64 archive within the deployment input budget (MAX_INPUT).
+# Owner-approved on 17/10/2026. The archive and input budgets grew on 25/12/2026
+# for the protected build; extraction and runtime byte budgets stay fixed.
 MAX_MANIFEST_BYTES = 1024 * 1024
 # Paths reviewed for earlier transitions; kept because other checks name them.
 REQUEST_DIAGNOSTIC_FILES = frozenset([
@@ -1137,8 +1141,8 @@ def published_release_matches(config, work):
 
 
 def main():
-    raw = sys.stdin.buffer.read(24 * 1024 * 1024 + 1)
-    if len(raw) > 24 * 1024 * 1024:
+    raw = sys.stdin.buffer.read(MAX_INPUT + 1)
+    if len(raw) > MAX_INPUT:
         raise RuntimeError('Deployment input exceeded budget.')
     config = json.loads(raw)
     validate(config)

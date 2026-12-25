@@ -18,7 +18,7 @@ import tempfile
 import urllib.parse
 import urllib.request
 
-from deploy_remote import (MAX_MANIFEST_BYTES, digest, validate, valid_release_branch,
+from deploy_remote import (MAX_ARCHIVE, MAX_MANIFEST_BYTES, digest, validate, valid_release_branch,
                            schema_transition_requested)
 import deploy_sources as public_sources
 import deploy_runtime as runtime
@@ -110,7 +110,7 @@ def cached_build(output, revision, branch):
         return None
     if any(p.is_symlink() or not p.is_file() for p in [manifest_path, archive_path]):
         raise RuntimeError('Incomplete/unsafe cached build; review this local artifact.')
-    if manifest_path.stat().st_size > MAX_MANIFEST_BYTES or archive_path.stat().st_size > 16 * 1024 * 1024:
+    if manifest_path.stat().st_size > MAX_MANIFEST_BYTES or archive_path.stat().st_size > MAX_ARCHIVE:
         raise RuntimeError('Cached build budget exceeded.')
     manifest = json.loads(manifest_path.read_text())
     validate(manifest)

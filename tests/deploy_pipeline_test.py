@@ -169,6 +169,11 @@ print('restored')
         with self.assertRaises(RuntimeError):
             remote.validate(value)
 
+    def test_largest_archive_fits_the_deployment_input(self):
+        # The archive travels base64-encoded beside the manifest in one input.
+        encoded = -(-remote.MAX_ARCHIVE // 3) * 4
+        self.assertGreaterEqual(remote.MAX_INPUT, encoded + 2 * remote.MAX_MANIFEST_BYTES)
+
     def test_ranking_source_entries_are_scoped_and_keep_byte_budgets(self):
         value = manifest()
         value['files'].update({'src/fixture-' + str(i) + '.ts': 'a' * 64 for i in range(511)})
