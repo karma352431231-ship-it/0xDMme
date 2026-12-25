@@ -652,6 +652,70 @@ async function exerciseDelivery(input: {
   return publication;
 }
 
+/** Another installation of the account, authorized only by the wallet. */
+async function recoverDirectory(
+  origin: string,
+  wallet: TestWallet,
+  source: AuthorizedActor,
+): Promise<AuthorizedActor> {
+  const client = browserSession(origin);
+  const session = await client.login(wallet);
+  const identity = await createIdentity(
+    session.deviceId,
+    'Synthetic replacement directory device',
+  );
+  const ring = freshKeyring(session.accountId, source.ring);
+  const event = await prepareEvent({
+    accountId: session.accountId,
+    previous: source.event,
+    kind: 'recover',
+    signer: 'recovery',
+    signing: source.recovery.signing,
+    root: source.recovery.root,
+    identities: [identity.public],
+    ring,
+    profile: null,
+  });
+  await client.post('/api/account/devices/commit', { event, profile: null });
+  return {
+    ...pilotActor(client, session),
+    identity,
+    recovery: source.recovery,
+    ring,
+    event,
+    directory: await eventHash(event),
+  };
+}
+
+async function bindArchiveAccess(
+  { client, session, device, identity, directory }: AuthorizedActor,
+  seed: Uint8Array<ArrayBuffer>,
+): Promise<unknown> {
+  const access = await bindPilotArchive({
+    runtime,
+    authority: {
+      session,
+      directory,
+      sign: (statement) => sign(identity.signing, statement),
+    },
+    device,
+    seed,
+  });
+  return client.operate({ operation: 'bind-archive', access });
+}
+
+async function assertCodeRequired(owner: AuthorizedActor): Promise<void> {
+  const seed = crypto.getRandomValues(new Uint8Array(archiveSeedSize));
+  try {
+    await assert.rejects(bindArchiveAccess(owner, seed), {
+      status: 403,
+      message: 'Messaging recovery code proof is required.',
+    });
+  } finally {
+    seed.fill(0);
+  }
+}
+
 async function exerciseDirectoryChange(input: {
   origin: string;
   wallet: TestWallet;
@@ -660,53 +724,17 @@ async function exerciseDirectoryChange(input: {
   publication: PilotPublication;
 }): Promise<void> {
   const { origin, wallet, alice, bob, publication } = input;
-  const client = browserSession(origin);
-  const session = await client.login(wallet);
-  const identity = await createIdentity(
-    session.deviceId,
-    'Synthetic replacement directory device',
-  );
-  const event = await prepareEvent({
-    accountId: session.accountId,
-    previous: bob.event,
-    kind: 'recover',
-    signer: 'recovery',
-    signing: bob.recovery.signing,
-    root: bob.recovery.root,
-    identities: [identity.public],
-    ring: freshKeyring(session.accountId, bob.ring),
-    profile: null,
-  });
-  await client.post('/api/account/devices/commit', { event, profile: null });
-  const recoveredDevice = new runtime.DirectDevice(memberIdentity(session));
-  const seed = crypto.getRandomValues(new Uint8Array(archiveSeedSize));
+  const replacement = await recoverDirectory(origin, wallet, bob);
   try {
-    const access = await bindPilotArchive({
-      runtime,
-      authority: {
-        session,
-        directory: await eventHash(event),
-        sign: (statement) => sign(identity.signing, statement),
-      },
-      device: recoveredDevice,
-      seed,
-    });
-    await assert.rejects(
-      client.operate({ operation: 'bind-archive', access }),
-      {
-        status: 403,
-        message: 'Messaging recovery code proof is required.',
-      },
-    );
+    await assertCodeRequired(replacement);
   } finally {
-    recoveredDevice.free();
-    seed.fill(0);
+    replacement.device.free();
   }
   const packet = {
     ...publication.packet,
     scope: { ...publication.packet.scope, id: crypto.randomUUID() },
   };
-  for (const recipientDirectory of [bob.directory, await eventHash(event)]) {
+  for (const recipientDirectory of [bob.directory, replacement.directory]) {
     const { request } = await signedPublication(alice, {
       ...publication,
       packet,
@@ -5519,6 +5547,38 @@ async function exerciseRecoveryCodeChanges(origin: string): Promise<void> {
   }
 }
 
+/** An account whose first installation never saved a code: the installation
+ * that saves it is ready, and the next one still has to enter it. */
+async function exerciseFirstCodeOnReplacement(origin: string): Promise<void> {
+  const wallet = Wallet.createRandom();
+  const first = await authorizeDirectory(await actor(origin, wallet));
+  const material = createRecoveryMaterial(runtime);
+  const credential = crypto.getRandomValues(new Uint8Array(32));
+  const opened: Actor[] = [first];
+  try {
+    const second = await recoverDirectory(origin, wallet, first);
+    opened.push(second);
+    await assertCodeRequired(second);
+    const { request } = await preparedRecoveryCode({
+      owner: second,
+      material,
+      credential,
+      previous: null,
+    });
+    await second.client.operate(request);
+    assert.deepEqual(await bindArchiveAccess(second, material.seed), {
+      status: 'bound',
+    });
+    const third = await recoverDirectory(origin, wallet, second);
+    opened.push(third);
+    await assertCodeRequired(third);
+  } finally {
+    eraseRecoveryMaterial(material);
+    credential.fill(0);
+    for (const { device } of opened) device.free();
+  }
+}
+
 async function rejectSupersededAttempt(input: {
   candidate: Actor;
   material: RecoveryMaterial;
@@ -5832,6 +5892,7 @@ async function runHttpRegression(): Promise<void> {
       exerciseProtectedDelivery(origin, store),
     );
     await withPilotHttp(services, exerciseRecoveryCodeChanges);
+    await withPilotHttp(services, exerciseFirstCodeOnReplacement);
     const { rows } = await pool.query<{ count: number }>(
       'SELECT count(*)::integer AS count FROM openmls_lab.deliveries',
     );

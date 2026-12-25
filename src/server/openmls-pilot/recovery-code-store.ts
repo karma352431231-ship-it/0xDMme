@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { AccountError } from '../../shared/account/index.ts';
 import { canonical } from '../../shared/devices/index.ts';
+import { recoveryCodeProof } from '../../shared/openmls-pilot/recovery-code.ts';
 import type {
   EncodedRecoveryCapsule,
   RecoveryCodeProof,
@@ -16,6 +17,19 @@ export async function currentRecoveryCode(
     [accountId],
   );
   return result.rows[0]?.capsule ?? null;
+}
+
+/** The signed authority that set the account's current code. */
+export async function currentRecoveryProof(
+  client: PoolClient,
+  accountId: string,
+): Promise<RecoveryCodeProof | null> {
+  const result = await client.query<{ proof: unknown }>(
+    'SELECT recovery_proof AS proof FROM hash_talk.protected_accounts WHERE account_id = $1',
+    [accountId],
+  );
+  const proof = result.rows[0]?.proof;
+  return proof ? recoveryCodeProof(proof) : null;
 }
 
 function checkReplacement(

@@ -5,7 +5,10 @@ import {
   directoryEvent,
   eventHash,
   fingerprint,
+  verify as verifyDirectorySignature,
 } from '../../shared/devices/index.ts';
+import type { DirectoryEvent } from '../../shared/devices/index.ts';
+import { recoveryCodeStatement } from '../../shared/openmls-pilot/recovery-code.ts';
 import { archiveAccessStatement } from '../../shared/openmls-pilot/archive-access.ts';
 import { recoveryProofRequired } from '../../shared/openmls-pilot/index.ts';
 import type { ArchiveAccess } from '../../shared/openmls-pilot/archive-access.ts';
@@ -26,6 +29,7 @@ import type {
 } from '../database/index.ts';
 import type { PilotStore } from './store.ts';
 import { syncDevicePackages } from './device-package-store.ts';
+import { currentRecoveryProof } from './recovery-code-store.ts';
 import {
   offeredPackageLimit,
   packageHashes,
@@ -40,11 +44,36 @@ interface BindingAuthority {
   quota: Pick<MessageStore, 'assertProtectedQuota'>;
 }
 
+/** Saving a code already proved possession of the messaging identity, so the
+ * device that saved the current one never has to enter it. The signature is
+ * checked against the device's own key because clients choose device IDs. */
+async function savedCurrentCode(
+  client: PoolClient,
+  directory: DirectoryEvent,
+  { accountId, deviceId }: PilotDeviceIdentity,
+): Promise<boolean> {
+  const proof = await currentRecoveryProof(client, accountId);
+  const device = directory.devices.find(({ id }) => id === deviceId);
+  if (!device || proof?.deviceId !== deviceId) return false;
+  await verifyDirectorySignature(
+    device.signing,
+    proof.directoryProof,
+    recoveryCodeStatement({
+      directory: proof.directory,
+      previous: proof.previous,
+      capsule: { reference: proof.reference },
+    }),
+  );
+  return true;
+}
+
 async function requirePilotEnrollment(
   { devices, store }: Pick<BindingAuthority, 'devices' | 'store'>,
   client: PoolClient,
-  { accountId, deviceId }: PilotDeviceIdentity,
+  identity: PilotDeviceIdentity,
+  directory: DirectoryEvent,
 ): Promise<void> {
+  const { accountId, deviceId } = identity;
   if (await store.hasDeviceInTransaction(client, accountId, deviceId)) return;
   const event = await devices.firstAuthorizationInTransaction(
     client,
@@ -57,6 +86,7 @@ async function requirePilotEnrollment(
     (await store.hasDeviceInTransaction(client, accountId, event.signer))
   )
     return;
+  if (await savedCurrentCode(client, directory, identity)) return;
   throw new AccountError(403, recoveryProofRequired);
 }
 
@@ -90,7 +120,12 @@ export function registerPilotDevices({
     await contacts.withMessageAuthority(
       { session, directory: body.directory },
       async (client) => {
-        await requirePilotEnrollment({ devices, store }, client, body);
+        await requirePilotEnrollment(
+          { devices, store },
+          client,
+          body,
+          directory,
+        );
         if (await store.bindDevice(client, binding))
           await quota.assertProtectedQuota(
             client,
@@ -131,7 +166,12 @@ export function registerPilotArchive({
     await contacts.withMessageAuthority(
       { session, directory: access.body.directory },
       async (client) => {
-        await requirePilotEnrollment({ devices, store }, client, access.body);
+        await requirePilotEnrollment(
+          { devices, store },
+          client,
+          access.body,
+          directory,
+        );
         if (!(await store.bindArchive(client, access))) return;
         await quota.assertProtectedQuota(
           client,
