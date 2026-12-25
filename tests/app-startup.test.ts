@@ -22,7 +22,8 @@ const featureExports: Record<string, string[]> = {
   'phone-back': ['startPhoneBack'],
   appearance: ['startAppearance', 'paintAvatar'],
   pwa: ['startPwa'],
-  account: ['startAccount'],
+  account: ['startAccount', 'signInStarted'],
+  welcome: ['Welcome'],
   devices: ['startDevices', 'startEnrollmentEntry', 'mountEnrollmentLogin'],
   'openmls-recovery': ['startOpenMlsRecovery', 'mountOpenMlsRecovery'],
   'message-live': ['MessageReadiness'],
@@ -218,6 +219,13 @@ async function page(
     ) => {
       directorySettled = options.directorySettled ?? (() => {});
       return { ...feature, ready: () => readied.push('startMessages') };
+    },
+    signInStarted: () => false,
+    Welcome: class {
+      shown = false;
+      routed(): void {}
+      sessionChanged(): void {}
+      mount(): void {}
     },
     VoicePlayback: class {},
     keepPageOnStrayDrop: () => {},

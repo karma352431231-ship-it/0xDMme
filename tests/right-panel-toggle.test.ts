@@ -100,6 +100,7 @@ await test('the feed header button hides only the right panel and preserves the 
             dmDirectory: () => Promise.resolve(),
             showProfile: () => () => {},
           },
+          feedCovered: () => false,
           publicChatOpened: () => {},
         });
         window.addEventListener('hashchange', () => panels.routed('conversas'));

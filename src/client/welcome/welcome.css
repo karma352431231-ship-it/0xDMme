@@ -1,0 +1,533 @@
+/*
+ * Home page for visitors (25/12/2026). `data-welcome` on the shell decides
+ * what shows. While it is not "shown", the wrappers vanish from the layout and
+ * the sign-in card sits exactly where it always did.
+ */
+.welcome,
+.welcome-hero,
+.welcome-lead,
+.welcome-sign-in {
+  display: contents;
+}
+#app-shell [data-welcome-part] {
+  display: none;
+}
+/* The server has not answered yet: only Ping, waiting. */
+#app-shell[data-welcome='checking']
+  .welcome
+  :is(.account-card > :not(.ping), .enrollment-login) {
+  visibility: hidden;
+}
+
+/* The page takes the whole window; phones keep the bottom bar. A column
+ * replaces the workspace grid, whose tracks depend on the chosen layout. */
+#app-shell[data-welcome='shown'] {
+  display: flex;
+  flex-direction: column;
+}
+#app-shell[data-welcome='shown']
+  > :is(
+    .rail,
+    .sidebar,
+    .feed-panel,
+    .feed-strip,
+    .right-switch,
+    .ranking-side
+  ),
+#app-shell[data-welcome='shown'] .page-heading,
+#app-shell[data-welcome='shown'] #page-content > :not(.welcome) {
+  display: none;
+}
+#app-shell[data-welcome='shown'][data-page='conversas'] > main {
+  display: block;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: var(--bg);
+}
+[data-welcome='shown'] .welcome {
+  --welcome-gutter: clamp(20px, 5vw, 72px);
+  display: block;
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1.55;
+}
+#app-shell[data-welcome='shown'] :is(.welcome-lead, .welcome-sign-in),
+#app-shell[data-welcome='shown'] .welcome-hero [data-welcome-part],
+#app-shell[data-welcome='shown'] .welcome-section {
+  display: block;
+}
+.welcome :is(h2, p, dl, dd) {
+  margin: 0;
+}
+
+/* Top bar */
+#app-shell[data-welcome='shown'] .welcome-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: max(12px, env(safe-area-inset-top))
+    max(
+      var(--welcome-gutter),
+      calc((100% - 1360px) / 2 + var(--welcome-gutter))
+    )
+    12px;
+  background: var(--bg);
+}
+.welcome-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+}
+.welcome-link,
+#app-shell .welcome-enter {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  white-space: nowrap;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+#app-shell .welcome-enter {
+  margin-right: -14px;
+  color: var(--accent-text);
+}
+:is(.welcome-link, .welcome-enter):hover {
+  background: var(--surface-2);
+}
+
+/* Opening */
+[data-welcome='shown'] .welcome-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 72px);
+  max-width: 1360px;
+  min-height: min(720px, calc(var(--viewport-height, 100dvh) - 76px));
+  margin-inline: auto;
+  padding: 24px var(--welcome-gutter) 56px;
+}
+.welcome .welcome-title {
+  font-size: clamp(40px, 5.1vw, 74px);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.welcome-intro {
+  max-width: 46ch;
+  padding-top: 24px;
+  color: var(--text-soft);
+  font-size: clamp(17px, 1.35vw, 20px);
+}
+.welcome-stage {
+  position: relative;
+  isolation: isolate;
+}
+.welcome-stage::before {
+  content: '';
+  position: absolute;
+  inset: -6%;
+  z-index: -1;
+  background: radial-gradient(closest-side, var(--accent-soft), transparent);
+}
+.welcome-ping {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.welcome-ping-head {
+  animation: welcome-float 6s ease-in-out infinite;
+}
+.welcome-ping-hand {
+  transform-origin: 205px 740px;
+  animation: welcome-wave 6s ease-in-out infinite;
+}
+.welcome-ping-blink {
+  opacity: 0;
+  animation: welcome-blink 5.2s linear infinite;
+}
+@keyframes welcome-float {
+  50% {
+    transform: translateY(-14px);
+  }
+}
+@keyframes welcome-wave {
+  0%,
+  34%,
+  100% {
+    transform: rotate(0);
+  }
+  6%,
+  18% {
+    transform: rotate(-13deg);
+  }
+  12%,
+  24% {
+    transform: rotate(9deg);
+  }
+}
+@keyframes welcome-blink {
+  0%,
+  95.5%,
+  99%,
+  100% {
+    opacity: 0;
+  }
+  96%,
+  98.5% {
+    opacity: 1;
+  }
+}
+
+/* The account card, without the text this page already says. */
+[data-welcome='shown'] .welcome-sign-in {
+  max-width: 460px;
+  padding-top: 32px;
+}
+#app-shell[data-welcome='shown'] .welcome-sign-in .account-section {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+#app-shell[data-welcome='shown'] .welcome-sign-in .account-card {
+  padding: 0;
+}
+[data-welcome='shown']
+  .welcome-sign-in
+  :is(
+    .account-card > .ping,
+    .account-card > .eyebrow,
+    [data-account-title],
+    [data-account-intro],
+    .account-section[data-idle='true'] [data-account-status]
+  ) {
+  display: none;
+}
+#app-shell[data-welcome='shown']
+  .welcome-sign-in
+  .account-card
+  > .primary:not([hidden]) {
+  min-height: 54px;
+  margin: 0;
+  padding: 0 30px;
+  border-radius: 999px;
+  font-size: 17px;
+  font-weight: 600;
+}
+#app-shell[data-welcome='shown'] .welcome-sign-in .enrollment-login {
+  margin-top: 14px;
+  padding: 0;
+  border: 0;
+  color: var(--text-muted);
+}
+#app-shell[data-welcome='shown'] .welcome-sign-in .enrollment-login summary {
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 44px;
+}
+
+/* Sections */
+#app-shell[data-welcome='shown'] .welcome-section {
+  max-width: 1360px;
+  margin-inline: auto;
+  padding: clamp(56px, 7vw, 100px) var(--welcome-gutter);
+}
+.welcome-section h2 {
+  max-width: 20ch;
+  font-size: clamp(30px, 3.5vw, 50px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.welcome-text {
+  max-width: 58ch;
+  padding-top: 18px;
+  color: var(--text-soft);
+}
+
+/* One message, two readings */
+.welcome-sealed {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 44px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  overflow: hidden;
+}
+.welcome-sealed > p {
+  padding: 10px clamp(18px, 3vw, 40px);
+}
+.welcome-sealed > p:nth-child(even) {
+  background: var(--surface);
+}
+.welcome-sealed > p:nth-last-child(-n + 2) {
+  padding-bottom: 36px;
+}
+.welcome .welcome-sealed-head {
+  padding-block: 24px 14px;
+  color: var(--text-muted);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+.welcome-bubble {
+  display: flex;
+}
+.welcome-bubble > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 34ch;
+  padding: 10px 16px;
+  border-radius: 20px 20px 20px 6px;
+  background: var(--recv);
+}
+.welcome-bubble[data-side='out'] {
+  justify-content: flex-end;
+}
+.welcome-bubble[data-side='out'] > span {
+  border-radius: 20px 20px 6px 20px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.welcome-once {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px dashed currentColor;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+}
+.welcome-stored {
+  display: flex;
+  align-items: center;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* Two keys, one seal */
+#app-shell[data-welcome='shown'] .welcome-quantum {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: clamp(28px, 6vw, 104px);
+}
+#app-shell[data-welcome='shown'] .welcome-quantum .welcome-stage {
+  max-width: 440px;
+}
+.welcome-keys {
+  display: flex;
+  padding-top: 34px;
+}
+.welcome-keys > div {
+  flex: 1 1 0;
+  padding: 18px 26px 20px;
+  border: 3px solid transparent;
+  border-radius: 34px;
+  background:
+    linear-gradient(var(--bg), var(--bg)) padding-box,
+    var(--brand-grad) border-box;
+}
+/* The rims overlap like links of a chain: neither opens alone. */
+.welcome-keys > div + div {
+  margin-left: -14px;
+}
+.welcome-keys dt {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+}
+.welcome-keys dd {
+  padding-top: 4px;
+  color: var(--text-muted);
+  font-size: var(--fs-body);
+  line-height: 1.4;
+}
+.welcome-scope {
+  max-width: 58ch;
+  padding-top: 24px;
+  color: var(--text-muted);
+  font-size: var(--fs-body);
+}
+
+/* What is inside */
+#app-shell[data-welcome='shown'] .welcome-inside {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 40px clamp(28px, 6vw, 104px);
+}
+.welcome-inside h2 {
+  max-width: 12ch;
+}
+.welcome-features > div {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 6px 24px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+.welcome-features dt {
+  font-weight: 600;
+}
+.welcome-features dd {
+  color: var(--text-muted);
+}
+
+/* Public side */
+#app-shell[data-welcome='shown'] .welcome-public {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 40px clamp(28px, 6vw, 104px);
+}
+.welcome-browse {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  margin-top: 28px;
+  padding: 0 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-weight: 600;
+}
+.welcome-browse:hover {
+  background: var(--surface-2);
+}
+.welcome-identities > p {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 0;
+}
+.welcome-identities > p + p {
+  border-top: 1px dashed var(--line-strong);
+}
+.welcome-identities > p > span:nth-child(2) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.welcome-identities :is(small, em) {
+  color: var(--text-muted);
+  font-size: var(--fs-body);
+  font-style: normal;
+}
+.welcome-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+}
+.welcome-avatar[data-public] {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+#app-shell[data-welcome='shown'] .welcome-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  max-width: 1360px;
+  margin-inline: auto;
+  padding: 28px var(--welcome-gutter) 40px;
+  border-top: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+.welcome-footer a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 700px) {
+  [data-welcome='shown'] .welcome-hero,
+  #app-shell[data-welcome='shown']
+    :is(.welcome-quantum, .welcome-inside, .welcome-public) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-welcome='shown'] .welcome-hero {
+    align-content: start;
+    min-height: 0;
+    padding-top: 0;
+  }
+  #app-shell[data-welcome='shown'] .welcome-hero .welcome-stage {
+    order: -1;
+    width: min(64vw, 340px);
+    margin-bottom: -8px;
+  }
+  .welcome .welcome-title {
+    font-size: clamp(36px, 11.5vw, 64px);
+  }
+  /* The bottom bar already leads to Communities. */
+  .welcome-bar .welcome-link {
+    display: none;
+  }
+  .welcome-intro {
+    padding-top: 16px;
+  }
+  [data-welcome='shown'] .welcome-sign-in {
+    padding-top: 24px;
+  }
+  #app-shell[data-welcome='shown'] .welcome-quantum .welcome-stage {
+    width: min(60vw, 300px);
+  }
+  /* Coming back from the wallet app, the confirmation comes first. */
+  #app-shell[data-welcome='shown']
+    .welcome-hero:has([data-wallet-return]:not([hidden]))
+    [data-welcome-part] {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .welcome-sealed {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 32px;
+  }
+  .welcome-sealed-head {
+    display: none;
+  }
+  .welcome-sealed > p.welcome-stored,
+  .welcome-sealed > p.welcome-bubble {
+    padding-block: 14px;
+  }
+  .welcome-features > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .welcome-keys {
+    flex-direction: column;
+  }
+  .welcome-keys > div + div {
+    margin: -10px 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-ping g {
+    animation: none;
+  }
+}

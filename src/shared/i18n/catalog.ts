@@ -1,5 +1,116 @@
 /** Authored app text. Tuple order: English, Simplified Chinese. */
 export const catalog: Record<string, readonly [string, string]> = {
+  'Wallet to wallet, and no one else.': [
+    'Wallet to wallet, and no one else.',
+    '钱包对钱包，别无他人。',
+  ],
+  'Private chats, groups and status updates, end-to-end encrypted with post-quantum protection.':
+    [
+      'Private chats, groups and status updates, end-to-end encrypted with post-quantum protection.',
+      '私密聊天、群组和状态均采用端到端加密，并具备后量子保护。',
+    ],
+  'Private chats, groups and status updates, end-to-end encrypted.': [
+    'Private chats, groups and status updates, end-to-end encrypted.',
+    '私密聊天、群组和状态均采用端到端加密。',
+  ],
+  'Your wallet is your account: no phone number, no email.': [
+    'Your wallet is your account: no phone number, no email.',
+    '钱包就是你的账户，无需手机号或邮箱。',
+  ],
+  "We carry the message. We can't read it.": [
+    "We carry the message. We can't read it.",
+    '我们负责传递，但无法读取。',
+  ],
+  'Your device seals each message before it leaves, and only the devices in the conversation can open it. Our server delivers the sealed copy. It still sees delivery details, such as when a message was sent.':
+    [
+      'Your device seals each message before it leaves, and only the devices in the conversation can open it. Our server delivers the sealed copy. It still sees delivery details, such as when a message was sent.',
+      '消息在离开你的设备前就已加密，只有对话中的设备才能打开。我们的服务器只传递加密后的副本，但仍能看到投递信息，例如消息的发送时间。',
+    ],
+  'Example conversation': ['Example conversation', '对话示例'],
+  'On your devices': ['On your devices', '在你们的设备上'],
+  'On our server': ['On our server', '在我们的服务器上'],
+  'Unreadable data': ['Unreadable data', '无法读取的数据'],
+  'gm! Are we still on for Friday?': [
+    'gm! Are we still on for Friday?',
+    '早！周五还见面吗？',
+  ],
+  'Yes. Same place, 8 pm.': [
+    'Yes. Same place, 8 pm.',
+    '见，老地方，晚上 8 点。',
+  ],
+  'View-once photo': ['View-once photo', '阅后即焚照片'],
+  'Ready before quantum computers are.': [
+    'Ready before quantum computers are.',
+    '在量子计算机到来之前做好准备。',
+  ],
+  'Someone could copy encrypted messages today and wait for a machine strong enough to open them. 0xDMme seals every private message with two methods together, and both would have to be broken.':
+    [
+      'Someone could copy encrypted messages today and wait for a machine strong enough to open them. 0xDMme seals every private message with two methods together, and both would have to be broken.',
+      '有人可能现在就复制加密消息，等待足够强大的机器来破解。0xDMme 同时用两种方法加密每条私密消息，必须两种都被攻破才能打开。',
+    ],
+  'The encryption trusted across the internet today': [
+    'The encryption trusted across the internet today',
+    '当今互联网广泛信赖的加密方法',
+  ],
+  'The standard designed to resist quantum attacks': [
+    'The standard designed to resist quantum attacks',
+    '为抵御量子攻击而设计的标准',
+  ],
+  'Covers private chats, groups and status updates. Wallet signatures, voice calls and public posts are not part of it.':
+    [
+      'Covers private chats, groups and status updates. Wallet signatures, voice calls and public posts are not part of it.',
+      '适用于私密聊天、群组和状态，不包括钱包签名、语音通话和公开帖子。',
+    ],
+  'You decide who gets in': ['You decide who gets in', '由你决定谁能联系你'],
+  'Nobody can message you until you accept the request.': [
+    'Nobody can message you until you accept the request.',
+    '在你接受请求之前，任何人都无法给你发消息。',
+  ],
+  'Up to 200 people, sealed like any private chat.': [
+    'Up to 200 people, sealed like any private chat.',
+    '最多 200 人，与私密聊天一样加密。',
+  ],
+  'Messages, photos and files that open a single time.': [
+    'Messages, photos and files that open a single time.',
+    '只能打开一次的消息、照片和文件。',
+  ],
+  'Share with approved contacts. It disappears after 24 hours.': [
+    'Share with approved contacts. It disappears after 24 hours.',
+    '与已批准的联系人分享，24 小时后消失。',
+  ],
+  'Voice, stickers and GIFs': ['Voice, stickers and GIFs', '语音、贴纸和 GIF'],
+  'The everyday things, in private chats and groups.': [
+    'The everyday things, in private chats and groups.',
+    '私密聊天和群组中的日常功能一应俱全。',
+  ],
+  'All your devices': ['All your devices', '你的所有设备'],
+  'Link a phone or computer with a QR code, and remove it any time.': [
+    'Link a phone or computer with a QR code, and remove it any time.',
+    '用二维码关联手机或电脑，并可随时移除。',
+  ],
+  'Lost every device? Your wallet and a code only you hold bring your messages back.':
+    [
+      'Lost every device? Your wallet and a code only you hold bring your messages back.',
+      '所有设备都丢失了？用你的钱包和仅由你保管的恢复码即可找回消息。',
+    ],
+  'Everything a good chat needs.': [
+    'Everything a good chat needs.',
+    '好聊天所需的一切。',
+  ],
+  'A public side, only if you want one.': [
+    'A public side, only if you want one.',
+    '公开的一面，由你选择。',
+  ],
+  'Post, reply and vote in open communities under an @handle. Your public profile never shows your wallet or your private name.':
+    [
+      'Post, reply and vote in open communities under an @handle. Your public profile never shows your wallet or your private name.',
+      '以 @用户名 在开放社区发帖、回复和投票。你的公开个人资料绝不会显示你的钱包或私人名称。',
+    ],
+  'Browse communities': ['Browse communities', '浏览社区'],
+  'Example profiles': ['Example profiles', '个人资料示例'],
+  'Your contacts': ['Your contacts', '你的联系人'],
+  Everyone: ['Everyone', '所有人'],
+  'Posts and replies': ['Posts and replies', '帖子和回复'],
   'Step 1 of 2 · Privacy settings': [
     'Step 1 of 2 · Privacy settings',
     '第 1 步（共 2 步）· 隐私设置',
@@ -7194,9 +7305,9 @@ export const catalog: Record<string, readonly [string, string]> = {
     '0xDMme — local recovery test',
     '0xDMme — 本地恢复测试',
   ],
-  '0xDMme: a private web messenger in development.': [
-    '0xDMme: a private web messenger in development.',
-    '0xDMme：开发中的私密网页通信应用。',
+  '0xDMme: end-to-end encrypted chats where your wallet is your account.': [
+    '0xDMme: end-to-end encrypted chats where your wallet is your account.',
+    '0xDMme：端到端加密聊天，钱包就是你的账户。',
   ],
   ': use fictional accounts and messages only': [
     ': use fictional accounts and messages only',

@@ -79,6 +79,17 @@ export function splitTarget(hash: string): {
   };
 }
 
+/** The workspace without any chosen content: no post, community, profile or DM. */
+export function plainWorkspace(address: string): boolean {
+  const route = splitTarget(address);
+  if (!route) return true;
+  if (route.dm || route.target.kind !== 'feed') return false;
+  const { params } = route.target;
+  return (
+    params.size === 0 || (params.size === 1 && params.get('view') === 'feed')
+  );
+}
+
 /** Only public panel targets enter the URL; the private conversation stays local. */
 export function splitHref(input: {
   layout: PanelLayout;

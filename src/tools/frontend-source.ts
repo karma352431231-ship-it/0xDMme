@@ -17,6 +17,7 @@ const authored = [
   'src/client/account-wallets',
   'src/client/device-labels',
   'src/client/settings-ui',
+  'src/client/welcome',
   'src/client/native-app',
   'src/client/phone-back',
   'src/client/wallet-signer',

@@ -17,6 +17,7 @@ import {
   api,
   createCore,
   forgetDeviceId,
+  idleStatus,
   loginDeviceId,
   node,
 } from './core.ts';
@@ -48,9 +49,12 @@ function mobileOpeningOptions(enabled?: true) {
  * Choosing a wallet, the approval request, the wallet login, the private
  * profile and the rendering live in their own modules of this folder.
  */
+export { signInStarted } from './core.ts';
 export function startAccount(
   options: {
     mobileOpening?: true;
+    /** The first session read ended without a session; false means no answer. */
+    signedOut?: (answered: boolean) => void;
     changed: (session: AccountSession | null) => void;
   } & ProfileOptions,
 ) {
@@ -337,6 +341,7 @@ export function startAccount(
   }
   /** Without an answer the page keeps asking; it never claims to be signed out. */
   function restoreFailed(error: unknown, current: number): void {
+    if (!core.session) options.signedOut?.(false);
     const unanswered = !core.session && sessionUnanswered(error);
     if (unanswered && restoreContextIsCurrent(current)) {
       restoreRetry.start();
@@ -352,9 +357,10 @@ export function startAccount(
           );
   }
   function restoredSignedOut(): void {
+    options.signedOut?.(true);
     if (!restoreRetry.waiting) return;
     restoreRetry.stop();
-    core.status = t('Connect your wallet to sign in.');
+    core.status = idleStatus();
   }
   function restoreContextIsCurrent(current: number): boolean {
     return current === core.epoch && !approval.only && !core.disposed;
