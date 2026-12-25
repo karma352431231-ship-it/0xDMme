@@ -37,9 +37,9 @@ PRIVATE_ROOT = ROOT
 LOCAL = ROOT / '.local/deployment'
 
 
-def run(args, cwd=ROOT, timeout=30):
+def run(args, cwd=ROOT, timeout=30, environment=None):
     result = subprocess.run(args, cwd=cwd, capture_output=True, timeout=timeout,
-                            env=dict(os.environ, GIT_TERMINAL_PROMPT='0'))
+                            env={**os.environ, 'GIT_TERMINAL_PROMPT': '0', **(environment or {})})
     if result.returncode:
         LOCAL.mkdir(parents=True, exist_ok=True, mode=0o700)
         log = LOCAL / 'last-command.log'
@@ -135,6 +135,15 @@ def cached_build(output, revision, branch):
     return manifest, archive_path
 
 
+def require_message_protection(web):
+    # The build switch keeps its historical name; it includes the protected client,
+    # which follows the server's answer. The library ships with notices and sources.
+    for pattern in ['openmls-pilot.js', 'openmls-pilot.wasm', 'openmls-*-notices.txt',
+                    'openmls-*-sources-*.tar.gz']:
+        if len(list(web.glob(pattern))) != 1:
+            raise RuntimeError('Message protection library absent; deployment refused.')
+
+
 def prepare(revision, branch):
     output = LOCAL / revision
     LOCAL.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -159,7 +168,9 @@ def prepare(revision, branch):
         # reuse immutable installed files without reinstalling/building on the VPS.
         shutil.copytree(ROOT / 'node_modules', source / 'node_modules',
                         copy_function=os.link, symlinks=True)
-        run(['node', 'src/tools/build-web.ts'], cwd=source, timeout=60)
+        run(['node', 'src/tools/build-web.ts'], cwd=source, timeout=60,
+            environment={'OPENMLS_RECOVERY_TEST': '1'})
+        require_message_protection(source / 'dist/web')
         runtime.stage(source, Path.home() / '.npm/_cacache')
         public_source = next((source / 'dist/web').glob('source-*.tar.gz'))
         with tarfile.open(public_source) as archive:

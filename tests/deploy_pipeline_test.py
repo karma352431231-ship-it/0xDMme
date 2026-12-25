@@ -575,11 +575,13 @@ print('restored')
             original_run = deploy.run
             with (patch.object(deploy, 'LOCAL', Path(directory) / 'artifacts'),
                   patch.object(deploy, 'ROOT', root),
-                  patch.object(deploy, 'run', side_effect=lambda args, cwd=root, timeout=30: original_run(args, cwd=cwd, timeout=timeout))):
+                  patch.object(deploy, 'run', side_effect=lambda args, cwd=root, **options: original_run(args, cwd=cwd, **options))):
                 prepared, archive_path = deploy.prepare(revision, 'codex/test')
                 self.assertGreater(len(prepared['files']), 1024)
                 self.assertGreater((archive_path.parent / 'manifest.json').stat().st_size, 128 * 1024)
                 self.assertLessEqual(archive_path.stat().st_size, remote.MAX_ARCHIVE)
+                for name in ['openmls-pilot.js', 'openmls-pilot.wasm', 'openmls-0.10.0-rc.2-notices.txt']:
+                    self.assertTrue('dist/web/' + name in prepared['files'], name)
                 self.assertEqual(len(prepared['source_parts']), 18)
                 self.assertEqual(len([n for n in prepared['files'] if n in deploy.public_sources.PARTS]),18)
                 with patch.object(deploy.shutil, 'copytree', side_effect=AssertionError('cache rebuilt')):
@@ -613,6 +615,17 @@ print('restored')
                 (root / 'package-lock.json').write_text('unreviewed working tree')
                 with self.assertRaisesRegex(RuntimeError, 'Development lockfile differs'):
                     deploy.prepare(revision, 'codex/test')
+
+    def test_build_without_the_message_protection_library_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            web = Path(directory)
+            (web / 'openmls-pilot.js').write_text('synthetic')
+            (web / 'openmls-0.10.0-rc.2-notices.txt').write_text('synthetic')
+            (web / 'openmls-0.10.0-rc.2-sources-0123456789abcdef.tar.gz').write_text('synthetic')
+            with self.assertRaisesRegex(RuntimeError, 'Message protection library absent'):
+                deploy.require_message_protection(web)
+            (web / 'openmls-pilot.wasm').write_text('synthetic')
+            deploy.require_message_protection(web)
 
     def test_already_active_version_does_not_restart_or_upload(self):
         value = manifest()
