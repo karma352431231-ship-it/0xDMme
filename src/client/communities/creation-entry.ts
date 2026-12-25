@@ -15,10 +15,13 @@ function plainClick(event: MouseEvent): boolean {
  * the creation screen's single prerequisite check before mounting any fields. */
 export function bindCommunityCreationEntry(options: {
   access: PublicActionAccess;
-  signal: () => AbortSignal;
+  /** The mounted community screen; null when the entry is on another page,
+   * such as the visitor's home page. */
+  screen: () => AbortSignal | null;
   signedIn: () => boolean;
   failed: (error: unknown) => void;
 }): void {
+  const lifetime = () => options.screen() ?? new AbortController().signal;
   document.addEventListener(
     'click',
     (event) => {
@@ -39,7 +42,7 @@ export function bindCommunityCreationEntry(options: {
         return;
       event.preventDefault();
       void options.access
-        .allow('create-community', options.signal())
+        .allow('create-community', lifetime())
         .then((allowed) => {
           if (allowed) navigateApp(href);
         })

@@ -1,0 +1,85 @@
+/* This week's ranking on the visitor's home page (spotlight.ts). */
+.spotlight-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.spotlight-row,
+.spotlight-link {
+  display: grid;
+  grid-template-columns: 22px 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.spotlight-row {
+  min-height: 60px;
+  padding: 0 14px;
+}
+.spotlight-row:has(> .spotlight-link) {
+  display: block;
+  padding: 0;
+}
+.spotlight-link {
+  min-height: 60px;
+  padding: 0 14px;
+  border-radius: 16px;
+}
+.spotlight-link:hover {
+  background: var(--surface-3);
+}
+.spotlight-rank {
+  color: var(--text-muted);
+  font: 600 14px var(--font-mono);
+  text-align: right;
+}
+.spotlight-seat {
+  width: 44px;
+  height: 44px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 12px;
+}
+.spotlight-link .community-avatar {
+  width: 44px;
+  height: 44px;
+}
+.spotlight-name {
+  display: grid;
+  min-width: 0;
+}
+.spotlight-name :is(strong, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spotlight-name small,
+.spotlight-numbers small {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+.spotlight-row[data-open] .spotlight-name {
+  color: var(--text-muted);
+}
+.spotlight-take {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent-text);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+.spotlight-numbers {
+  display: grid;
+  justify-items: end;
+  font-size: var(--fs-body);
+  white-space: nowrap;
+}
+.spotlight-numbers .ranking-side-growth[data-trend='up'] {
+  color: var(--ok);
+}
+.spotlight-numbers .ranking-side-growth[data-trend='down'] {
+  color: var(--danger);
+}
+.spotlight-note {
+  margin: 0;
+  padding: 8px 14px;
+}

@@ -1,34 +1,123 @@
 import { t } from '../../shared/i18n/index.ts';
 import { guardingPing, wavingPing } from './ping-figures.ts';
 
-/** Authored text only: no account, message or server value enters this markup. */
+/**
+ * Communities lead the page (owner, 25/12/2026): the ranking opens it, and
+ * private chats follow. Authored text only: no account, message or server
+ * value enters this markup.
+ */
 export function welcomeMarkup(protectedMessaging: boolean): string {
   return `<div class="welcome-bar" data-welcome-part>
   <a class="welcome-brand" href="/"><img src="/logo.svg" alt="" width="34" height="34"/><span>0xDMme</span></a>
+  <a class="welcome-link" href="#communities?view=explore">${t('Ranking')}</a>
   <a class="welcome-link" href="#communities">${t('Communities')}</a>
   <button class="welcome-enter" type="button" data-welcome-enter>${t('Sign in')}</button>
 </div>
-<section class="welcome-hero">
-  <div class="welcome-lead">
-    <div data-welcome-part>
-      <h2 class="welcome-title">${t('Wallet to wallet, and no one else.')}</h2>
-      <p class="welcome-intro">${
-        protectedMessaging
-          ? t(
-              'Private chats, groups and status updates, end-to-end encrypted with post-quantum protection.',
-            )
-          : t('Private chats, groups and status updates, end-to-end encrypted.')
-      } ${t('Your wallet is your account: no phone number, no email.')}</p>
-    </div>
-    <div class="welcome-sign-in" data-welcome-sign-in></div>
-  </div>
-  <div class="welcome-stage" data-welcome-part>${wavingPing()}</div>
-</section>
+${heroSection(protectedMessaging)}
+${rankingSection()}
+${homeSection()}
+${identitySection()}
 ${sealedSection()}
 ${protectedMessaging ? quantumSection() : ''}
 ${featureSection(protectedMessaging)}
-${publicSection()}
+<section class="welcome-section welcome-closing" data-welcome-part>
+  <h2>${t('Bring your community.')}</h2>
+  <p class="welcome-text">${t('Creating one is free, and every active community can reach the top.')}</p>
+  <a class="welcome-browse" data-strong href="#communities?view=create">${t('Create community')}</a>
+</section>
 <footer class="welcome-footer" data-welcome-part data-welcome-links></footer>`;
+}
+
+function heroSection(protectedMessaging: boolean): string {
+  return `<section class="welcome-hero">
+  <div class="welcome-lead">
+    <div data-welcome-part>
+      <h2 class="welcome-title">${t('Active communities deserve the spotlight.')}</h2>
+      <p class="welcome-intro">${t('X never cared about communities. Here they come first: the real, active ones climb the ranking, get discovered and bring in new people.')}</p>
+    </div>
+    <div class="welcome-actions">
+      <div class="welcome-sign-in" data-welcome-sign-in></div>
+      <a class="welcome-browse" data-welcome-part href="#communities">${t('Explore communities')}</a>
+    </div>
+    <p class="welcome-also" data-welcome-part>${
+      protectedMessaging
+        ? t(
+            'Private chats and groups are built in, end-to-end encrypted with post-quantum protection.',
+          )
+        : t('Private chats and groups are built in, end-to-end encrypted.')
+    }</p>
+  </div>
+  <div class="welcome-stage welcome-podium" data-welcome-part>
+    ${wavingPing()}
+    <div class="welcome-board">
+      <p class="welcome-board-head"><strong>${t('Trending communities')}</strong><span>${t('7 days')}</span></p>
+      <div data-welcome-ranking></div>
+      <a class="welcome-board-more" href="#communities?view=explore">${t('See the full ranking')}</a>
+    </div>
+  </div>
+</section>`;
+}
+
+/** What Trending counts (rankingScore in shared/community-ranking). */
+function rankingSection(): string {
+  const signals = [
+    t('People taking part'),
+    t('Posts that start conversations'),
+    t('Upvotes and shares'),
+    t('Members who come back'),
+    t('Many voices, not just one'),
+  ];
+  return `<section class="welcome-section welcome-signals" data-welcome-part>
+  <div>
+    <h2>${t("You can't buy a spot here.")}</h2>
+    <p class="welcome-text">${t("Trending follows what people do in a community. Follower counts don't move it and there are no paid boosts, so a small, lively community can pass a huge, quiet one.")}</p>
+    <p class="welcome-text">${t('New communities also get a list of their own in their first week, and the people behind the posts have a ranking too.')}</p>
+  </div>
+  <div>
+    <p class="welcome-signals-head">${t('What moves a community up')}</p>
+    <ul>${signals.map((signal) => `<li>${signal}</li>`).join('')}</ul>
+  </div>
+</section>`;
+}
+
+/** A blank community page, not an invented community. */
+function homeSection(): string {
+  const parts: [string, string][] = [
+    [
+      t('A page of its own'),
+      t('Your name, photo, banner and a short link to share anywhere.'),
+    ],
+    [
+      t('Found by new people'),
+      t(
+        'Posts reach the Discover feed, in front of people who do not follow you yet.',
+      ),
+    ],
+    [
+      t('Open doors'),
+      t(
+        'Anyone with a public profile can post and reply, without asking to join.',
+      ),
+    ],
+    [
+      t('Your team, your rules'),
+      t('Name moderators, hand out badges and organize posts with tags.'),
+    ],
+  ];
+  return `<section class="welcome-section" data-welcome-part>
+  <h2>${t('A real home for your people.')}</h2>
+  <div class="welcome-home">
+    <div class="welcome-card" role="img" aria-label="${t('Example community page')}">
+      <span class="welcome-card-banner"></span>
+      <span class="welcome-card-photo">+</span>
+      <strong>${t('Your community')}</strong>
+      <small>0xdmme.app/communities/${t('your-name')}</small>
+    </div>
+    <dl class="welcome-parts">${parts
+      .map(([name, text]) => `<div><dt>${name}</dt><dd>${text}</dd></div>`)
+      .join('')}</dl>
+  </div>
+</section>`;
 }
 
 /** The same three messages, as people read them and as the server keeps them. */
@@ -51,8 +140,8 @@ function sealedSection(): string {
     },
   ];
   return `<section class="welcome-section" data-welcome-part>
-  <h2>${t("We carry the message. We can't read it.")}</h2>
-  <p class="welcome-text">${t('Your device seals each message before it leaves, and only the devices in the conversation can open it. Our server delivers the sealed copy. It still sees delivery details, such as when a message was sent.')}</p>
+  <h2>${t("Take it private. We can't read it.")}</h2>
+  <p class="welcome-text">${t('Met someone in a community? Keep talking in a private chat or group.')} ${t('Your device seals each message before it leaves, and only the devices in the conversation can open it. Our server delivers the sealed copy. It still sees delivery details, such as when a message was sent.')}</p>
   <div class="welcome-sealed" role="group" aria-label="${t('Example conversation')}">
     <p class="welcome-sealed-head">${t('On your devices')}</p>
     <p class="welcome-sealed-head">${t('On our server')}</p>
@@ -118,16 +207,15 @@ function featureSection(protectedMessaging: boolean): string {
 }
 
 /** Two identities that never meet: contacts see one, the web sees the other. */
-function publicSection(): string {
+function identitySection(): string {
   return `<section class="welcome-section welcome-public" data-welcome-part>
   <div>
-    <h2>${t('A public side, only if you want one.')}</h2>
+    <h2>${t('Public name, private wallet.')}</h2>
     <p class="welcome-text">${t('Post, reply and vote in open communities under an @handle. Your public profile never shows your wallet or your private name.')}</p>
-    <a class="welcome-browse" href="#communities">${t('Browse communities')}</a>
   </div>
   <div class="welcome-identities" role="group" aria-label="${t('Example profiles')}">
-    <p><span class="welcome-avatar" aria-hidden="true">M</span><span><strong>Mia</strong><small>0x71c4…4E9b</small></span><em>${t('Your contacts')}</em></p>
     <p><span class="welcome-avatar" data-public aria-hidden="true">@</span><span><strong>@nightowl</strong><small>${t('Posts and replies')}</small></span><em>${t('Everyone')}</em></p>
+    <p><span class="welcome-avatar" aria-hidden="true">M</span><span><strong>Mia</strong><small>0x71c4…4E9b</small></span><em>${t('Your contacts')}</em></p>
   </div>
 </section>`;
 }

@@ -14,11 +14,16 @@ export { welcomeMarkup } from './content.ts';
 export class Welcome {
   private readonly facts: Parameters<typeof welcomeState>[0];
   private current: WelcomeState = 'off';
+  private page: HTMLElement | null = null;
+  /** One ranking read per page on screen; it ends when the page leaves. */
+  private reading: AbortController | null = null;
   private readonly options: {
     shell: () => HTMLElement | null;
     firstVisit: boolean;
     /** The page may promise post-quantum protection only when this app uses it. */
     protectedMessaging: boolean;
+    /** Draws the communities' real ranking; the communities module owns it. */
+    ranking: (host: HTMLElement, signal: AbortSignal) => void;
     changed: (state: WelcomeState) => void;
   };
   constructor(options: Welcome['options']) {
@@ -75,6 +80,9 @@ export class Welcome {
           ?.focus({ preventScroll: true });
       });
     host.prepend(page);
+    this.stopRanking();
+    this.page = page;
+    if (this.shown) this.startRanking();
   }
   private update(facts: Partial<Welcome['facts']>): void {
     if (this.learn(facts)) this.options.changed(this.current);
@@ -86,6 +94,20 @@ export class Welcome {
     this.current = welcomeState(this.facts);
     const shell = this.options.shell();
     if (shell) shell.dataset['welcome'] = this.current;
+    if (this.shown) this.startRanking();
+    else this.stopRanking();
     return this.current !== previous;
+  }
+  private startRanking(): void {
+    // Coming back, the router announces the page before mounting a new one.
+    if (!this.page?.isConnected || this.reading) return;
+    const host = this.page.querySelector<HTMLElement>('[data-welcome-ranking]');
+    if (!host) return;
+    this.reading = new AbortController();
+    this.options.ranking(host, this.reading.signal);
+  }
+  private stopRanking(): void {
+    this.reading?.abort();
+    this.reading = null;
   }
 }

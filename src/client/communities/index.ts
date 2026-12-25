@@ -12,6 +12,7 @@ export { renderActivityEntry } from './activity-entry.ts';
 export { ActivityPosts } from './activity-posts.ts';
 export { communityAvatar, communityIcon } from './presentation.ts';
 export { startRankingSide } from './ranking-side.ts';
+export { mountCommunitySpotlight } from './spotlight.ts';
 export { startCommunitiesTab } from './communities-tab.ts';
 export type { RankingScope } from './ranking-side.ts';
 import { uuid } from '../../shared/account/index.ts';
@@ -160,7 +161,7 @@ export function startCommunities(
   composer.bind();
   bindCommunityCreationEntry({
     access: participation,
-    signal: () => abort.signal,
+    screen: () => (mounted ? abort.signal : null),
     signedIn: () => session !== null,
     failed: (error) =>
       showToast(

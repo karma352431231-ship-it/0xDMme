@@ -39,7 +39,12 @@ const featureExports: Record<string, string[]> = {
   contacts: ['bindContactShortcuts', 'startContacts'],
   'voice-playback': ['VoicePlayback'],
   calls: ['CallLog', 'startCalls'],
-  communities: ['startCommunities', 'startCommunitiesTab', 'startRankingSide'],
+  communities: [
+    'mountCommunitySpotlight',
+    'startCommunities',
+    'startCommunitiesTab',
+    'startRankingSide',
+  ],
   'public-profile': ['startPublicProfile'],
   activity: ['startActivity', 'publicActivityReader'],
   'external-media': ['ExternalMediaConsent'],

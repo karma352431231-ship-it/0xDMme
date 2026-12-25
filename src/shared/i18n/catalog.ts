@@ -1,25 +1,106 @@
 /** Authored app text. Tuple order: English, Simplified Chinese. */
 export const catalog: Record<string, readonly [string, string]> = {
-  'Wallet to wallet, and no one else.': [
-    'Wallet to wallet, and no one else.',
-    '钱包对钱包，别无他人。',
+  'Take it': ['Take it', '占据此位'],
+  'Active communities deserve the spotlight.': [
+    'Active communities deserve the spotlight.',
+    '活跃社区，值得被看见。',
   ],
-  'Private chats, groups and status updates, end-to-end encrypted with post-quantum protection.':
+  'X never cared about communities. Here they come first: the real, active ones climb the ranking, get discovered and bring in new people.':
     [
-      'Private chats, groups and status updates, end-to-end encrypted with post-quantum protection.',
-      '私密聊天、群组和状态均采用端到端加密，并具备后量子保护。',
+      'X never cared about communities. Here they come first: the real, active ones climb the ranking, get discovered and bring in new people.',
+      'X 从不在乎社区。在这里，社区优先：真实而活跃的社区会登上排行榜，被更多人发现，并吸引新成员。',
     ],
-  'Private chats, groups and status updates, end-to-end encrypted.': [
-    'Private chats, groups and status updates, end-to-end encrypted.',
-    '私密聊天、群组和状态均采用端到端加密。',
+  'Explore communities': ['Explore communities', '探索社区'],
+  'Private chats and groups are built in, end-to-end encrypted with post-quantum protection.':
+    [
+      'Private chats and groups are built in, end-to-end encrypted with post-quantum protection.',
+      '内置私密聊天和群组，采用端到端加密并具备后量子保护。',
+    ],
+  'Private chats and groups are built in, end-to-end encrypted.': [
+    'Private chats and groups are built in, end-to-end encrypted.',
+    '内置私密聊天和群组，采用端到端加密。',
   ],
-  'Your wallet is your account: no phone number, no email.': [
-    'Your wallet is your account: no phone number, no email.',
-    '钱包就是你的账户，无需手机号或邮箱。',
+  'Trending communities': ['Trending communities', '热门社区'],
+  'See the full ranking': ['See the full ranking', '查看完整排行榜'],
+  'This spot is open': ['This spot is open', '此位置虚位以待'],
+  '{0} active': ['{0} active', '{0} 人活跃'],
+  'Could not load the ranking.': [
+    'Could not load the ranking.',
+    '无法加载排行榜。',
   ],
-  "We carry the message. We can't read it.": [
-    "We carry the message. We can't read it.",
-    '我们负责传递，但无法读取。',
+  "You can't buy a spot here.": [
+    "You can't buy a spot here.",
+    '这里的名次买不到。',
+  ],
+  "Trending follows what people do in a community. Follower counts don't move it and there are no paid boosts, so a small, lively community can pass a huge, quiet one.":
+    [
+      "Trending follows what people do in a community. Follower counts don't move it and there are no paid boosts, so a small, lively community can pass a huge, quiet one.",
+      '热门榜取决于人们在社区里的实际参与。关注者数量不影响排名，也没有付费推广，所以小而活跃的社区可以超过庞大却冷清的社区。',
+    ],
+  'New communities also get a list of their own in their first week, and the people behind the posts have a ranking too.':
+    [
+      'New communities also get a list of their own in their first week, and the people behind the posts have a ranking too.',
+      '新社区在第一周还有专属榜单，发帖的人也有自己的排行榜。',
+    ],
+  'What moves a community up': [
+    'What moves a community up',
+    '什么能让社区上升',
+  ],
+  'People taking part': ['People taking part', '参与的人数'],
+  'Posts that start conversations': [
+    'Posts that start conversations',
+    '引发讨论的帖子',
+  ],
+  'Upvotes and shares': ['Upvotes and shares', '点赞和分享'],
+  'Members who come back': ['Members who come back', '再次回来的成员'],
+  'Many voices, not just one': [
+    'Many voices, not just one',
+    '多人发声，而非一人独言',
+  ],
+  'A real home for your people.': [
+    'A real home for your people.',
+    '属于你们的真正家园。',
+  ],
+  'A page of its own': ['A page of its own', '专属页面'],
+  'Your name, photo, banner and a short link to share anywhere.': [
+    'Your name, photo, banner and a short link to share anywhere.',
+    '自定义名称、头像和横幅，还有可随处分享的短链接。',
+  ],
+  'Found by new people': ['Found by new people', '被新朋友发现'],
+  'Posts reach the Discover feed, in front of people who do not follow you yet.':
+    [
+      'Posts reach the Discover feed, in front of people who do not follow you yet.',
+      '帖子会出现在“探索”动态中，让尚未关注你们的人也能看到。',
+    ],
+  'Open doors': ['Open doors', '大门敞开'],
+  'Anyone with a public profile can post and reply, without asking to join.': [
+    'Anyone with a public profile can post and reply, without asking to join.',
+    '任何拥有公开个人资料的人都可以发帖和回复，无需申请加入。',
+  ],
+  'Your team, your rules': ['Your team, your rules', '你的团队，你的规则'],
+  'Name moderators, hand out badges and organize posts with tags.': [
+    'Name moderators, hand out badges and organize posts with tags.',
+    '任命管理员、授予徽章，并用标签整理帖子。',
+  ],
+  'Example community page': ['Example community page', '社区页面示例'],
+  'Your community': ['Your community', '你的社区'],
+  'your-name': ['your-name', 'your-name'],
+  'Public name, private wallet.': [
+    'Public name, private wallet.',
+    '公开的名字，保密的钱包。',
+  ],
+  "Take it private. We can't read it.": [
+    "Take it private. We can't read it.",
+    '转为私聊。我们看不到。',
+  ],
+  'Met someone in a community? Keep talking in a private chat or group.': [
+    'Met someone in a community? Keep talking in a private chat or group.',
+    '在社区里认识了新朋友？可以在私密聊天或群组中继续交流。',
+  ],
+  'Bring your community.': ['Bring your community.', '把你的社区带来。'],
+  'Creating one is free, and every active community can reach the top.': [
+    'Creating one is free, and every active community can reach the top.',
+    '创建社区完全免费，每个活跃社区都有机会登顶。',
   ],
   'Your device seals each message before it leaves, and only the devices in the conversation can open it. Our server delivers the sealed copy. It still sees delivery details, such as when a message was sent.':
     [
@@ -97,16 +178,11 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Everything a good chat needs.',
     '好聊天所需的一切。',
   ],
-  'A public side, only if you want one.': [
-    'A public side, only if you want one.',
-    '公开的一面，由你选择。',
-  ],
   'Post, reply and vote in open communities under an @handle. Your public profile never shows your wallet or your private name.':
     [
       'Post, reply and vote in open communities under an @handle. Your public profile never shows your wallet or your private name.',
       '以 @用户名 在开放社区发帖、回复和投票。你的公开个人资料绝不会显示你的钱包或私人名称。',
     ],
-  'Browse communities': ['Browse communities', '浏览社区'],
   'Example profiles': ['Example profiles', '个人资料示例'],
   'Your contacts': ['Your contacts', '你的联系人'],
   Everyone: ['Everyone', '所有人'],
@@ -7305,10 +7381,11 @@ export const catalog: Record<string, readonly [string, string]> = {
     '0xDMme — local recovery test',
     '0xDMme — 本地恢复测试',
   ],
-  '0xDMme: end-to-end encrypted chats where your wallet is your account.': [
-    '0xDMme: end-to-end encrypted chats where your wallet is your account.',
-    '0xDMme：端到端加密聊天，钱包就是你的账户。',
-  ],
+  '0xDMme: communities that rise by real activity, and end-to-end encrypted chats with your wallet as your account.':
+    [
+      '0xDMme: communities that rise by real activity, and end-to-end encrypted chats with your wallet as your account.',
+      '0xDMme：凭真实活跃度上升的社区，以及以钱包为账户的端到端加密聊天。',
+    ],
   ': use fictional accounts and messages only': [
     ': use fictional accounts and messages only',
     '：仅使用虚构账户和消息',

@@ -50,6 +50,7 @@ import { bindContactShortcuts, startContacts } from '../contacts/index.ts';
 import { VoicePlayback } from '../voice-playback/index.ts';
 import { CallLog, startCalls } from '../calls/index.ts';
 import {
+  mountCommunitySpotlight,
   startCommunities,
   startCommunitiesTab,
   startRankingSide,
@@ -262,6 +263,7 @@ const welcome = new Welcome({
   shell: () => document.getElementById('app-shell'),
   firstVisit: !signInStarted(),
   protectedMessaging: !!openMls,
+  ranking: (host, signal) => void mountCommunitySpotlight(host, signal),
   changed: () => panels?.coverChanged(),
 });
 const messages = startMessages(devices, vault.sync, {
