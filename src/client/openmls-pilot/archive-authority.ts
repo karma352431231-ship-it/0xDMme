@@ -20,16 +20,6 @@ export interface ArchiveParticipant {
 const incomplete = () =>
   new Error('Experimental archive access is incomplete.');
 
-/** Every device in the signed directory must have its own archive key. */
-export async function verifiedArchiveAccesses(
-  runtime: OpenMlsBindings,
-  participant: ArchiveParticipant,
-) {
-  const ready = await verifiedReadyAccesses(runtime, participant);
-  if (ready.length !== participant.directory.devices.length) throw incomplete();
-  return ready;
-}
-
 /** Only the devices that already have a key, each proven by the signed
  * directory. A missing one costs that device its direct copy, never secrecy:
  * callers always add the account key, which opens the content later. */

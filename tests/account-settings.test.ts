@@ -557,3 +557,40 @@ await test('a modal that is open when the account is ready delays the setup only
     Object.assign(globalThis, { document: previous });
   }
 });
+
+await test('a missing recovery code keeps the account setup open until the code is saved', async () => {
+  const sync = new FakeSync();
+  const account = session();
+  await new SettingsRecord(sync).save(account.accountId, base);
+  let saved = false;
+  let asked = 0;
+  const controller = new AccountSettingsController(
+    {
+      ...ports(sync).value,
+      recoveryCode: {
+        setSession: () => {},
+        afterPrivacy: () => {
+          asked++;
+          return Promise.resolve(saved);
+        },
+      },
+    },
+    new SettingsCompletion(),
+  );
+  controller.setSession({ ...account, walletConfirmed: false });
+  // Leaving the screen any number of times never completes the setup.
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    controller.ready();
+    await waitFor(() => asked === attempt);
+    await settle();
+  }
+  // Confirming the wallet in this session continues without another event.
+  saved = true;
+  controller.setSession({ ...account, walletConfirmed: true });
+  await waitFor(() => asked === 6);
+  await settle();
+  controller.ready();
+  await settle();
+  assert.equal(asked, 6, 'A finished setup must not ask again.');
+  controller.setSession(null);
+});

@@ -74,12 +74,13 @@ function cursor(input: unknown): string | null {
     throw new AccountError(400, 'Invalid protected handle cursor.');
   return input;
 }
+/** The handle devices that can receive their own copy now; the handle's account
+ * key opens the same message on the others later. */
 async function activeAccess(client: PoolClient, directory: DirectoryEvent) {
   const { rows } = await client.query<{ record: ArchiveAccess }>(
     'SELECT record FROM openmls_pilot.handle_archive_access WHERE profile_id=$1 AND device_id=ANY($2::uuid[]) ORDER BY device_id',
     [directory.accountId, directory.devices.map(({ id }) => id)],
   );
-  if (rows.length !== directory.devices.length) throw stale();
   return rows.map(({ record }) => record);
 }
 async function participant(

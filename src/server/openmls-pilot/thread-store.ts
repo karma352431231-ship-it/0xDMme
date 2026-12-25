@@ -68,8 +68,7 @@ export function readProtectedThread(
              AND NOT EXISTS (SELECT 1 FROM hash_talk.personal_removals removed
                WHERE removed.account_id=$1 AND removed.kind='message'
                AND (removed.id=m.id OR removed.id::text=m.copy->'manifest'->'relation'->>'id'))
-             AND (m.sender=$1 OR $5 OR EXISTS (SELECT 1 FROM openmls_pilot.protected_grants receipt
-               WHERE receipt.message_id=m.id AND receipt.account_id=$1 AND receipt.received))
+             AND (m.sender=$1 OR $5 OR m.recipient_received)
          ), candidates AS (
            SELECT id,sequence,charge FROM eligible WHERE ($4::bigint IS NULL OR sequence<$4) AND ($7::uuid IS NULL OR id=$7) ORDER BY sequence DESC LIMIT $6+1
          ), related AS (
@@ -86,9 +85,7 @@ export function readProtectedThread(
          ), selected AS (SELECT id FROM page UNION SELECT related.id FROM related JOIN page ON page.id=related.parent_id)
          SELECT m.sequence::text, m.accepted_at, page.id IS NOT NULL AS page_member,
            m.copy->'manifest' AS manifest, m.copy->'archive' AS archive, m.copy->>'signature' AS signature, m.copy->'media' AS media, m.copy->'body' AS body, (SELECT count(*)::integer FROM candidates) AS candidate_count,
-           sender.record AS sender_access, target.envelope,target.link_proof,source.record AS link_source, COALESCE(target.received,false) AS received,
-           EXISTS (SELECT 1 FROM openmls_pilot.protected_grants receipt
-             WHERE receipt.message_id=m.id AND receipt.account_id=m.recipient AND receipt.received) AS recipient_received
+           sender.record AS sender_access, target.envelope,target.link_proof,source.record AS link_source, COALESCE(target.received,m.recipient=$1 AND m.recipient_received) AS received,m.recipient_received
          FROM selected JOIN openmls_pilot.protected_deliveries m ON m.id=selected.id
          LEFT JOIN page ON page.id=m.id
          JOIN openmls_pilot.archive_access sender ON sender.account_id=m.sender AND sender.device_id=(m.copy->'manifest'->'scope'->>'senderDevice')::uuid

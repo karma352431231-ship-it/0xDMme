@@ -6,6 +6,7 @@ import { prepareRecoveryCode, recoveryCodeStatus } from './recovery-code.ts';
 import type { RecoveryCodePort } from './recovery-code.ts';
 import {
   confirmRecoveryCodeReplacement,
+  requireWalletForCode,
   showRecoveryCode,
   showRestoreMessaging,
 } from './recovery-code-dialog.ts';
@@ -51,15 +52,19 @@ export class RecoveryCodeSettings {
     }
   }
 
+  /** The required setup step; false while the account still has no code. */
   async afterPrivacy(
     session: AccountSession,
     lifecycle: AbortSignal,
-  ): Promise<void> {
-    if (!session.walletConfirmed) return;
+  ): Promise<boolean> {
     const signal = AbortSignal.any([lifecycle, this.context.signal]);
     const current = await recoveryCodeStatus(this.port, session, signal);
-    if (current === null && !signal.aborted)
-      await this.show(session, null, signal);
+    if (current !== null) return true;
+    if (signal.aborted) return false;
+    if (session.walletConfirmed) return this.show(session, null, signal);
+    // A device linked by QR confirms the wallet first; the setup then resumes.
+    if (await requireWalletForCode(signal)) this.confirmWallet();
+    return false;
   }
 
   mount(host: HTMLElement | null): void {
@@ -208,7 +213,7 @@ export class RecoveryCodeSettings {
     session: AccountSession,
     current: CapsuleReference | null,
     signal: AbortSignal,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const draft = prepareRecoveryCode({
       port: this.port,
       session,
@@ -220,10 +225,11 @@ export class RecoveryCodeSettings {
       firstSetup: current === null,
       signal,
     });
-    if (!saved || signal.aborted) return;
+    if (!saved || signal.aborted) return saved;
     this.refreshStatus();
     showToast(t('Recovery code saved.'));
     this.prepareMessaging(signal);
+    return true;
   }
 
   private ready(signal: AbortSignal): void {

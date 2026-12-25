@@ -14,7 +14,10 @@ import type {
   ProtectedStatusEnvelope,
 } from '../../shared/status/index.ts';
 import type { ProtectedStatusAuthority } from '../database/index.ts';
-import { readyArchiveMaterial } from './archive-material.ts';
+import {
+  accountsWithRecovery,
+  readyArchiveMaterial,
+} from './archive-material.ts';
 
 const stale = () =>
   new AccountError(
@@ -73,6 +76,7 @@ export function createProtectedStatusAuthority(
   verify: PilotSignatureVerifier,
 ): ProtectedStatusAuthority {
   return {
+    reachable: accountsWithRecovery,
     material: readyArchiveMaterial,
     publisher,
     async verifyPacket(client, packet) {

@@ -52,6 +52,15 @@ export class GroupStore {
   private readonly devices: DeviceStore;
   private readonly capacity: ContentCapacity;
   private readonly recovery: MessageRecoveryStore;
+  /** Requirement on the accounts that enter a group; none unless registered. */
+  private memberAdmission: (
+    client: pg.PoolClient,
+    actor: string,
+    accounts: readonly string[],
+  ) => Promise<void> = () => Promise.resolve();
+  setMemberAdmission(admission: GroupStore['memberAdmission']): void {
+    this.memberAdmission = admission;
+  }
   constructor(
     contacts: ContactStore,
     devices: DeviceStore,
@@ -248,6 +257,7 @@ export class GroupStore {
       const previous = await this.prepareCommit(client, event, hash);
       if (previous === 'accepted') return { head: hash, status: 'saved' };
       await this.admission.admit(client, event, input.token);
+      await this.admitNewMembers(client, event, previous);
       if (event.kind === 'create') await this.recordCreation(client, event);
       await this.saveEvent(client, event, hash);
       await assertGroupTextQuota(client, event.groupId);
@@ -262,6 +272,18 @@ export class GroupStore {
       this.contacts.changed(client, affected, { category: 'activity' });
       return { head: hash, status: 'saved' };
     });
+  }
+  private async admitNewMembers(
+    client: pg.PoolClient,
+    event: GroupEvent,
+    previous: GroupEvent | null,
+  ): Promise<void> {
+    const known = new Set(previous?.members.map((m) => m.accountId));
+    const entering = event.members
+      .map((m) => m.accountId)
+      .filter((id) => !known.has(id));
+    if (entering.length)
+      await this.memberAdmission(client, event.actor, entering);
   }
   private async prepareCommit(
     client: pg.PoolClient,
@@ -471,6 +493,8 @@ export class GroupStore {
         await this.devices.currentInTransaction(client, consent.actor),
       );
       await this.checkProposalTarget(client, state, consent);
+      if (consent.kind === 'invite')
+        await this.memberAdmission(client, consent.actor, [consent.target]);
       const target = await this.devices.currentInTransaction(
         client,
         consent.target,

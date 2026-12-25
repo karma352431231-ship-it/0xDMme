@@ -64,11 +64,7 @@ export class MessageStore {
   private readonly allocations: MessageAllocations | undefined;
   private readonly removals: MessageRemovalAllocations | undefined;
   private readonly opening: MessageOpening;
-  private protectedAdmission: (
-    client: pg.PoolClient,
-    sender: string,
-    recipient: string,
-  ) => Promise<void> = () => Promise.resolve();
+  private protectedAdmission: () => Promise<void> = () => Promise.resolve();
   setProtectedAdmission(
     admission: NonNullable<MessageStore['protectedAdmission']>,
   ): void {
@@ -159,7 +155,7 @@ export class MessageStore {
             );
           return { status: 'accepted', hash };
         }
-        await this.protectedAdmission(client, packet.sender, packet.recipient);
+        await this.protectedAdmission();
         await this.assertRelation(client, packet);
         await attachViewOncePayload(client, packet, 'private');
         const events = await this.currentDirectories(client, packet);

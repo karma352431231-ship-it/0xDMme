@@ -1,5 +1,8 @@
 import { protectedBackupPage } from './direct-backup.ts';
-import { accountArchiveMaterial } from './archive-material.ts';
+import {
+  accountRecoveryRows,
+  readyArchiveMaterial,
+} from './archive-material.ts';
 import { assertProtectedRelation } from './direct-relations.ts';
 import type { PoolClient } from 'pg';
 import { AccountError } from '../../shared/account/index.ts';
@@ -53,11 +56,12 @@ type ProtectedContacts = Pick<
 type ArchiveDirectories = ArchiveEnvelopes<DirectoryEvent>;
 const inboxPageSize = 16;
 
-interface StoredGrant {
-  linked_received?: boolean;
+interface StoredCopy {
   hash: string;
+  /** This device, or the account it belongs to, already received the copy. */
   received: boolean;
-  envelope: string;
+  /** Missing on a device that was not ready when the message was sent. */
+  envelope: string | null;
 }
 
 interface ArchiveRecord {
@@ -131,7 +135,7 @@ export class PilotProtectedDeliveryStore {
   ): Promise<
     ArchiveEnvelopes<ArchiveAccess[]> & {
       packages: PilotDeviceBinding[];
-      recovery: ArchiveEnvelopes<RecoveryCodeProof | null>;
+      recovery: ArchiveEnvelopes<RecoveryCodeProof>;
     }
   > {
     return this.contacts.withMessageConsent(authority, peer, async (client) => {
@@ -139,6 +143,15 @@ export class PilotProtectedDeliveryStore {
         client,
         authority.session.accountId,
         peer,
+      );
+      // Without a code there is no key to open this later: the message waits.
+      const recovery = new Map(
+        (
+          await accountRecoveryRows(client, [
+            sender.accountId,
+            recipient.accountId,
+          ])
+        ).map(({ accountId, proof }) => [accountId, proof]),
       );
       const archive = {
         sender: await this.activeAccess(client, sender),
@@ -151,25 +164,12 @@ export class PilotProtectedDeliveryStore {
           [recipient.accountId, await eventHash(recipient)],
         ]),
       });
-      const { rows } = await client.query<{
-        account_id: string;
-        recovery_proof: RecoveryCodeProof | null;
-      }>(
-        'SELECT account_id, recovery_proof FROM openmls_pilot.accounts WHERE account_id = ANY($1::uuid[])',
-        [[sender.accountId, recipient.accountId]],
-      );
-      const proofs = new Map(
-        rows.map(({ account_id, recovery_proof }) => [
-          account_id,
-          recovery_proof,
-        ]),
-      );
       return {
         ...archive,
         packages: packages.map(({ record }) => record),
         recovery: {
-          sender: proofs.get(sender.accountId) ?? null,
-          recipient: proofs.get(recipient.accountId) ?? null,
+          sender: recovery.get(sender.accountId)!,
+          recipient: recovery.get(recipient.accountId)!,
         },
       };
     });
@@ -177,7 +177,7 @@ export class PilotProtectedDeliveryStore {
 
   backupMaterial(authority: ContactAuthority) {
     return this.contacts.withMessageRead(authority, async (client) => {
-      const material = await accountArchiveMaterial(client, [
+      const material = await readyArchiveMaterial(client, [
         authority.session.accountId,
       ]);
       return material[0];
@@ -216,6 +216,8 @@ export class PilotProtectedDeliveryStore {
     );
   }
 
+  /** The devices that can receive their own copy now. The account key opens the
+   * same message on the others once they have the recovery code. */
   private async activeAccess(
     client: PoolClient,
     directory: DirectoryEvent,
@@ -225,8 +227,6 @@ export class PilotProtectedDeliveryStore {
        WHERE account_id = $1 AND device_id = ANY($2::uuid[]) ORDER BY device_id`,
       [directory.accountId, directory.devices.map(({ id }) => id)],
     );
-    if (result.rows.length !== directory.devices.length)
-      throw staleArchiveAccess();
     return result.rows.map(({ record }) => record);
   }
 
@@ -363,6 +363,10 @@ export class PilotProtectedDeliveryStore {
       (await eventHash(recipient)) !== recipientDirectory
     )
       throw staleArchiveAccess();
+    await accountRecoveryRows(client, [
+      scope.senderAccount,
+      scope.recipientAccount,
+    ]);
     const active = [
       ...(await this.activeAccess(client, sender)),
       ...(await this.activeAccess(client, recipient)),
@@ -375,7 +379,12 @@ export class PilotProtectedDeliveryStore {
         ),
       ),
     );
+    const senderDevice = archiveDeviceId({
+      accountId: scope.senderAccount,
+      deviceId: scope.senderDevice,
+    });
     if (
+      !expected.has(senderDevice) ||
       expected.size !== grants.length ||
       grants.some(
         (grant) => expected.get(archiveDeviceId(grant)) !== grant.keyHash,
@@ -503,7 +512,9 @@ export class PilotProtectedDeliveryStore {
     authority: ContactAuthority,
     id: string,
   ): Promise<ProtectedDelivery> {
-    return this.withGrant(authority, id, async (client, row) => {
+    return this.withCopy(authority, id, async (client, row) => {
+      const { envelope } = row;
+      if (envelope === null) throw missingDelivery();
       const result = await client.query<{
         copy: Omit<ProtectedDelivery, 'envelope'>;
       }>('SELECT copy FROM openmls_pilot.protected_deliveries WHERE id = $1', [
@@ -515,7 +526,7 @@ export class PilotProtectedDeliveryStore {
       const opening = await this.deliveryOpening(client, copy.manifest);
       return {
         ...protectedCopy,
-        envelope: row.envelope,
+        envelope,
         ...(opening &&
         live &&
         liveRosterMember(opening.roster, authority.session)
@@ -544,7 +555,8 @@ export class PilotProtectedDeliveryStore {
     id: string,
     hash: string,
   ): Promise<void> {
-    await this.withGrant(authority, id, async (client, row) => {
+    const { accountId, deviceId } = authority.session;
+    await this.withCopy(authority, id, async (client, row) => {
       if (hash !== row.hash)
         throw new AccountError(
           409,
@@ -553,7 +565,12 @@ export class PilotProtectedDeliveryStore {
       await client.query(
         `UPDATE openmls_pilot.protected_grants SET received = true
          WHERE message_id = $1 AND account_id = $2 AND device_id = $3 AND NOT received`,
-        [id, authority.session.accountId, authority.session.deviceId],
+        [id, accountId, deviceId],
+      );
+      await client.query(
+        `UPDATE openmls_pilot.protected_deliveries SET recipient_received = true
+         WHERE id = $1 AND recipient = $2 AND NOT recipient_received`,
+        [id, accountId],
       );
     });
   }
@@ -569,8 +586,7 @@ export class PilotProtectedDeliveryStore {
       const result = await client.query<ArchiveRecord>(
         `SELECT sender, recipient, copy->'manifest'->'scope' AS scope, copy->'archive' AS archive,
                 copy->'media' AS media,
-                EXISTS (SELECT 1 FROM openmls_pilot.protected_grants
-                        WHERE message_id = $1 AND account_id = $2 AND received) AS received
+                recipient_received AS received
          FROM openmls_pilot.protected_deliveries m WHERE id = $1 AND (sender = $2 OR recipient = $2)
            AND deletion IS NULL
            AND NOT EXISTS (SELECT 1 FROM hash_talk.personal_removals AS removed
@@ -600,10 +616,12 @@ export class PilotProtectedDeliveryStore {
     });
   }
 
-  private async withGrant<T>(
+  /** The copy this device may open: with its own grant, or with the account key
+   * when the account has a recovery code. */
+  private async withCopy<T>(
     authority: ContactAuthority,
     id: string,
-    work: (client: PoolClient, grant: StoredGrant) => Promise<T>,
+    work: (client: PoolClient, copy: StoredCopy) => Promise<T>,
   ): Promise<T> {
     const { accountId, deviceId } = authority.session;
     const peer = async (client: PoolClient) => {
@@ -622,11 +640,16 @@ export class PilotProtectedDeliveryStore {
           (participant) => participant !== accountId,
         );
         if (!other) throw missingDelivery();
-        const result = await client.query<StoredGrant>(
-          `SELECT message.hash, target.received, target.envelope,(target.link_proof IS NOT NULL AND EXISTS(SELECT 1 FROM openmls_pilot.protected_grants r WHERE r.message_id=message.id AND r.account_id=$2 AND r.received)) AS linked_received
+        const result = await client.query<StoredCopy>(
+          `SELECT message.hash, target.envelope,
+                  CASE WHEN message.recipient = $2 THEN message.recipient_received
+                    ELSE EXISTS (SELECT 1 FROM openmls_pilot.protected_grants AS receipt
+                      WHERE receipt.message_id = message.id AND receipt.account_id = $2 AND receipt.received) END AS received
            FROM openmls_pilot.protected_deliveries AS message
-           JOIN openmls_pilot.protected_grants AS target ON message.id = target.message_id
-           WHERE message.id = $1 AND target.account_id = $2 AND target.device_id = $3
+           JOIN openmls_pilot.devices AS device ON device.account_id = $2 AND device.device_id = $3
+           LEFT JOIN openmls_pilot.protected_grants AS target ON target.message_id = message.id AND target.account_id = $2 AND target.device_id = $3
+           WHERE message.id = $1 AND (message.sender = $2 OR message.recipient = $2) AND message.deletion IS NULL
+             AND (target.message_id IS NOT NULL OR EXISTS (SELECT 1 FROM openmls_pilot.accounts AS account WHERE account.account_id = $2 AND account.recovery_proof IS NOT NULL))
              AND NOT EXISTS (SELECT 1 FROM hash_talk.personal_removals AS removed
                              WHERE removed.account_id = $2 AND removed.kind = 'message' AND (removed.id = $1 OR removed.id::text=message.copy->'manifest'->'relation'->>'id'))`,
           [id, accountId, deviceId],
@@ -635,7 +658,6 @@ export class PilotProtectedDeliveryStore {
         if (!row) throw missingDelivery();
         if (
           !row.received &&
-          !row.linked_received &&
           !(await this.contacts.messageDeliveryAllowed(
             client,
             accountId,

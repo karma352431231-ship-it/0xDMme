@@ -8,6 +8,32 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Step 2 of 2 · Save your recovery code',
     '第 2 步（共 2 步）· 保存恢复码',
   ],
+  'Your account needs a recovery code before you can send messages. Confirm your wallet to create it.':
+    [
+      'Your account needs a recovery code before you can send messages. Confirm your wallet to create it.',
+      '你的账户需要恢复码才能发送消息。请确认钱包以创建恢复码。',
+    ],
+  'Confirm wallet': ['Confirm wallet', '确认钱包'],
+  'Save your recovery code before messaging.': [
+    'Save your recovery code before messaging.',
+    '请先保存你的恢复码，再发送消息。',
+  ],
+  'Protected private messaging is required.': [
+    'Protected private messaging is required.',
+    '私聊消息必须使用受保护的格式。',
+  ],
+  'Protected group messaging is required.': [
+    'Protected group messaging is required.',
+    '群消息必须使用受保护的格式。',
+  ],
+  'Protected handle messaging is required.': [
+    'Protected handle messaging is required.',
+    '公开身份消息必须使用受保护的格式。',
+  ],
+  'This person still needs to save their recovery code.': [
+    'This person still needs to save their recovery code.',
+    '对方还需要保存恢复码。',
+  ],
   'Recovery code': ['Recovery code', '恢复码'],
   'Restore message history': ['Restore message history', '恢复消息历史记录'],
   'Restore messages': ['Restore messages', '恢复消息'],

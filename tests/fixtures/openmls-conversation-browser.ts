@@ -57,6 +57,7 @@ import {
   downloadAttachment,
 } from '../../src/client/attachments/index.ts';
 import { recordServerResponse } from '../../src/client/connectivity/index.ts';
+import type { DirectoryEvent } from '../../src/shared/devices/index.ts';
 import { ProtectedHistory } from '../../src/client/messages/protected-history.ts';
 import { ProtectedMedia } from '../../src/client/messages/protected-media.ts';
 import type { OpenMlsBindings } from '../../src/client/openmls-pilot/bindings.ts';
@@ -437,6 +438,7 @@ export async function verifyInstalledConversationParts(
     },
   });
   await verifyLinkedHandleHistory({
+    bob,
     clients,
     port,
     source: await clients.alice.authority(),
@@ -453,11 +455,22 @@ export async function verifyInstalledConversationParts(
     signal,
     bob,
     port,
+    bobService: afterRestart,
     first,
     reply,
   });
   await restoreProtectedBackup(backup, restored.authority);
+  let missedHandle: Awaited<ReturnType<typeof sendToPendingHandle>> | undefined;
   const protectedHandle = await prepareHandleIdentity({
+    async beforeReady(peer) {
+      missedHandle = await sendToPendingHandle({
+        port,
+        bob,
+        bobHandle: bobHandle.handle,
+        peer,
+        signal,
+      });
+    },
     authority: restored.authority,
     client: clients.fresh,
     port: { ...port, request: (_, payload) => clients.fresh.request(payload) },
@@ -476,8 +489,13 @@ export async function verifyInstalledConversationParts(
     handle: protectedHandle.handle,
     peer: bobHandle.handle,
     messages: handleMessages,
+    pending: missedHandle,
     signal,
   });
+  expect(
+    await missedHandle?.delivered(protectedHandle.handle.events),
+    'A handle message opened with the account key was not delivered.',
+  );
   await verifyProtectedBackupCleanup({
     backup,
     id: replyId,
@@ -565,10 +583,20 @@ async function verifyLinkedDirectHistory(input: {
   ids: string[];
   signal: AbortSignal;
 }) {
-  const { clients, port, service, bob, ids, signal } = input;
+  const { clients, port, service, bob, signal } = input;
   await clients.alice.link();
   const source = await clients.alice.authority();
   const linked = await clients.linked.authority();
+  const pending = await sendToPendingDevice({
+    port,
+    service,
+    source,
+    linked,
+    bob,
+    api: clients.bob.groupRequest,
+    signal,
+  });
+  const ids = [...input.ids, pending.id];
   const targetPort = {
     ...port,
     request: (_: VaultAuthority, payload: Record<string, unknown>) =>
@@ -578,6 +606,7 @@ async function verifyLinkedDirectHistory(input: {
   };
   const target = new PilotConversations(targetPort);
   await target.activate(linked, signal);
+  await pending.finishOnce(target, clients.linked.groupRequest);
   const before = await target.read({
     authority: linked,
     peer: bob.session.accountId,
@@ -586,7 +615,8 @@ async function verifyLinkedDirectHistory(input: {
     signal,
   });
   expect(
-    before.items.length === 0 && !(await hasRecoveryMaterial(linked.session)),
+    before.items.every(({ id }) => id === pending.once) &&
+      !(await hasRecoveryMaterial(linked.session)),
     'Linked device already held a permanent account archive root.',
   );
   const history = new PilotLinkHistory(port, service);
@@ -608,7 +638,147 @@ async function verifyLinkedDirectHistory(input: {
   return linked;
 }
 
+/** What people send while the account has a device without messaging keys. */
+async function sendToPendingDevice(input: {
+  port: ConstructorParameters<typeof PilotConversations>[0];
+  service: PilotConversations;
+  source: VaultAuthority;
+  linked: VaultAuthority;
+  bob: VaultAuthority;
+  api: ReturnType<typeof actor>['groupRequest'];
+  signal: AbortSignal;
+}) {
+  const { port, service, source, linked, bob, api, signal } = input;
+  const toSource = {
+    authority: bob,
+    peer: source.session.accountId,
+    peerHistory: source.events,
+    signal,
+  };
+  const id = crypto.randomUUID();
+  const text = 'Synthetic message beside a pending device';
+  await service.send({ ...toSource, id, text });
+  await service.send({
+    authority: source,
+    peer: bob.session.accountId,
+    peerHistory: bob.events,
+    id: crypto.randomUUID(),
+    text: 'Synthetic answer from an account with a pending device',
+    signal,
+  });
+  const received = await service.read({
+    authority: source,
+    peer: bob.session.accountId,
+    peerHistory: bob.events,
+    before: null,
+    signal,
+  });
+  expect(
+    received.items.some((item) => item.id === id && item.text === text),
+    'A pending device held back a private message.',
+  );
+  await protectedBackupFixture({
+    service,
+    port,
+    authority: source,
+    peer: bob,
+    ids: [id],
+    onceText: 'Synthetic text outside this backup',
+  });
+  // The upload is stored for the devices ready now; the send stops before it.
+  let saved: ProtectedDirectOncePayload | undefined;
+  const once = crypto.randomUUID();
+  const onceText = `Synthetic direct ephemeral ${once}`;
+  const draft = {
+    ...toSource,
+    id: once,
+    once: {
+      content: () => Promise.resolve({ text: onceText }),
+      api,
+      save: (payload: ProtectedDirectOncePayload) => {
+        saved = payload;
+        return Promise.resolve();
+      },
+    },
+  };
+  await new PilotConversations({
+    ...port,
+    publish: () => Promise.reject(new Error('Synthetic interrupted send.')),
+  })
+    .send(draft)
+    .then(
+      () => expect(false, 'The interrupted send succeeded.'),
+      () => undefined,
+    );
+  expect(saved, 'The view-once upload was not stored.');
+  const previous = saved;
+  return {
+    id,
+    once,
+    /** The device became ready meanwhile, so the stored upload is replaced. */
+    async finishOnce(
+      reader: PilotConversations,
+      open: ReturnType<typeof actor>['groupRequest'],
+    ) {
+      await service.send({ ...draft, once: { ...draft.once, previous } });
+      await verifyDirectOnce({
+        service: reader,
+        recipient: linked,
+        sender: bob,
+        message: { id: once, text: onceText },
+        api: open,
+      });
+    },
+  };
+}
+
+/** Bob's handle writes while the other handle waits for a device to be ready. */
+async function sendToPendingHandle(input: {
+  port: ConstructorParameters<typeof PilotConversations>[0];
+  bob: VaultAuthority;
+  bobHandle: VaultAuthority;
+  peer: VaultAuthority;
+  signal: AbortSignal;
+}) {
+  const { port, bob, bobHandle, peer, signal } = input;
+  const open = () =>
+    new PilotHandleConversations(port).open({
+      privateAuthority: bob,
+      handle: bobHandle,
+      signal,
+    });
+  const id = crypto.randomUUID();
+  const text = `Synthetic handle text beside a pending device ${id}`;
+  const turn = await open();
+  try {
+    await turn.send({
+      id,
+      text,
+      peer: peer.session.accountId,
+      peerHistory: peer.events,
+    });
+  } finally {
+    turn.close();
+  }
+  return {
+    id,
+    text,
+    async delivered(history: readonly DirectoryEvent[]) {
+      const reader = await open();
+      try {
+        const page = await reader.read(peer.session.accountId, history, {
+          before: null,
+        });
+        return page.items.find((item) => item.id === id)?.received === true;
+      } finally {
+        reader.close();
+      }
+    },
+  };
+}
+
 async function verifyLinkedHandleHistory(input: {
+  bob: VaultAuthority;
   clients: Record<Role, ReturnType<typeof actor>>;
   port: ConstructorParameters<typeof PilotConversations>[0];
   source: VaultAuthority;
@@ -635,7 +805,17 @@ async function verifyLinkedHandleHistory(input: {
     publish: (_: VaultAuthority, wire: string) =>
       clients.linked.request(JSON.parse(wire) as unknown),
   };
+  let pending: Awaited<ReturnType<typeof sendToPendingHandle>> | undefined;
   const local = await prepareHandleIdentity({
+    async beforeReady(peer) {
+      pending = await sendToPendingHandle({
+        port,
+        bob: input.bob,
+        bobHandle,
+        peer,
+        signal,
+      });
+    },
     authority: linked,
     client: clients.linked,
     port: linkedPort,
@@ -654,6 +834,7 @@ async function verifyLinkedHandleHistory(input: {
     handle: local.handle,
     peer: bobHandle,
     messages,
+    pending,
     signal,
   });
   const reader = await new PilotHandleConversations(linkedPort).open({
@@ -703,6 +884,8 @@ async function prepareHandleIdentity(input: {
   port: ConstructorParameters<typeof PilotConversations>[0];
   service: PilotConversations;
   previous?: { secret: string; alias: string };
+  /** Runs once the handle lists this device and it still has no keys. */
+  beforeReady?: (handle: VaultAuthority) => Promise<void>;
 }) {
   const { authority, client, port, service, previous } = input;
   if (!previous)
@@ -721,6 +904,7 @@ async function prepareHandleIdentity(input: {
     api,
     alias,
   });
+  await input.beforeReady?.(handle);
   const pilot = new PilotHandleIdentity(port, service);
   const proof = await pilot.activate({
     privateAuthority: authority,
@@ -971,6 +1155,7 @@ async function verifyRecoveredHandleConversation(input: {
   handle: VaultAuthority;
   peer: VaultAuthority;
   messages: Awaited<ReturnType<typeof verifyHandleConversation>>;
+  pending?: { id: string; text: string } | undefined;
   signal: AbortSignal;
 }) {
   const turn = await new PilotHandleConversations(input.port).open({
@@ -985,11 +1170,15 @@ async function verifyRecoveredHandleConversation(input: {
       { before: null },
     );
     expect(
-      [input.messages.first, input.messages.reply, input.messages.long].every(
-        (expected) =>
-          page.items.some(
-            (row) => row.id === expected.id && row.text === expected.text,
-          ),
+      [
+        input.messages.first,
+        input.messages.reply,
+        input.messages.long,
+        ...(input.pending ? [input.pending] : []),
+      ].every((expected) =>
+        page.items.some(
+          (row) => row.id === expected.id && row.text === expected.text,
+        ),
       ),
       'Independent recovery did not restore both sides of the handle chat.',
     );
@@ -1687,10 +1876,23 @@ async function recoverConversation(input: {
   signal: AbortSignal;
   bob: VaultAuthority;
   port: ConstructorParameters<typeof PilotConversations>[0];
+  bobService: PilotConversations;
   first: string;
   reply: string;
 }) {
   const { clients, runtime, code, signal, bob, port, first, reply } = input;
+  const owner = await clients.alice.authority();
+  const missed = {
+    id: crypto.randomUUID(),
+    text: 'Synthetic message opened only with the recovery code',
+  };
+  await input.bobService.send({
+    ...missed,
+    authority: bob,
+    peer: owner.session.accountId,
+    peerHistory: owner.events,
+    signal,
+  });
   const pending = await clients.fresh.authority();
   const session = accountSession(pending.session);
   const recovery = {
@@ -1732,6 +1934,23 @@ async function recoverConversation(input: {
   expect(
     texts.includes(first) && texts.includes(reply),
     'The recovery code did not restore both sides of the thread.',
+  );
+  expect(
+    history.items.some(
+      ({ id, text }) => id === missed.id && text === missed.text,
+    ),
+    'The recovery code did not open a message this device missed.',
+  );
+  const sent = await input.bobService.read({
+    authority: bob,
+    peer: authority.session.accountId,
+    peerHistory: authority.events,
+    before: null,
+    signal,
+  });
+  expect(
+    sent.items.find(({ id }) => id === missed.id)?.received,
+    'A message opened with the recovery code was not marked delivered.',
   );
   return { authority, service };
 }

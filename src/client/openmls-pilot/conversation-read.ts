@@ -280,7 +280,7 @@ async function commitRead(
       senderKey,
       text: opened.text,
     });
-  if (!own && entry['received'] === false && entry['envelope'] !== null)
+  if (!own && entry['received'] === false)
     await acknowledge(reader, manifest.scope.id, opened.hash);
 }
 

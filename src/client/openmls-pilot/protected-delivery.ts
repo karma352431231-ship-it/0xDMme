@@ -39,7 +39,7 @@ import { prepareLiveConversation } from './live-delivery.ts';
 import type { LiveConversationSession } from './live-delivery.ts';
 import { decodePilotArchive, encodePilotArchive } from './transport.ts';
 import { sealProtectedMedia } from './media.ts';
-import { verifiedArchiveAccesses } from './archive-authority.ts';
+import { verifiedReadyAccesses } from './archive-authority.ts';
 import type { ArchiveParticipant } from './archive-authority.ts';
 
 export async function bindPilotArchive(input: {
@@ -205,8 +205,8 @@ export async function prepareProtectedMessage(
   const { text, media, body } = await contentForMessage(input, scope);
   const devices = (
     await Promise.all([
-      verifiedArchiveAccesses(runtime, participants.sender),
-      verifiedArchiveAccesses(runtime, participants.recipient),
+      verifiedReadyAccesses(runtime, participants.sender),
+      verifiedReadyAccesses(runtime, participants.recipient),
     ])
   ).flat();
   const senderKey = encode(sender.signing_key());

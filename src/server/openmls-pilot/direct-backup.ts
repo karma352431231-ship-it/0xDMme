@@ -36,7 +36,7 @@ export function protectedBackupPage(
       relation: MessageRelation | null;
       received: boolean;
     }>(
-      `SELECT m.id,m.hash,m.sender,CASE WHEN m.sender=$1 THEN m.recipient ELSE m.sender END AS peer,m.sequence::text,m.charge::text AS bytes,CASE WHEN m.copy ? 'media' THEN 'attachment' WHEN m.copy->'manifest'->>'bodyKind'='profile' THEN 'profile' ELSE 'text' END AS kind,m.copy->'manifest'->'relation' AS relation,EXISTS(SELECT 1 FROM openmls_pilot.protected_grants g WHERE g.message_id=m.id AND g.account_id=$1 AND g.received) AS received
+      `SELECT m.id,m.hash,m.sender,CASE WHEN m.sender=$1 THEN m.recipient ELSE m.sender END AS peer,m.sequence::text,m.charge::text AS bytes,CASE WHEN m.copy ? 'media' THEN 'attachment' WHEN m.copy->'manifest'->>'bodyKind'='profile' THEN 'profile' ELSE 'text' END AS kind,m.copy->'manifest'->'relation' AS relation,m.recipient_received AS received
     FROM openmls_pilot.protected_deliveries m WHERE (m.sender=$1 OR m.recipient=$1) AND m.sequence>$2 AND m.deletion IS NULL AND NOT EXISTS(SELECT 1 FROM hash_talk.personal_removals r WHERE r.account_id=$1 AND r.kind='message' AND (r.id=m.id OR r.id::text=m.copy->'manifest'->'relation'->>'id')) ORDER BY m.sequence LIMIT $3`,
       [account, after, limit],
     );

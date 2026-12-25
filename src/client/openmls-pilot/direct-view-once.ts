@@ -6,7 +6,7 @@ import {
   encode,
   object,
 } from '../../shared/account/index.ts';
-import { eventHash } from '../../shared/devices/index.ts';
+import { digest, eventHash } from '../../shared/devices/index.ts';
 import {
   directOnceGrantContext,
   protectedDirectOnceHash,
@@ -29,6 +29,7 @@ import type { ViewOnceMediaBuffer } from '../view-once-media-buffer/index.ts';
 import type { LoadTrace } from '../chat-sync-diagnostics/index.ts';
 import type { Bytes, OpenMlsBindings } from './bindings.ts';
 import type { ArchiveParticipant } from './archive-authority.ts';
+import { verifiedReadyAccesses } from './archive-authority.ts';
 import { wrapRecipientGrants, withOnceGrant } from './recipient-grants.ts';
 
 export interface ProtectedDirectOncePayload {
@@ -156,6 +157,33 @@ async function uploadOnce(
   }
 }
 
+/** A stored upload is reused only while it reaches exactly the keys the
+ * recipient has now: a device that became ready needs its own envelope. */
+async function reachesRecipient(
+  input: PrepareDirectOnce,
+  { manifest }: ProtectedDirectOncePayload,
+): Promise<boolean> {
+  const { runtime, recipient, senderDirectory } = input;
+  if (
+    manifest.senderDirectory !== senderDirectory ||
+    manifest.recipientDirectory !== (await eventHash(recipient.directory))
+  )
+    return false;
+  const expected = new Map<string | null, string>([
+    [null, await digest(encode(recipient.archiveKey))],
+  ]);
+  for (const { device, keyHash } of await verifiedReadyAccesses(
+    runtime,
+    recipient,
+  ))
+    expected.set(device.deviceId, keyHash);
+  const { grants } = manifest.bundle;
+  return (
+    grants.length === expected.size &&
+    grants.every(({ deviceId, keyHash }) => expected.get(deviceId) === keyHash)
+  );
+}
+
 export async function prepareProtectedDirectOnce(
   input: PrepareDirectOnce,
   draft: DirectOnceDraft,
@@ -164,9 +192,7 @@ export async function prepareProtectedDirectOnce(
   if (
     payload &&
     (payload.manifest.scope !== (draft.scope ?? 'private') ||
-      payload.manifest.senderDirectory !== input.senderDirectory ||
-      payload.manifest.recipientDirectory !==
-        (await eventHash(input.recipient.directory)))
+      !(await reachesRecipient(input, payload)))
   ) {
     await cancelProtectedDirectOnce(payload, draft.api);
     payload = undefined;

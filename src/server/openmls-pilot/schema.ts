@@ -115,6 +115,13 @@ const migrations = [
     sql: `ALTER TABLE openmls_pilot.group_archive_epochs DROP CONSTRAINT group_archive_epochs_group_id_cut_key;
       CREATE INDEX group_archive_audience ON openmls_pilot.group_archive_epochs (group_id, cut);`,
   },
+  {
+    version: 25,
+    // A device without its own grant also delivers: it opens the account's copy.
+    sql: `ALTER TABLE openmls_pilot.protected_deliveries ADD COLUMN recipient_received boolean NOT NULL DEFAULT false;
+      UPDATE openmls_pilot.protected_deliveries m SET recipient_received=true
+      WHERE EXISTS (SELECT 1 FROM openmls_pilot.protected_grants g WHERE g.message_id=m.id AND g.account_id=m.recipient AND g.received);`,
+  },
 ] as const;
 
 /** This schema belongs to the isolated pilot database. */

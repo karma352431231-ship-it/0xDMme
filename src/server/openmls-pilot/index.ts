@@ -24,6 +24,7 @@ import {
   isHandleIdentityOperation,
   protectedHandlePolicy,
 } from './handle-identity.ts';
+import { requireProtectedAdmission } from './protected-admission.ts';
 import { protectedBackupCleanup } from './direct-backup.ts';
 import { createProtectedStatusAuthority } from './status-authority.ts';
 import { protectedDailyActivity } from './direct-daily.ts';
@@ -144,7 +145,10 @@ export async function openRecoveryPilot({
   devices: DeviceStore;
   verify: PilotSignatureVerifier;
   writeSuite: PilotSuite;
-  groupMessages?: Pick<GroupMessageStore, 'admitProtectedIndex'>;
+  groupMessages?: Pick<
+    GroupMessageStore,
+    'admitProtectedIndex' | 'setProtectedAdmission'
+  >;
   viewOnce?: Pick<ViewOnceStore, 'setProtectedParent' | 'setLinkedEphemerals'>;
   daily?: Pick<DailyStore, 'setProtectedDaily'>;
   status?: Pick<
@@ -168,6 +172,7 @@ export async function openRecoveryPilot({
     | 'assertGroupControlCapacity'
     | 'writable'
     | 'announceRecipient'
+    | 'setMemberAdmission'
   >;
   media?: {
     store: Pick<
@@ -179,7 +184,8 @@ export async function openRecoveryPilot({
 }) {
   await migratePilotSchema(pool);
   const store = new PilotStore(pool);
-  registerProtectedPolicies(messages, social);
+  requireProtectedAdmission({ messages, groupMessages, groups });
+  registerHandlePolicies(social);
 
   const binding = { contacts, devices, store, verify, quota: messages };
   const groupStages = groups ? new GroupStageStore(pool, groups) : undefined;
@@ -306,19 +312,10 @@ function ephemeralAdapter(input: {
       : {}),
   });
 }
-function registerProtectedPolicies(
-  messages: Pick<MessageStore, 'setProtectedAdmission'>,
+function registerHandlePolicies(
   social:
     { crypto: SocialCryptoStore; history: SocialHistoryStore } | undefined,
 ) {
-  messages.setProtectedAdmission(async (client, sender, recipient) => {
-    const result = await client.query(
-      'SELECT 1 FROM openmls_pilot.accounts WHERE account_id=ANY($1::uuid[]) AND recovery_proof IS NOT NULL LIMIT 1',
-      [[sender, recipient]],
-    );
-    if (result.rowCount)
-      throw new AccountError(409, 'Protected private messaging is required.');
-  });
   social?.crypto.setProtectedPolicy(protectedHandlePolicy);
   social?.history.setProtectedCleanup(cleanLinkedHandleGrants);
 }

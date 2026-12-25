@@ -25,34 +25,42 @@ function dialog(title: string): HTMLDialogElement {
   return node;
 }
 
-/** The row that ends every window: a way out first, then the main action. */
-function actions(
-  cancel: HTMLButtonElement,
-  main: HTMLButtonElement,
-): HTMLElement {
+/** The row that ends every window: the way out, if there is one, comes first. */
+function actions(...buttons: HTMLButtonElement[]): HTMLElement {
   const row = document.createElement('div');
   row.className = 'recovery-code-actions';
-  main.classList.add('primary');
-  row.append(cancel, main);
+  buttons.at(-1)?.classList.add('primary');
+  row.append(...buttons);
   return row;
 }
 
+/**
+ * Shows the window until it closes. `required` keeps a window the account
+ * cannot skip: the browser may close it with Escape or the back button even
+ * when that is refused, so it opens again until the person answers.
+ */
 function open(
   node: HTMLDialogElement,
   signal: AbortSignal,
   finish: () => void,
+  required: () => boolean = () => false,
 ): void {
   signal.throwIfAborted();
   const abort = () => node.close();
-  node.addEventListener(
-    'close',
-    () => {
-      signal.removeEventListener('abort', abort);
-      node.remove();
-      finish();
-    },
-    { once: true },
-  );
+  node.addEventListener('cancel', (event) => {
+    if (required()) event.preventDefault();
+  });
+  const closed = () => {
+    if (required() && !signal.aborted && node.isConnected) {
+      node.showModal();
+      return;
+    }
+    node.removeEventListener('close', closed);
+    signal.removeEventListener('abort', abort);
+    node.remove();
+    finish();
+  };
+  node.addEventListener('close', closed);
   document.body.append(node);
   try {
     node.showModal();
@@ -143,6 +151,37 @@ export function confirmRecoveryCodeReplacement(
   });
 }
 
+/**
+ * Shown when the account has no code and this session cannot create one yet.
+ * Resolves true once the person asks to confirm the wallet.
+ */
+export function requireWalletForCode(signal: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    const node = dialog(t('Step 2 of 2 · Save your recovery code'));
+    let confirmed = false;
+    node.append(
+      paragraph(
+        t(
+          'Your account needs a recovery code before you can send messages. Confirm your wallet to create it.',
+        ),
+      ),
+      actions(
+        button(t('Confirm wallet'), () => {
+          confirmed = true;
+          node.close();
+        }),
+      ),
+    );
+    open(
+      node,
+      signal,
+      () => resolve(confirmed),
+      () => !confirmed,
+    );
+  });
+}
+
+/** The first code is a required setup step; a replacement can be cancelled. */
 export function showRecoveryCode(input: {
   draft: RecoveryCodeDraft;
   firstSetup: boolean;
@@ -211,14 +250,19 @@ export function showRecoveryCode(input: {
       code,
       label,
       status,
-      actions(cancel, submit),
+      firstSetup ? actions(submit) : actions(cancel, submit),
     );
     try {
-      open(node, signal, () => {
-        code.value = '';
-        draft.close();
-        resolve(committed);
-      });
+      open(
+        node,
+        signal,
+        () => {
+          code.value = '';
+          draft.close();
+          resolve(committed);
+        },
+        () => firstSetup && !committed,
+      );
     } catch (error: unknown) {
       code.value = '';
       draft.close();

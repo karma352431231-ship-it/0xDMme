@@ -18,6 +18,18 @@ interface RecoveryRow {
   proof: RecoveryCodeProof | null;
 }
 
+/** Which of these accounts already saved their recovery code. */
+export async function accountsWithRecovery(
+  client: PoolClient,
+  accounts: readonly string[],
+): Promise<Set<string>> {
+  const { rows } = await client.query<{ id: string }>(
+    'SELECT account_id AS id FROM openmls_pilot.accounts WHERE account_id=ANY($1::uuid[]) AND recovery_proof IS NOT NULL',
+    [accounts],
+  );
+  return new Set(rows.map(({ id }) => id));
+}
+
 export async function accountRecoveryRows(
   client: PoolClient,
   accounts: string[],
@@ -79,17 +91,6 @@ function accountMaterial(
       .filter((row) => row.accountId === accountId && row.record)
       .map(({ record }) => archiveAccess(record)),
   }));
-}
-
-/** Every authorized device must already have its own archive key. */
-export async function accountArchiveMaterial(
-  client: PoolClient,
-  accounts: string[],
-) {
-  const recovery = await accountRecoveryRows(client, accounts);
-  const devices = await deviceAccessRows(client, accounts);
-  if (devices.some(({ record }) => !record)) throw unavailable();
-  return accountMaterial(accounts, recovery, devices);
 }
 
 /** Leaves out devices still waiting for their archive key. The account key,

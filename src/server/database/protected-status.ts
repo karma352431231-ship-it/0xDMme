@@ -8,6 +8,8 @@ import type {
 } from '../../shared/status/index.ts';
 
 export interface ProtectedStatusAuthority {
+  /** The contacts who can receive a protected story. */
+  reachable(client: PoolClient, accounts: string[]): Promise<Set<string>>;
   material(client: PoolClient, accounts: string[]): Promise<unknown[]>;
   verifyCut(client: PoolClient, id: string): Promise<void>;
   verifyEnvelopes(

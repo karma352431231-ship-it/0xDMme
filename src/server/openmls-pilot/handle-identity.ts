@@ -223,12 +223,9 @@ export const protectedHandlePolicy = {
   async register(context: SocialContext) {
     if (await storedIdentity(context)) await privateRecovery(context);
   },
-  async publish(context: SocialContext, peer: string) {
-    const result = await context.client.query(
-      'SELECT 1 FROM openmls_pilot.handle_identities WHERE profile_id=ANY($1::uuid[]) LIMIT 1',
-      [[context.actor.id, peer]],
-    );
-    if (result.rowCount)
-      throw new AccountError(409, 'Protected handle messaging is required.');
-  },
+  /** The earlier handle format is closed while protection is on. */
+  publish: () =>
+    Promise.reject(
+      new AccountError(409, 'Protected handle messaging is required.'),
+    ),
 };

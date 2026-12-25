@@ -33,7 +33,6 @@ import {
 } from './conversation-authority.ts';
 import { openPilotDevice } from './device-custody.ts';
 import type { PilotConversations } from './conversations.ts';
-import { verifiedReadyAccesses } from './archive-authority.ts';
 import {
   withRecipientGrantSeed,
   wrapRecipientGrants,
@@ -174,7 +173,6 @@ export class ProtectedStatusEncryption {
       runtime: this.runtime,
       participant: { directory, archiveKey, accesses: material['accesses'] },
       raw: this.raw,
-      accesses: verifiedReadyAccesses,
       context: (device) =>
         protectedStatusGrantContext(scope, recipient, device),
     });

@@ -110,6 +110,7 @@ export async function verifyRecoveryCodeUi(runtime: OpenMlsBindings) {
   document.body.append(host);
   let current: CapsuleReference | null = null;
   const saved: CapsuleReference[] = [];
+  let confirmations = 0;
   const settings = new RecoveryCodeSettings(
     {
       runtime: () => Promise.resolve(runtime),
@@ -132,23 +133,31 @@ export async function verifyRecoveryCodeUi(runtime: OpenMlsBindings) {
       },
     },
     () => {
-      throw new Error('Synthetic wallet is already confirmed.');
+      confirmations++;
     },
   );
   settings.setSession(session);
   try {
+    await exerciseLinkedSession({
+      settings,
+      session,
+      confirmations: () => confirmations,
+      signal: lifecycle.signal,
+    });
+    settings.setSession(session);
     settings.mount(host);
     await waitFor(() => host.querySelector<HTMLButtonElement>('button'));
     action(host, 'Set up recovery code');
     await finishPrivacy(lifecycle.signal);
     const setup = settings.afterPrivacy(session, lifecycle.signal);
     const first = await codeDialog('Step 2 of 2 · Save your recovery code');
+    await exerciseRequiredCode(first);
     expect(
       saved.at(0) === undefined,
       'Displaying a code must leave recovery state unchanged.',
     );
     submitCode(first.node);
-    await setup;
+    expect(await setup, 'A saved code must complete the account setup.');
     await waitFor(() => {
       const button = host.querySelector<HTMLButtonElement>('button');
       return button?.textContent === 'Replace recovery code' ? button : null;
@@ -180,6 +189,8 @@ export async function verifyRecoveryCodeUi(runtime: OpenMlsBindings) {
     await waitFor(() => (replacement.node.isConnected ? null : true));
     return {
       privacyThenCode: true,
+      codeCannotBeSkipped: true,
+      linkedDeviceConfirmsWalletFirst: true,
       warningBeforeReplacement: true,
       cancellationKeepsCode: true,
       replacementPreservesKeys: true,
@@ -189,6 +200,57 @@ export async function verifyRecoveryCodeUi(runtime: OpenMlsBindings) {
     settings.setSession(null);
     host.remove();
   }
+}
+
+/** The first code has no way out: neither a button nor closing the window. */
+async function exerciseRequiredCode(first: {
+  node: HTMLDialogElement;
+  code: string;
+}) {
+  const labels = [...first.node.querySelectorAll('button')].map(
+    ({ textContent }) => textContent,
+  );
+  expect(
+    labels.join() === 'Save recovery code',
+    'The required code must not offer another action.',
+  );
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const cancel = new Event('cancel', { cancelable: true });
+    first.node.dispatchEvent(cancel);
+    expect(cancel.defaultPrevented, 'Escape must not skip the required code.');
+    // Browsers and the phone back button may close a window regardless.
+    first.node.close();
+    await waitFor(() => (first.node.open ? true : null));
+  }
+  expect(
+    first.node.querySelector<HTMLInputElement>('input[readonly]')?.value ===
+      first.code,
+    'Returning to the window must keep the code already shown.',
+  );
+}
+
+/** A device linked by QR cannot create the code before it confirms the wallet. */
+async function exerciseLinkedSession(input: {
+  settings: RecoveryCodeSettings;
+  session: AccountSession;
+  confirmations: () => number;
+  signal: AbortSignal;
+}) {
+  const { settings, confirmations, signal } = input;
+  const linked = { ...input.session, walletConfirmed: false };
+  settings.setSession(linked);
+  const setup = settings.afterPrivacy(linked, signal);
+  const notice = await waitFor(() =>
+    document.querySelector<HTMLDialogElement>(
+      'dialog[open][aria-label="Step 2 of 2 · Save your recovery code"]',
+    ),
+  );
+  notice.close();
+  await waitFor(() => (notice.open ? true : null));
+  expect(confirmations() === 0, 'The wallet opened without a request.');
+  action(notice, 'Confirm wallet').click();
+  expect(!(await setup), 'The setup ended without a recovery code.');
+  expect(confirmations() === 1, 'The wallet confirmation did not start.');
 }
 
 async function exerciseWarning(host: HTMLElement) {

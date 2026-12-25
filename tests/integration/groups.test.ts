@@ -39,7 +39,12 @@ import {
 import { readWebConfiguration } from '../../src/server/web-configuration/index.ts';
 import { groupParticipant } from '../fixtures/group-participant.ts';
 import { contactBody } from '../../src/shared/contacts/index.ts';
-import { object, base64, encode } from '../../src/shared/account/index.ts';
+import {
+  AccountError,
+  object,
+  base64,
+  encode,
+} from '../../src/shared/account/index.ts';
 import {
   groupConsentProof,
   groupEventProof,
@@ -801,19 +806,20 @@ await test('persistent governance: atomic creation, invitations, transfer, remov
     id: crypto.randomUUID(),
     text: 'Conteúdo fictício dentro do grupo bloqueado',
   });
-  const published = object(
-    await message(messages, owner, 'group-message-publish', {
+  const publish = (keys: typeof encrypted.keys | null) =>
+    message(messages, owner, 'group-message-publish', {
       packet: encrypted.packet,
-      keys: encrypted.keys,
-    }),
-  );
-  assert.deepEqual(
-    await message(messages, owner, 'group-message-publish', {
-      packet: encrypted.packet,
-      keys: null,
-    }),
-    published,
-  );
+      keys,
+    });
+  const closed = new AccountError(409, 'Synthetic closed format.');
+  db.groupMessages.setProtectedAdmission(() => Promise.reject(closed));
+  await assert.rejects(publish(encrypted.keys), closed);
+  db.groupMessages.setProtectedAdmission(() => Promise.resolve());
+  const published = object(await publish(encrypted.keys));
+  // Closing the format refuses new content, never the retry of an accepted one.
+  db.groupMessages.setProtectedAdmission(() => Promise.reject(closed));
+  assert.deepEqual(await publish(null), published);
+  db.groupMessages.setProtectedAdmission(() => Promise.resolve());
   const page = object(
     await message(messages, member, 'group-message-page', {
       groupId: joined.groupId,

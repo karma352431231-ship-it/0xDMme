@@ -30,6 +30,7 @@ import {
 import {
   archiveConversationText,
   archiveDirectText,
+  readDirectArchive,
 } from '../../src/client/openmls-pilot/archive.ts';
 import {
   archiveSeedSize,
@@ -124,10 +125,14 @@ import { GroupMediaService } from '../../src/server/groups/media.ts';
 import { SocialDmService } from '../../src/server/social-dm/index.ts';
 import { ObjectStore } from '../../src/server/object-store/index.ts';
 import {
+  groupConsentProof,
   groupEventHash,
   groupEventProof,
 } from '../../src/shared/groups/index.ts';
-import type { GroupEvent } from '../../src/shared/groups/index.ts';
+import type {
+  GroupConsent,
+  GroupEvent,
+} from '../../src/shared/groups/index.ts';
 import { ContactService } from '../../src/server/contacts/index.ts';
 import { DeviceService } from '../../src/server/devices/index.ts';
 import { openRecoveryPilot } from '../../src/server/openmls-pilot/index.ts';
@@ -150,6 +155,8 @@ import {
 import type { AttachmentContent } from '../../src/shared/attachments/index.ts';
 import { bytesHash, integer } from '../../src/shared/vault/index.ts';
 import { messageBody, messageProof } from '../../src/shared/messages/index.ts';
+import type { MessagePacket } from '../../src/shared/messages/index.ts';
+import { archiveAccess } from '../../src/shared/openmls-pilot/archive-access.ts';
 import { contactBody } from '../../src/shared/contacts/index.ts';
 import { verifyPilotDeviceBinding } from '../../src/shared/openmls-pilot/device-binding.ts';
 import {
@@ -1135,6 +1142,28 @@ async function withPilotHttp(
   }
 }
 
+/** Created on first use: both accounts need their recovery code before that. */
+function pairGroup(
+  groups: Database['groups'],
+  alice: AuthorizedActor,
+  bob: AuthorizedActor,
+): () => Promise<GroupEvent[]> {
+  const create = async () => {
+    const first = await groupFixtureEvent(alice);
+    const { head } = await groups.commit(alice, { event: first });
+    const added = await groupFixtureEvent(alice, {
+      previous: head,
+      event: first,
+      target: bob.session.accountId,
+      kind: 'add',
+    });
+    await groups.commit(alice, { event: added });
+    return [first, added];
+  };
+  let created: Promise<GroupEvent[]> | undefined;
+  return () => (created ??= create());
+}
+
 async function applicationBrowser(
   origin: string,
   pool: pg.Pool,
@@ -1179,22 +1208,14 @@ async function applicationBrowser(
       endpoint: `https://fcm.googleapis.com/fcm/send/synthetic-${crypto.randomUUID()}`,
       keys: { p256dh: 'A'.repeat(87), auth: 'A'.repeat(22) },
     });
-    const firstGroup = await groupFixtureEvent(alice);
-    const firstHead = (await groups.commit(alice, { event: firstGroup })).head;
-    const addedGroup = await groupFixtureEvent(alice, {
-      previous: firstHead,
-      event: firstGroup,
-      target: bob.session.accountId,
-      kind: 'add',
-    });
-    await groups.commit(alice, { event: addedGroup });
+    const groupEvents = pairGroup(groups, alice, bob);
     const respond = applicationBrowserActions({
       origin,
       alice,
       bob,
       fresh,
       uploads,
-      groupEvents: [firstGroup, addedGroup],
+      groupEvents,
       groupDatabase: database,
       media,
       social,
@@ -1249,38 +1270,30 @@ async function applicationBrowser(
          ORDER BY sequence`,
         [alice.session.accountId, bob.session.accountId],
       );
-      assert.equal(rows.length, 11);
+      // The deleted reply and the cancelled attachment keep no manifest.
       assert.deepEqual(
-        rows.slice(0, 2).map(({ version }) => version),
-        ['2', null],
+        rows.flatMap(({ version }, index) => (version ? [] : [index])),
+        [1, 10],
       );
-      assert.equal(rows.at(-1)?.version, null);
+      assert.equal(rows.length, 15);
+      assert.equal(rows[0]?.version, '2');
       const collected = await pool.query<{ collected: boolean }>(
         `SELECT m.copy='{}'::jsonb AND m.charge=512 AND m.sender_charge=0 AND m.recipient_charge=0 AND NOT EXISTS(SELECT 1 FROM openmls_pilot.protected_grants g WHERE g.message_id=m.id) AS collected FROM openmls_pilot.protected_deliveries m WHERE m.sender=$1 AND m.recipient=$2 AND m.deletion->'payload' ? 'backup'`,
         [bob.session.accountId, alice.session.accountId],
       );
       assert.deepEqual(collected.rows, [{ collected: true }]);
-      assert.ok(
-        rows
-          .slice(2, -1)
-          .every(({ version }) => version === '2' || version === '3'),
-      );
       const directOnce = await pool.query<{ erased: boolean }>(
         "SELECT header IS NULL AND octet_length(ciphertext)=0 AND consumed_at IS NOT NULL AS erased FROM hash_talk.view_once_payloads WHERE scope='private' AND sender=ANY($1::uuid[])",
         [[alice.session.accountId, bob.session.accountId]],
       );
-      assert.equal(directOnce.rows.length, 3);
+      assert.equal(directOnce.rows.length, 4);
       assert.ok(directOnce.rows.every(({ erased }) => erased));
       const handles = await pool.query<{ version: string; encrypted: boolean }>(
         `SELECT body->'protected'->'manifest'->>'version' AS version,body->>'version'='2' AS encrypted FROM hash_talk.social_messages ORDER BY sequence`,
       );
-      assert.deepEqual(handles.rows, [
-        { version: '2', encrypted: true },
-        { version: '3', encrypted: true },
-        { version: '3', encrypted: true },
-        { version: '3', encrypted: true },
-        { version: '3', encrypted: true },
-      ]);
+      assert.equal(handles.rows.length, 7);
+      assert.equal(handles.rows[0]?.version, '2');
+      assert.ok(handles.rows.every(({ encrypted }) => encrypted));
       const socialMedia = await pool.query<{ status: string }>(
         'SELECT status FROM hash_talk.social_media',
       );
@@ -1296,7 +1309,7 @@ async function applicationBrowser(
         pool,
         database.groupMessages,
         bob,
-        addedGroup,
+        (await groupEvents()).at(-1)!,
       );
       await writeFile(
         new URL('application-browser-result.json', scratch),
@@ -1507,7 +1520,7 @@ function applicationBrowserActions({
   bob: AuthorizedActor;
   fresh: Actor;
   uploads: AttachmentService;
-  groupEvents: GroupEvent[];
+  groupEvents: () => Promise<GroupEvent[]>;
   groupDatabase: Pick<
     Database,
     | 'groups'
@@ -1662,13 +1675,13 @@ async function fixtureGroupAction(
     media: GroupMediaService;
     social: SocialDmService;
     status: StatusService;
-    events: GroupEvent[];
+    events: () => Promise<GroupEvent[]>;
     subject: { session: AccountSession; events: AuthorizedActor['event'][] };
   },
   data: Record<string, unknown>,
 ) {
   const { database, media, social, status, events, subject } = context;
-  if (data['action'] === 'group') return events;
+  if (data['action'] === 'group') return events();
   const directory = subject.events.at(-1);
   assert.ok(directory);
   const authority = {
@@ -2463,18 +2476,31 @@ function groupMaterialRequest(
   });
 }
 
-async function readyGroupFixtureDevice(user: AuthorizedActor) {
-  const credential = crypto.getRandomValues(new Uint8Array(32));
-  const seed = crypto.getRandomValues(new Uint8Array(48));
+/** The account's first code, saved the way account setup does. */
+async function saveFirstCode(
+  owner: AuthorizedActor,
+  credential: Uint8Array<ArrayBuffer>,
+): Promise<RecoveryCapsule> {
   const material = createRecoveryMaterial(runtime);
   try {
     const { capsule, request } = await preparedRecoveryCode({
-      owner: user,
+      owner,
       material,
       credential,
       previous: null,
     });
-    await user.client.operate(request);
+    await owner.client.operate(request);
+    return capsule;
+  } finally {
+    eraseRecoveryMaterial(material);
+  }
+}
+
+async function readyGroupFixtureDevice(user: AuthorizedActor) {
+  const credential = crypto.getRandomValues(new Uint8Array(32));
+  const seed = crypto.getRandomValues(new Uint8Array(48));
+  try {
+    const capsule = await saveFirstCode(user, credential);
     const access = await bindArchiveUser(user, seed);
     return {
       credential,
@@ -2490,8 +2516,6 @@ async function readyGroupFixtureDevice(user: AuthorizedActor) {
     credential.fill(0);
     seed.fill(0);
     throw error;
-  } finally {
-    eraseRecoveryMaterial(material);
   }
 }
 
@@ -3533,6 +3557,303 @@ async function exerciseUnreadyStatusAudience(
       archive.credential.fill(0);
       archive.seed.fill(0);
     }
+    for (const user of [owner, member, linked]) user?.device.free();
+  }
+}
+
+/** Every refusal an account without a recovery code meets, and what keeps
+ * working for the people around it. */
+async function exerciseAccountWithoutCode(
+  origin: string,
+  database: Pick<Database, 'groups' | 'messages' | 'statuses'>,
+): Promise<void> {
+  const authorize = async () =>
+    authorizeDirectory(await actor(origin, Wallet.createRandom()));
+  const [owner, member, outsider, another] = await Promise.all([
+    authorize(),
+    authorize(),
+    authorize(),
+    authorize(),
+  ]);
+  const archives = [
+    await readyGroupFixtureDevice(owner),
+    await readyGroupFixtureDevice(member),
+  ];
+  try {
+    for (const user of [member, outsider]) {
+      await changeContact(user, 'configure', {
+        mode: 'wallet',
+        inviteHash: null,
+      });
+      await requestConsent(owner, user);
+      await acceptConsent(owner, user);
+    }
+    await changeContact(another, 'configure', {
+      mode: 'wallet',
+      inviteHash: null,
+    });
+    await requestConsent(outsider, another);
+    await acceptConsent(outsider, another);
+    // The earlier format stays closed even between accounts without a code.
+    await assert.rejects(
+      database.messages.admit(
+        outsider,
+        {
+          id: crypto.randomUUID(),
+          sender: outsider.session.accountId,
+          recipient: another.session.accountId,
+          deviceId: outsider.session.deviceId,
+          senderDirectory: outsider.directory,
+        } as MessagePacket,
+        await digest('synthetic earlier message'),
+      ),
+      { status: 409, message: 'Protected private messaging is required.' },
+    );
+    const missing = {
+      status: 409,
+      message: 'This person still needs to save their recovery code.',
+    };
+    await assert.rejects(
+      database.groups.commit(outsider, {
+        event: await groupFixtureEvent(outsider),
+      }),
+      { status: 409, message: 'Save your recovery code before messaging.' },
+    );
+    const event = await groupFixtureEvent(owner);
+    const { head } = await database.groups.commit(owner, { event });
+    const add = (target: AuthorizedActor) =>
+      groupFixtureEvent(owner, {
+        previous: head,
+        event,
+        target: target.session.accountId,
+        kind: 'add',
+      });
+    await assert.rejects(
+      add(outsider).then((change) =>
+        database.groups.commit(owner, { event: change }),
+      ),
+      missing,
+    );
+    const invitation: GroupConsent = {
+      version: 1,
+      id: crypto.randomUUID(),
+      kind: 'invite',
+      groupId: event.groupId,
+      head,
+      actor: owner.session.accountId,
+      deviceId: owner.session.deviceId,
+      directory: owner.directory,
+      authorityRevision: owner.event.revision,
+      target: outsider.session.accountId,
+      targetDirectory: outsider.directory,
+      targetRevision: outsider.event.revision,
+      signature: '',
+    };
+    invitation.signature = await sign(
+      owner.identity.signing,
+      groupConsentProof(invitation),
+    );
+    await assert.rejects(database.groups.propose(owner, invitation), missing);
+    await database.groups.commit(owner, { event: await add(member) });
+    // The message waits for the code and leaves when the account announces it.
+    await assert.rejects(
+      owner.client.operate({
+        operation: 'archive-material',
+        peer: outsider.session.accountId,
+        directory: owner.directory,
+      }),
+      {
+        status: 409,
+        message: 'Protected account archive access is incomplete.',
+      },
+    );
+    const id = crypto.randomUUID();
+    await database.statuses.begin(owner, id);
+    assert.deepEqual(
+      await database.statuses.contactsPage(owner, { id, after: null }),
+      { accounts: [member.session.accountId], next: null },
+      'A story must reach the contacts who already have a code.',
+    );
+  } finally {
+    for (const archive of archives) {
+      archive.credential.fill(0);
+      archive.seed.fill(0);
+    }
+    for (const user of [owner, member, outsider, another]) user.device.free();
+  }
+}
+
+/** Reads the member's copy with the key the recovery code opens. */
+async function openWithAccountKey(input: {
+  archive: Awaited<ReturnType<typeof readyGroupFixtureDevice>>;
+  publication: ProtectedPublication;
+  sender: AuthorizedActor;
+  accountId: string;
+}): Promise<string> {
+  const { archive, publication, sender, accountId } = input;
+  const { scope } = publication.manifest;
+  let opened = '';
+  await withOpenedRecovery(
+    { runtime, capsule: archive.capsule, credential: archive.credential },
+    async ({ seed }) => {
+      opened = await readDirectArchive({
+        runtime,
+        seed,
+        senderKey: sender.participant.signingKey,
+        expected: scope,
+        accountId,
+        record: decodePilotArchive(scope, publication.archive),
+      });
+    },
+  );
+  return opened;
+}
+
+async function protectedThreadEntry(
+  reader: AuthorizedActor,
+  peer: AuthorizedActor,
+  id: string,
+) {
+  const page = object(
+    await reader.client.operate({
+      operation: 'protected-thread',
+      directory: reader.directory,
+      peer: peer.session.accountId,
+      before: null,
+    }),
+  );
+  assert.ok(Array.isArray(page['items']));
+  const entry = page['items']
+    .map(object)
+    .find((item) => object(object(item['manifest'])['scope'])['id'] === id);
+  assert.ok(entry, 'The protected conversation omitted a message.');
+  return entry;
+}
+
+/** A new device never holds back a private conversation or the account's own
+ * backup; it opens what it missed with the recovery code. */
+async function exercisePendingDirectDevice(origin: string): Promise<void> {
+  const authorize = async () =>
+    authorizeDirectory(await actor(origin, Wallet.createRandom()));
+  const [owner, member] = await Promise.all([authorize(), authorize()]);
+  const ownerArchive = await readyGroupFixtureDevice(owner);
+  const memberArchive = await readyGroupFixtureDevice(member);
+  const seed = crypto.getRandomValues(new Uint8Array(48));
+  let linked: AuthorizedActor | undefined;
+  try {
+    await changeContact(member, 'configure', {
+      mode: 'wallet',
+      inviteHash: null,
+    });
+    await requestConsent(owner, member);
+    await acceptConsent(owner, member);
+    linked = await linkDirectory(origin, member);
+    const { deviceId, accountId } = linked.session;
+    const current = {
+      ...member,
+      event: linked.event,
+      directory: linked.directory,
+    };
+    const archiveKeys = {
+      sender: ownerArchive.capsule.reference.archiveKey,
+      recipient: memberArchive.capsule.reference.archiveKey,
+    };
+    const pair = { alice: owner, bob: current, archiveKeys };
+    const covers = ({ manifest }: ProtectedPublication) =>
+      manifest.grants.some((grant) => grant.deviceId === deviceId);
+
+    const { publication: waiting } = await prepareProtectedSend(pair);
+    assert.equal(covers(waiting), false);
+    await owner.client.operate(publishRequest(waiting));
+    await openProtectedCopy({
+      user: current,
+      seed: memberArchive.seed,
+      publication: waiting,
+      sender: owner,
+    });
+    // The member's own pending device does not stop the member from answering.
+    const { publication: answer } = await prepareProtectedSend({
+      alice: current,
+      bob: owner,
+      archiveKeys: {
+        sender: archiveKeys.recipient,
+        recipient: archiveKeys.sender,
+      },
+    });
+    await current.client.operate(publishRequest(answer));
+    const backup = object(
+      await current.client.operate({
+        operation: 'backup-material',
+        directory: current.directory,
+      }),
+    );
+    assert.ok(Array.isArray(backup['accesses']));
+    assert.deepEqual(
+      backup['accesses'].map((access) => archiveAccess(access).body.deviceId),
+      [member.session.deviceId],
+      'The backup must be sealed for the ready device and the account key.',
+    );
+
+    const { publication: missed } = await prepareProtectedSend(pair);
+    await owner.client.operate(publishRequest(missed));
+    const { publication: outdated } = await prepareProtectedSend(pair);
+    await bindArchiveUser(linked, seed);
+    await assert.rejects(owner.client.operate(publishRequest(outdated)), {
+      status: 409,
+    });
+    const { publication: next } = await prepareProtectedSend(pair);
+    assert.ok(covers(next), 'A ready device must receive its own copy.');
+
+    const { id } = missed.manifest.scope;
+    const entry = await protectedThreadEntry(linked, owner, id);
+    assert.equal(entry['envelope'], null);
+    assert.equal(
+      await openWithAccountKey({
+        archive: memberArchive,
+        publication: missed,
+        sender: owner,
+        accountId,
+      }),
+      protectedText,
+    );
+    assert.equal(
+      (await protectedThreadEntry(owner, current, id))['recipient_received'],
+      false,
+    );
+    const receipt = {
+      operation: 'acknowledge-protected',
+      directory: linked.directory,
+      id,
+    };
+    await assert.rejects(
+      linked.client.operate({
+        ...receipt,
+        hash: await digest('mismatched copy'),
+      }),
+      { status: 409 },
+    );
+    assert.deepEqual(
+      await linked.client.operate({
+        ...receipt,
+        hash: await protectedDeliveryHash(missed.manifest),
+      }),
+      { status: 'received' },
+    );
+    assert.equal(
+      (await protectedThreadEntry(owner, current, id))['recipient_received'],
+      true,
+      'A message opened with the recovery code was delivered.',
+    );
+    // What the account already received stays readable after a block.
+    await setBlocked(owner, current, true);
+    const kept = await protectedThreadEntry(linked, owner, id);
+    assert.equal(kept['received'], true);
+  } finally {
+    for (const archive of [ownerArchive, memberArchive]) {
+      archive.credential.fill(0);
+      archive.seed.fill(0);
+    }
+    seed.fill(0);
     for (const user of [owner, member, linked]) user?.device.free();
   }
 }
@@ -4853,8 +5174,8 @@ async function exerciseProtectedDelivery(
   const credential = crypto.getRandomValues(new Uint8Array(32));
   let offline: AuthorizedActor | undefined;
   try {
-    const senderCapsule = await provision(store, alice, senderCredential);
-    const capsule = await provision(store, bob, credential);
+    const senderCapsule = await saveFirstCode(alice, senderCredential);
+    const capsule = await saveFirstCode(bob, credential);
     await bindArchiveUser(alice, senderSeed);
     const firstAccess = await bindArchiveUser(bob, recipientSeed);
     offline = await linkDirectory(origin, bob);
@@ -5137,10 +5458,9 @@ async function rejectSupersededAttempt(input: {
 
 async function exerciseProtectedMediaTransport(input: {
   origin: string;
-  store: PilotStore;
   uploads: AttachmentService;
 }): Promise<void> {
-  const { origin, store, uploads } = input;
+  const { origin, uploads } = input;
   const authorized = async () =>
     authorizeDirectory(await actor(origin, Wallet.createRandom()));
   const [alice, bob, other] = await Promise.all([
@@ -5153,8 +5473,8 @@ async function exerciseProtectedMediaTransport(input: {
   const credential = crypto.getRandomValues(new Uint8Array(32));
   const recipientCredential = crypto.getRandomValues(new Uint8Array(32));
   try {
-    const senderCapsule = await provision(store, alice, credential);
-    const recipientCapsule = await provision(store, bob, recipientCredential);
+    const senderCapsule = await saveFirstCode(alice, credential);
+    const recipientCapsule = await saveFirstCode(bob, recipientCredential);
     await bindArchiveUser(alice, senderSeed);
     await bindArchiveUser(bob, recipientSeed);
     await changeContact(bob, 'configure', { mode: 'wallet', inviteHash: null });
@@ -5454,7 +5774,7 @@ async function runHttpRegression(): Promise<void> {
       'Authenticated OpenMLS HTTP send and fresh-device recovery passed.\n',
     );
     await withPilotHttp(services, (origin) =>
-      exerciseProtectedMediaTransport({ origin, store, uploads }),
+      exerciseProtectedMediaTransport({ origin, uploads }),
     );
     process.stdout.write(
       'Protected media admission, download authorization, retries and bilateral removal passed over HTTP.\n',
@@ -5473,6 +5793,10 @@ async function runHttpRegression(): Promise<void> {
     await withPilotHttp(services, (origin) =>
       exerciseUnreadyStatusAudience(origin, database.statuses),
     );
+    await withPilotHttp(services, (origin) =>
+      exerciseAccountWithoutCode(origin, database),
+    );
+    await withPilotHttp(services, exercisePendingDirectDevice);
     await withPilotHttp(services, (origin) =>
       exerciseSignedGroupMembership(origin, database.groups),
     );

@@ -1,6 +1,5 @@
 import { verifiedOnceLink } from './ephemeral-link-history.ts';
 import type { VaultAuthority } from '../vault-authority/index.ts';
-import { verifiedReadyAccesses } from './archive-authority.ts';
 import { wrapRecipientGrants, withOnceGrant } from './recipient-grants.ts';
 import { recipientGrantBundle } from '../../shared/openmls-pilot/recipient-grants.ts';
 import type { RecipientGrantBundle } from '../../shared/openmls-pilot/recipient-grants.ts';
@@ -80,7 +79,6 @@ async function prepareOnce(
             context: (recipient) => groupOnceGrantContext(scope, recipient),
             participant,
             raw,
-            accesses: verifiedReadyAccesses,
           }),
         );
       return bundles;

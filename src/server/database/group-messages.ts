@@ -66,6 +66,11 @@ export class GroupMessageStore {
   private readonly devices: DeviceStore;
   private readonly capacity: ContentCapacity;
   private readonly media: GroupMediaStore;
+  /** Lets a protected format close this one; accepted retries still answer. */
+  private protectedAdmission: () => Promise<void> = () => Promise.resolve();
+  setProtectedAdmission(admission: () => Promise<void>): void {
+    this.protectedAdmission = admission;
+  }
   constructor(
     contacts: ContactStore,
     groups: GroupStore,
@@ -99,6 +104,7 @@ export class GroupMessageStore {
       async (client, state) => {
         const accepted = await this.accepted(client, { packet, hash, state });
         if (accepted) return { status: 'accepted', hash };
+        await this.protectedAdmission();
         await this.validatePacket(client, authority, { packet, state });
         await assertGroupEdit(client, packet, state);
         const bundle = await this.bundle(client, {

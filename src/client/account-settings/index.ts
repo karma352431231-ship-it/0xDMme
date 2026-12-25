@@ -27,7 +27,11 @@ import { LanguageRecord } from '../language-record/index.ts';
 export interface SettingsPorts {
   recoveryCode?: {
     setSession(session: AccountSession | null): void;
-    afterPrivacy(session: AccountSession, signal: AbortSignal): Promise<void>;
+    /** Asks for the account's code when it is missing; false while it still is. */
+    afterPrivacy(
+      session: AccountSession,
+      signal: AbortSignal,
+    ): Promise<boolean>;
   };
   language?: {
     set: (value: AppLanguage) => Promise<void>;
@@ -121,20 +125,26 @@ export class AccountSettingsController {
     });
   }
   setSession(session: AccountSession | null): void {
-    if (session?.accountId !== this.session?.accountId) {
-      this.generation++;
-      this.context.abort();
-      this.context = new AbortController();
-      this.state = 'idle';
-      this.attempts = 0;
-      this.saved = null;
-      this.savedLanguage = null;
-      this.languageReady = false;
-      this.pending = [];
-    }
+    const previous = this.session;
+    const sameAccount = session?.accountId === previous?.accountId;
+    if (!sameAccount) this.reset();
     this.session = session;
     this.ports.recoveryCode?.setSession(session);
     this.ports.push.setSession(session);
+    // A setup step that waited for the wallet continues without a reload.
+    if (sameAccount && session?.walletConfirmed && !previous?.walletConfirmed)
+      this.ready();
+  }
+  private reset(): void {
+    this.generation++;
+    this.context.abort();
+    this.context = new AbortController();
+    this.state = 'idle';
+    this.attempts = 0;
+    this.saved = null;
+    this.savedLanguage = null;
+    this.languageReady = false;
+    this.pending = [];
   }
   /** Called whenever the account and device are ready; starts once per account. */
   ready(): void {
@@ -165,14 +175,24 @@ export class AccountSettingsController {
       if (generation !== this.generation) return;
       await this.initializeChoices(session, generation, value);
       this.guard(generation);
-      await this.ports.recoveryCode?.afterPrivacy(session, this.context.signal);
-      if (generation === this.generation) this.state = 'done';
+      const complete = await this.codeSaved(session);
+      if (generation === this.generation) this.finish(complete);
     } catch (error: unknown) {
       if (generation !== this.generation) return;
       this.state = 'idle';
       if (this.attempts >= loadAttempts)
         showToast(failure(t('Configurações da conta'), error));
     }
+  }
+  private finish(complete: boolean): void {
+    this.state = complete ? 'done' : 'idle';
+    // Leaving a required step is not a failure, so it never uses up attempts.
+    if (!complete) this.attempts = 0;
+  }
+  private codeSaved(session: AccountSession): Promise<boolean> {
+    const { recoveryCode } = this.ports;
+    if (!recoveryCode) return Promise.resolve(true);
+    return recoveryCode.afterPrivacy(session, this.context.signal);
   }
   private async initializeChoices(
     session: AccountSession,

@@ -184,9 +184,23 @@ export class StatusStore {
     a: ContactAuthority,
     input: { id: string; after: string | null },
   ): Promise<unknown> {
-    return this.withDraft(a, input.id, async (client, row) =>
-      this.contacts.publicationContacts(client, row.author, input.after),
-    );
+    return this.withDraft(a, input.id, async (client, row) => {
+      const page = await this.contacts.publicationContacts(
+        client,
+        row.author,
+        input.after,
+      );
+      if (!this.protectedStatus) return page;
+      // One contact who cannot receive it yet must not stop the whole story.
+      const reachable = await this.protectedStatus.reachable(
+        client,
+        page.accounts,
+      );
+      return {
+        ...page,
+        accounts: page.accounts.filter((id) => reachable.has(id)),
+      };
+    });
   }
   async recipientDirectory(
     a: ContactAuthority,

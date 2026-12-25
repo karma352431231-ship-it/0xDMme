@@ -100,7 +100,7 @@ async function listPage(
     envelope: string | null;
     link_proof: unknown;
   }>(
-    `SELECT m.id,m.hash,m.sequence::text,CASE WHEN m.sender=$1 THEN m.recipient ELSE m.sender END AS peer,m.sender=$1 AS own,EXISTS(SELECT 1 FROM openmls_pilot.protected_grants g WHERE g.message_id=m.id AND g.account_id=$1 AND g.received) AS received,m.copy->'manifest' AS manifest,m.copy->'archive' AS archive,source.envelope,source.link_proof FROM openmls_pilot.protected_deliveries m LEFT JOIN openmls_pilot.protected_grants source ON source.message_id=m.id AND source.account_id=$1 AND source.device_id=$2 WHERE (m.sender=$1 OR m.recipient=$1) AND m.sequence>$3 AND m.deletion IS NULL AND NOT EXISTS(SELECT 1 FROM hash_talk.personal_removals r WHERE account_id=$1 AND kind='message' AND (r.id=m.id OR r.id::text=m.copy->'manifest'->'relation'->>'id')) AND NOT EXISTS(SELECT 1 FROM openmls_pilot.protected_grants g WHERE g.message_id=m.id AND g.account_id=$1 AND g.device_id=$4) ORDER BY m.sequence LIMIT 16`,
+    `SELECT m.id,m.hash,m.sequence::text,CASE WHEN m.sender=$1 THEN m.recipient ELSE m.sender END AS peer,m.sender=$1 AS own,m.recipient_received AS received,m.copy->'manifest' AS manifest,m.copy->'archive' AS archive,source.envelope,source.link_proof FROM openmls_pilot.protected_deliveries m LEFT JOIN openmls_pilot.protected_grants source ON source.message_id=m.id AND source.account_id=$1 AND source.device_id=$2 WHERE (m.sender=$1 OR m.recipient=$1) AND m.sequence>$3 AND m.deletion IS NULL AND NOT EXISTS(SELECT 1 FROM hash_talk.personal_removals r WHERE account_id=$1 AND kind='message' AND (r.id=m.id OR r.id::text=m.copy->'manifest'->'relation'->>'id')) AND NOT EXISTS(SELECT 1 FROM openmls_pilot.protected_grants g WHERE g.message_id=m.id AND g.account_id=$1 AND g.device_id=$4) ORDER BY m.sequence LIMIT 16`,
     [session.accountId, session.deviceId, input.after, input.device],
   );
   const peers = [...new Set(rows.map(({ peer }) => peer))];
@@ -163,7 +163,7 @@ async function writeGrant(
     recipient: string;
     received: boolean;
   }>(
-    `SELECT m.hash,m.sender,m.recipient,EXISTS(SELECT 1 FROM openmls_pilot.protected_grants g WHERE g.message_id=m.id AND g.account_id=$2 AND g.received) AS received FROM openmls_pilot.protected_deliveries m WHERE m.id=$1 AND (sender=$2 OR recipient=$2) AND deletion IS NULL AND NOT EXISTS(SELECT 1 FROM hash_talk.personal_removals r WHERE account_id=$2 AND kind='message' AND (r.id=m.id OR r.id::text=m.copy->'manifest'->'relation'->>'id')) FOR UPDATE`,
+    `SELECT m.hash,m.sender,m.recipient,m.recipient_received AS received FROM openmls_pilot.protected_deliveries m WHERE m.id=$1 AND (sender=$2 OR recipient=$2) AND deletion IS NULL AND NOT EXISTS(SELECT 1 FROM hash_talk.personal_removals r WHERE account_id=$2 AND kind='message' AND (r.id=m.id OR r.id::text=m.copy->'manifest'->'relation'->>'id')) FOR UPDATE`,
     [body.message, session.accountId],
   );
   const row = rows[0];

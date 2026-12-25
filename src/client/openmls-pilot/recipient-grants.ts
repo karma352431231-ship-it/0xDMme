@@ -7,11 +7,13 @@ import type { RecipientGrantBundle } from '../../shared/openmls-pilot/recipient-
 import type { ArchiveDevice } from '../../shared/openmls-pilot/archive-access.ts';
 import type { Bytes, OpenMlsBindings } from './bindings.ts';
 import type { ArchiveParticipant } from './archive-authority.ts';
-import { verifiedArchiveAccesses } from './archive-authority.ts';
+import { verifiedReadyAccesses } from './archive-authority.ts';
 import { withArchiveSeed } from './archive-key-store.ts';
 import { storedRecoveryMaterial } from './recovery-material-store.ts';
 import { eraseRecoveryMaterial } from './recovery.ts';
 
+/** One envelope for the account key and one for each device that has its own.
+ * A device still waiting opens the content with the account key later. */
 export async function wrapRecipientGrants(input: {
   runtime: OpenMlsBindings;
   context: (
@@ -19,14 +21,10 @@ export async function wrapRecipientGrants(input: {
   ) => Bytes;
   participant: ArchiveParticipant;
   raw: Bytes;
-  /** Groups and stories pass the check that leaves out devices without a key
-   * yet, so one person's new device does not stop everyone else. */
-  accesses?: typeof verifiedArchiveAccesses;
 }): Promise<RecipientGrantBundle> {
   const { runtime, context, participant, raw } = input;
-  const accesses = input.accesses ?? verifiedArchiveAccesses;
   const accountId = participant.directory.accountId;
-  const materials = await accesses(runtime, participant);
+  const materials = await verifiedReadyAccesses(runtime, participant);
   const destinations = [
     {
       device: { accountId, deviceId: null },
