@@ -10,7 +10,7 @@ import deploy_remote as base
 import deploy_public_stickers as stickers
 
 BEFORE = '00c09658832b6783c6154c8db631e61e300c3f1d'
-REVIEWED = '0000000000000000000000000000000000000000'
+REVIEWED = '87601509a8508d5631d93549af5e587ee57e2579'
 previous = stickers.previous
 # State after 115; 116 and 117 only loosen checks of tables that already exist.
 TABLES = stickers.TABLES + stickers.NEW_TABLES
