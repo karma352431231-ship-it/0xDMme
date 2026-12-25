@@ -24,8 +24,10 @@ import { bindPilotArchive } from './protected-delivery.ts';
 
 export interface ConversationPort {
   runtime(): Promise<OpenMlsBindings>;
+  /** Requests are signed with the session only, so a signer outside the
+   * account turn can make the ones that open nothing. */
   request(
-    authority: VaultAuthority,
+    authority: Pick<VaultAuthority, 'session'>,
     payload: Record<string, unknown>,
     signal: AbortSignal,
   ): Promise<unknown>;

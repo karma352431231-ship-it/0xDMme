@@ -128,6 +128,12 @@ function readProtectedOperation(
         { session, directory: fingerprint(data['directory']) },
         listedPeers(data['peers']),
       );
+    case 'protected-kept':
+      keys(data, ['operation', 'directory', 'rows']);
+      return delivery.present(
+        { session, directory: fingerprint(data['directory']) },
+        keptRows(data['rows']),
+      );
     case 'protected-receipt':
       keys(data, ['operation', 'directory', 'peer', 'id']);
       return delivery.receipt(
@@ -187,6 +193,13 @@ function routeProtectedMedia(
 /** Rows one device kept from the latest page: at most a page with its edits. */
 function knownRows(value: unknown): string[] {
   if (!Array.isArray(value) || !value.length || value.length > 16 * 6)
+    throw new AccountError(400, 'Invalid protected page rows.');
+  return [...new Set(value.map(uuid))];
+}
+
+/** Rows kept from the latest pages of a few conversations, checked at once. */
+function keptRows(value: unknown): string[] {
+  if (!Array.isArray(value) || !value.length || value.length > 8 * 16 * 6)
     throw new AccountError(400, 'Invalid protected page rows.');
   return [...new Set(value.map(uuid))];
 }

@@ -126,3 +126,50 @@ await test('a conversation selected before it is on screen is read as soon as it
   await turn();
   assert.equal(reads, 1);
 });
+
+await test('a checked kept page shows at once and the full read replaces it', async (t) => {
+  let finish: (page: {
+    items: ProtectedTextView[];
+    next: null;
+  }) => void = () => {};
+  const history = new ProtectedHistory({
+    read: () => new Promise((resolve) => (finish = resolve)),
+    instant: () => Promise.resolve([{ ...item, id: 'kept-row' }]),
+    available: () => true,
+    changed() {},
+    failed: (error) => assert.fail(String(error)),
+  });
+  t.after(() => history.close());
+  history.open(peer);
+  await turn();
+  assert.deepEqual(
+    history.combine([], peer)?.map(({ id }) => id),
+    ['kept-row'],
+  );
+  finish({ items: [item], next: null });
+  await turn();
+  assert.deepEqual(
+    history.combine([], peer)?.map(({ id }) => id),
+    [item.id],
+  );
+});
+
+await test('a kept page arriving after the full read never replaces it', async (t) => {
+  let late: (items: ProtectedTextView[]) => void = () => {};
+  const history = new ProtectedHistory({
+    read: () => Promise.resolve({ items: [item], next: null }),
+    instant: () => new Promise((resolve) => (late = resolve)),
+    available: () => true,
+    changed() {},
+    failed: (error) => assert.fail(String(error)),
+  });
+  t.after(() => history.close());
+  history.open(peer);
+  await turn();
+  late([{ ...item, id: 'stale-row' }]);
+  await turn();
+  assert.deepEqual(
+    history.combine([], peer)?.map(({ id }) => id),
+    [item.id],
+  );
+});

@@ -127,6 +127,7 @@ import { refusalReason, RefusedSends } from './refused-sends.ts';
 import { RecoveryNotice } from './recovery-notice.ts';
 import { ProtectedHistory } from './protected-history.ts';
 import { accountProtectedPreviews } from './protected-previews.ts';
+import { accountProtectedInstant } from './protected-instant.ts';
 import { ProtectedMedia } from './protected-media.ts';
 import { removeProtectedMessages } from './protected-removal.ts';
 export function startMessages(
@@ -196,6 +197,8 @@ export function startMessages(
     ? new ProtectedHistory({
         read: (peer, before, signal) =>
           controller.openProtectedHistory(peer, before, signal),
+        instant: (peer) =>
+          protectedInstant?.page(peer) ?? Promise.resolve(null),
         available: () =>
           networkAvailable() &&
           conversationVisible('[data-direct-conversation]'),
@@ -211,6 +214,11 @@ export function startMessages(
         failed: reportTextSaveError,
       })
     : undefined;
+  const protectedInstant = accountProtectedInstant({
+    access,
+    pilot: options.protectedText,
+    kept: (peers) => controller.keptProtectedPages(peers),
+  });
   const protectedPreviews = accountProtectedPreviews({
     access,
     pilot: options.protectedText,
@@ -355,6 +363,7 @@ export function startMessages(
   });
   const previews = new ConversationPreviewLoader({
     load: async (peers) => {
+      protectedInstant?.prepare(peers);
       const ordinary = await controller.directoryPreviews(peers);
       return protectedPreviews?.merge(peers, ordinary) ?? ordinary;
     },
@@ -2114,6 +2123,7 @@ export function startMessages(
     synchronization.cancelOpening();
     if (reason !== 'directory') previews.clear();
     if (reason === 'invalidate') protectedPreviews?.clear();
+    protectedInstant?.clear();
     renderContacts();
     stopPreload();
     menu.close();
@@ -2459,6 +2469,7 @@ export function startMessages(
       continuity.reset();
       previews.clear();
       protectedPreviews?.clear();
+      protectedInstant?.clear();
       historyUi.clear();
       externalAbort.abort();
       externalAbort = new AbortController();

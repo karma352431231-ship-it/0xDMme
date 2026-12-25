@@ -5167,6 +5167,20 @@ async function assertProtectedThread({
       { id, sequence, known: true, recipient_received: false },
     ]);
   } else assert.deepEqual(kept, page['items']);
+  // The early check names the kept rows the account still shows: the own row,
+  // but not an incoming row before its acknowledgement, nor an unknown id.
+  assert.deepEqual(
+    await presentRows(reader, [id, crypto.randomUUID()]),
+    senderAccount === reader.session.accountId ? [id] : [],
+  );
+  await assert.rejects(
+    reader.client.operate({
+      operation: 'protected-kept',
+      directory: reader.directory,
+      rows: [],
+    }),
+    { status: 400 },
+  );
   await assert.rejects(
     reader.client.operate({
       operation: 'protected-thread',
@@ -5183,6 +5197,21 @@ async function assertProtectedThread({
   assert.equal(entry['signature'], publication.signature);
   assert.equal(typeof entry['envelope'], 'string');
   assert.equal(entry['received'], false);
+}
+
+/** Which of these kept rows the account still shows. */
+async function presentRows(
+  reader: AuthorizedActor,
+  rows: readonly string[],
+): Promise<unknown> {
+  const { present } = object(
+    await reader.client.operate({
+      operation: 'protected-kept',
+      directory: reader.directory,
+      rows,
+    }),
+  );
+  return present;
 }
 
 /** The latest page, with the rows a device already kept named as known. */
@@ -5699,6 +5728,7 @@ async function verifyProtectedMediaRemoval({
     'sequence',
   ]);
   assert.equal(object(kept)['id'], message);
+  assert.deepEqual(await presentRows(alice, [message]), [message]);
   assert.deepEqual(await remove(alice), { status: 'saved' });
   assert.equal(
     (await threadRows(alice, bob, [message])).some(
@@ -5706,6 +5736,7 @@ async function verifyProtectedMediaRemoval({
     ),
     false,
   );
+  assert.deepEqual(await presentRows(alice, [message]), []);
   assert.deepEqual(await remove(alice), { status: 'saved' });
   await assert.rejects(
     alice.client.operate({ operation: 'protected-history', id: message }),

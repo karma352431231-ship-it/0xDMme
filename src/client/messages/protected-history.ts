@@ -8,6 +8,9 @@ interface ProtectedHistoryPort {
     before: string | null,
     signal: AbortSignal,
   ): Promise<{ items: ProtectedTextView[]; next: string | null }>;
+  /** Kept rows checked against the server moments ago, shown until the full
+   * read of the conversation arrives. */
+  instant?(peer: string): Promise<readonly ProtectedTextView[] | null>;
   available(): boolean;
   changed(): void;
   failed(error: unknown): void;
@@ -75,7 +78,32 @@ export class ProtectedHistory {
       removing: new Set(),
     };
     this.thread = thread;
+    this.showInstant(thread);
     this.poll(thread);
+  }
+
+  /** The checked kept page stands in only until the first full read lands. */
+  private showInstant(thread: OpenThread): void {
+    const instant = this.port.instant?.(thread.peer);
+    if (!instant) return;
+    void instant
+      .then((items) => {
+        if (
+          !items?.length ||
+          this.thread !== thread ||
+          thread.lifecycle.signal.aborted ||
+          thread.loaded ||
+          thread.latest.size
+        )
+          return;
+        thread.latest = new Map(
+          items.map((item) => [item.id, protectedMessageView(item)]),
+        );
+        this.port.changed();
+      })
+      .catch(() => {
+        // The full read follows and reports a lasting failure.
+      });
   }
 
   close(): void {
@@ -219,7 +247,10 @@ export class ProtectedHistory {
     if (thread.lifecycle.signal.aborted) return;
     void this.read(thread, false)
       .catch((error: unknown) => {
-        if (thread.latest.size === 0 && !thread.lifecycle.signal.aborted)
+        if (
+          (!thread.loaded || thread.latest.size === 0) &&
+          !thread.lifecycle.signal.aborted
+        )
           this.port.failed(error);
       })
       .finally(() => {

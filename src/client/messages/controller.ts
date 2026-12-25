@@ -5,6 +5,7 @@ import type { KeptProtectedPage } from './protected-reopen.ts';
 import type {
   PilotConversations,
   ProtectedPage,
+  ProtectedTextView,
 } from '../openmls-pilot/index.ts';
 import { readPrivateGalleryMedia } from './gallery-media.ts';
 import { historyWait, timedLoad } from '../chat-sync-diagnostics/index.ts';
@@ -101,7 +102,7 @@ import type {
   VaultAuthority,
   VaultWorkOptions,
 } from '../vault-authority/index.ts';
-import { withSigner } from '../vault-authority/index.ts';
+import { withDraftVault, withSigner } from '../vault-authority/index.ts';
 import type { VaultSync } from '../vault-sync/index.ts';
 import {
   createRecoveryKey,
@@ -177,6 +178,8 @@ function markReceived(
 type ProtectedSelection = string | { profileOnly: true } | { latest: true };
 
 /** Authority serializes SDK/IDB mutations across tabs; views are published only after the final server check. */
+const recentPinsFor = 30_000;
+
 export class Messages {
   private readonly access: VaultAccess;
   private readonly sync: VaultSync;
@@ -186,6 +189,8 @@ export class Messages {
   private readonly identities: PeerIdentity;
   private initializedDirectory = '';
   private pinsGeneration = -1;
+  /** When the pins of the current generation were last synchronized. */
+  private pinsAt = 0;
   private startupIdentities: IdentityPreparation | undefined;
   transportPending = false;
   private readonly receiver = new MessageSyncReceiver();
@@ -314,7 +319,7 @@ export class Messages {
     const pilot = this.protectedText;
     if (!pilot) return { items: [], next: null };
     const generation = this.generation;
-    await this.loadPins(work);
+    await this.recentPins(work);
     const history = await this.access.withVault(
       false,
       async (authority) => {
@@ -373,6 +378,29 @@ export class Messages {
     return this.access.withVault(false, async (authority) => {
       this.guard(generation);
       return this.protectedCopies.load(authority, peer);
+    });
+  }
+  /** The kept pages of these conversations, read from this device only: no
+   * account turn and no network, so a conversation can open from them while
+   * the rest of the app is still starting. */
+  async keptProtectedPages(
+    peers: readonly string[],
+  ): Promise<Map<string, readonly ProtectedTextView[]>> {
+    const session = this.session;
+    const generation = this.generation;
+    if (!this.protectedText || !session) return new Map();
+    const locator = {
+      accountId: session.accountId,
+      deviceId: session.deviceId,
+    };
+    return withDraftVault(this.access, locator, async (authority) => {
+      this.guard(generation);
+      const pages = new Map<string, readonly ProtectedTextView[]>();
+      for (const peer of peers) {
+        const page = await this.protectedCopies.load(authority, peer);
+        if (page?.items.length) pages.set(peer, page.items);
+      }
+      return pages;
     });
   }
   async refreshProtectedProfile(peer: string): Promise<void> {
@@ -710,6 +738,19 @@ export class Messages {
     await this.identities.load(options);
     this.guard(generation);
     this.pinsGeneration = generation;
+    this.pinsAt = Date.now();
+  }
+  /** Protected reads repeat every few seconds while a conversation is open;
+   * pins synchronized moments ago are used again instead of re-reading the
+   * vault each time. A pin changed meanwhile elsewhere can only make a read
+   * refuse until the next synchronization, never accept more. */
+  private async recentPins(options: VaultWorkOptions): Promise<void> {
+    if (
+      this.pinsGeneration === this.generation &&
+      Date.now() - this.pinsAt < recentPinsFor
+    )
+      return;
+    await this.loadPins(options);
   }
   /** Startup refreshes the vault first so the contact list can render from its
    * verified heads; identity pins are opened afterwards from that same state,
@@ -726,6 +767,7 @@ export class Messages {
     await this.identities.loadCurrent(options);
     this.guard(generation);
     this.pinsGeneration = generation;
+    this.pinsAt = Date.now();
     this.startupIdentities?.dispose();
     this.startupIdentities = this.identities.prepareRead();
   }

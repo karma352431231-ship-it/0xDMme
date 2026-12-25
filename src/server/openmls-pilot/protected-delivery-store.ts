@@ -41,6 +41,7 @@ import {
 import type { PilotDeviceBinding } from '../../shared/openmls-pilot/device-binding.ts';
 import type { RecoveryCodeProof } from '../../shared/openmls-pilot/recovery-code.ts';
 import { latestProtectedMessages } from './latest-messages.ts';
+import { presentProtectedRows } from './kept-rows.ts';
 import { readProtectedThread } from './thread-store.ts';
 import { attachProtectedDirectOnce, enqueuePush } from '../database/index.ts';
 
@@ -214,6 +215,10 @@ export class PilotProtectedDeliveryStore {
 
   latest(authority: ContactAuthority, peers: readonly string[]) {
     return latestProtectedMessages(this.contacts, authority, peers);
+  }
+
+  present(authority: ContactAuthority, rows: readonly string[]) {
+    return presentProtectedRows(this.contacts, authority, rows);
   }
 
   receipt(authority: ContactAuthority, peer: string, id: string) {

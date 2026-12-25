@@ -10,7 +10,10 @@ import type {
 import type { ViewOnceApi } from '../view-once/index.ts';
 import { object } from '../../shared/account/index.ts';
 import { messageBody } from '../../shared/messages/index.ts';
-import type { VaultAuthority } from '../vault-authority/index.ts';
+import type {
+  SigningAuthority,
+  VaultAuthority,
+} from '../vault-authority/index.ts';
 import { activateConversationDevice } from './conversation-authority.ts';
 import type { ConversationPort } from './conversation-authority.ts';
 import { readConversationText } from './conversation-read.ts';
@@ -43,6 +46,40 @@ export class PilotConversations {
     this.port = port;
     this.recovery = shared ?? new RecoveryRequirement();
     this.forked = shared !== undefined;
+  }
+
+  /** Starts loading the protected runtime while the rest of the app starts,
+   * instead of when the first protected read needs it. */
+  preload(): void {
+    void this.port.runtime().catch(() => {
+      // The runtime forgets a failed load; the first read loads it again and
+      // reports the failure there.
+    });
+  }
+
+  /** Which kept rows the account still shows. This opens nothing, so it needs
+   * neither the runtime nor the account turn and can run during startup. */
+  async presentRows(
+    authority: SigningAuthority,
+    rows: readonly string[],
+    signal: AbortSignal,
+  ): Promise<Set<string>> {
+    const current = AbortSignal.any([signal, this.lifecycle.signal]);
+    const payload = {
+      operation: 'protected-kept',
+      directory: authority.directory,
+      rows,
+    };
+    const { present } = object(
+      await this.port.request(authority, payload, current),
+    );
+    const asked = new Set(rows);
+    if (
+      !Array.isArray(present) ||
+      !present.every((id) => typeof id === 'string' && asked.has(id))
+    )
+      throw new Error('Invalid protected rows.');
+    return new Set(present as string[]);
   }
 
   fork(): PilotConversations {
