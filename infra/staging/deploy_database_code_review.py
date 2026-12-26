@@ -413,6 +413,15 @@ PROTECTED_ADMISSION_MODULES = frozenset({
     'group-messages.ts', 'groups.ts', 'messages.ts', 'protected-status.ts', 'status.ts',
 })
 
+# Owner authorized publication on 26/12/2026. App tags stay, communities are
+# no longer archived and managers list who wears a badge. Same schema.
+COMMUNITY_SETTINGS_BEFORE = '697a468af85174cffb969069a63fa2cbf022b10c'
+COMMUNITY_SETTINGS_REVIEWED = '84da3da3191a847c88ff19f5386af32d576761bb'
+COMMUNITY_SETTINGS_MODULES = frozenset({
+    'community-badges.ts', 'community-governance.ts', 'community-post-tags.ts',
+    'community-posts.ts',
+})
+
 
 def database_code_reviewed(candidate, live):
     """Exact reviewed code-only transitions; retain every migration guard."""
@@ -486,6 +495,7 @@ def database_code_reviewed(candidate, live):
         (set(BLOCK_RULE_MODULES), BLOCK_RULE_BEFORE, BLOCK_RULE_REVIEWED),
         (PROTECTED_MESSAGING_MODULES, PROTECTED_MESSAGING_BEFORE, PROTECTED_MESSAGING_REVIEWED),
         (PROTECTED_ADMISSION_MODULES, PROTECTED_ADMISSION_BEFORE, PROTECTED_ADMISSION_REVIEWED),
+        (COMMUNITY_SETTINGS_MODULES, COMMUNITY_SETTINGS_BEFORE, COMMUNITY_SETTINGS_REVIEWED),
     ]
     # Several reviews may cover the same module set (successive releases of one
     # module); the transition is reviewed when any of them matches exactly.

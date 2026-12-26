@@ -30,3 +30,9 @@ class CenteredHistoryReviewTests(PeerWindowReviewTests):
     before = reviewed_code.CENTERED_HISTORY_BEFORE
     reviewed = reviewed_code.CENTERED_HISTORY_REVIEWED
     review_modules = reviewed_code.CENTERED_HISTORY_MODULES
+
+
+class CommunitySettingsReviewTests(PeerWindowReviewTests):
+    before = reviewed_code.COMMUNITY_SETTINGS_BEFORE
+    reviewed = reviewed_code.COMMUNITY_SETTINGS_REVIEWED
+    review_modules = reviewed_code.COMMUNITY_SETTINGS_MODULES
