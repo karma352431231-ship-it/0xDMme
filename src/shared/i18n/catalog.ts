@@ -3979,10 +3979,7 @@ export const catalog: Record<string, readonly [string, string]> = {
   'Invalid status list.': ['Invalid status list.', '状态列表无效。'],
   'List unavailable.': ['List unavailable.', '列表不可用。'],
   'Follower lists': ['Follower lists', '关注者列表'],
-  'Community lists and management': [
-    'Community lists and management',
-    '社区列表与管理',
-  ],
+  'Community lists': ['Community lists', '社区列表'],
   'Sign in with wallet or device linking': [
     'Sign in with wallet or device linking',
     '通过钱包或设备关联登录',

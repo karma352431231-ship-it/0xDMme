@@ -30,8 +30,9 @@ export function packSticker(
 }
 
 /**
- * One sticker large, with what can be done with it, and the others as
- * thumbnails that take its place (owner's choice, 26/12/2026).
+ * One sticker large, with what can be done with it, and the whole pack as
+ * thumbnails that take its place, also for a single sticker (owner's choice,
+ * 26/12/2026).
  */
 export function stickerShowcase(options: ShowcaseOptions): {
   node: HTMLElement;
@@ -123,7 +124,6 @@ export function stickerShowcase(options: ShowcaseOptions): {
     node,
     show(stickers) {
       node.hidden = !stickers.length;
-      strip.hidden = stickers.length < 2;
       thumbs.clear();
       stickers.forEach((id, index) =>
         thumbs.set(id, thumbnail(id, index, stickers.length)),

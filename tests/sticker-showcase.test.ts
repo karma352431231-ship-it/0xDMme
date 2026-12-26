@@ -48,9 +48,9 @@ await test('the showcase posts the chosen sticker, keeps it when the pack is rea
     [first, second, second, third].map((id) => stickerLink('public', id)),
   );
   assert.equal(
-    Reflect.get(strip, 'hidden'),
-    true,
-    'a single sticker needs no thumbnails',
+    strip.children.length,
+    1,
+    'a single sticker keeps its thumbnail beside the large one',
   );
   showcase.show([]);
   press(post);

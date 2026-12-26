@@ -48,6 +48,7 @@ export function communityNavigation(
   menu.append(moreChoices(options));
   if (options.page)
     tools.append(el('span', options.page.name, 'community-page-title'));
+  if (options.manage) tools.append(manageLink(options.manage));
   tools.append(menu);
   tools.append(
     options.page ? composeHereButton(options.page.id) : createCommunityButton(),
@@ -68,31 +69,30 @@ function composeHereButton(community: string): HTMLElement {
   return holder;
 }
 
+/** Always in sight for owners and moderators, not inside "⋯" (26/12/2026). */
+function manageLink(community: string): HTMLElement {
+  const manage = el(
+    'a',
+    t('Manage community'),
+    'set-btn community-manage-link',
+  );
+  manage.href = `#communities?id=${community}&view=manage`;
+  manage.title = t('Manage community');
+  iconLabel(manage, 'shield');
+  return manage;
+}
+
 /**
  * Lists in "⋯": Saved and Mute and block (owner, 20/11/2026). Replies and
  * ownership requests are reached from Activity, Hidden posts from Mute and
- * block. Where the side menu is on screen it lists both, so the feed's "⋯"
- * hides them and shows only Manage community (community-actions.css).
+ * block. The side menu lists both, so "⋯" is absent where that menu is on
+ * screen (community-actions.css).
  */
-function moreChoices(options: {
-  signedIn: boolean;
-  manage?: string | null;
-}): HTMLElement {
+function moreChoices(options: { signedIn: boolean }): HTMLElement {
   const choices = el('nav');
-  choices.setAttribute('aria-label', t('Community lists and management'));
-  if (options.manage) {
-    const manage = link(
-      choices,
-      t('Manage community'),
-      `#communities?id=${options.manage}&view=manage`,
-    );
-    iconLabel(manage, 'shield');
-    manage.classList.add('community-more-manage');
-  }
+  choices.setAttribute('aria-label', t('Community lists'));
   if (!options.signedIn) {
-    link(choices, t('Sign in'), '#settings').classList.add(
-      'community-more-list',
-    );
+    link(choices, t('Sign in'), '#settings');
     return choices;
   }
   for (const [key, title, icon] of [
@@ -101,7 +101,6 @@ function moreChoices(options: {
   ] as const) {
     const choice = link(choices, title, `#communities?view=${key}`);
     iconLabel(choice, icon);
-    choice.classList.add('community-more-list');
   }
   return choices;
 }

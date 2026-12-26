@@ -46,12 +46,7 @@
   align-items: start;
   gap: 20px;
 }
-.sticker-showcase:has(> .sticker-showcase-strip[hidden]) {
-  grid-template-columns: minmax(0, 340px);
-  justify-content: center;
-}
-#app-shell .sticker-showcase[hidden],
-#app-shell .sticker-showcase-strip[hidden] {
+#app-shell .sticker-showcase[hidden] {
   display: none;
 }
 .sticker-showcase-stage {
@@ -120,8 +115,7 @@
   height: auto;
 }
 @media (max-width: 700px) {
-  .sticker-showcase,
-  .sticker-showcase:has(> .sticker-showcase-strip[hidden]) {
+  .sticker-showcase {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
