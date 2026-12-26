@@ -5,8 +5,8 @@
   color: var(--text-muted);
 }
 #app-shell .community-role-mark svg {
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
   fill: currentcolor;
   stroke: currentcolor;
   stroke-width: 1;
