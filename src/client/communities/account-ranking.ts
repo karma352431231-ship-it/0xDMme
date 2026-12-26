@@ -306,7 +306,7 @@ function rowNumbers(
 ): HTMLElement[] {
   if (order === 'following') return [followerTotal(item)];
   const growth = growthLabel({
-    participants: item.score,
+    current: item.score,
     previous: item.previousScore,
     title: 'ranking.relevance-growth-title',
   });

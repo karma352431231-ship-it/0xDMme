@@ -6,6 +6,7 @@ import {
 } from '../../shared/community-ranking/index.ts';
 import type { RankingComparison } from '../../shared/community-ranking/index.ts';
 import { measurePostSignals } from './post-ranking-signals.ts';
+import type { PostRankingSignals } from './post-ranking-signals.ts';
 
 export interface CommunityRankingMeasurement {
   community_id: string;
@@ -19,7 +20,10 @@ export interface CommunityRankingMeasurement {
   month: RankingComparison;
 }
 
-/** Counts current-window public activity, with no preceding-window dependency. */
+/**
+ * Counts current-window public activity. Only interactions are also counted in
+ * the window before, for the growth shown beside them; the score ignores it.
+ */
 export async function measureRanking(
   client: Pick<pg.PoolClient, 'query'>,
   ids: string[],
@@ -34,7 +38,13 @@ export async function measureRanking(
       cutoff,
       target: 'community_id',
     });
-    for (const row of result) mergeSignals(row, signals);
+    const previous = await measurePostSignals(client, {
+      ids,
+      cutoff,
+      target: 'community_id',
+      window: 'previous',
+    });
+    for (const row of result) mergeSignals(row, signals, previous);
     await client.query('COMMIT');
     return result;
   } catch (error: unknown) {
@@ -45,19 +55,24 @@ export async function measureRanking(
 
 function mergeSignals(
   row: CommunityRankingMeasurement,
-  signals: Awaited<ReturnType<typeof measurePostSignals>>,
+  signals: PostRankingSignals[],
+  previous: PostRankingSignals[],
 ): void {
   for (const period of rankingPeriods) {
-    const signal = signals.find(
-      (s) => s.id === row.community_id && s.period === period,
-    )!;
+    const pick = (list: PostRankingSignals[]) =>
+      list.find((s) => s.id === row.community_id && s.period === period)!;
+    const signal = pick(signals),
+      before = pick(previous);
     row[period].current = {
       ...emptyRankingMetrics(),
       ...row[period].current,
       ...signal,
     };
-    if (signal.due_at && (!row.due_at || signal.due_at < row.due_at))
-      row.due_at = signal.due_at;
+    // The SQL below counts posts, replies and votes; shares arrive here.
+    row[period].current.interactions += signal.shares;
+    row[period].previous.interactions += before.shares;
+    for (const due of [signal.due_at, before.due_at])
+      if (due && (!row.due_at || due < row.due_at)) row.due_at = due;
   }
 }
 
@@ -77,13 +92,13 @@ async function readRanking(
     ), eligible AS (
       SELECT p.* FROM hash_talk.community_posts p JOIN targets t ON t.id=p.community_id
       LEFT JOIN hash_talk.community_posts root ON root.id=p.root_id
-      WHERE p.created_at>=$2::timestamptz-interval '720 hours' AND ${visiblePost('p')}
+      WHERE p.created_at>=$2::timestamptz-interval '1440 hours' AND ${visiblePost('p')}
       AND (p.root_id IS NULL OR (${visiblePost('root')}))
     ), voters AS (
       SELECT p.community_id,v.profile_id AS actor,v.voted_at AS at FROM hash_talk.community_votes v
       JOIN hash_talk.community_posts p ON p.id=v.post_id JOIN targets t ON t.id=p.community_id
       LEFT JOIN hash_talk.community_posts root ON root.id=p.root_id
-      WHERE v.position<>0 AND v.voted_at>=$2::timestamptz-interval '720 hours' AND ${visiblePost('p')}
+      WHERE v.position<>0 AND v.voted_at>=$2::timestamptz-interval '1440 hours' AND ${visiblePost('p')}
       AND (p.root_id IS NULL OR (${visiblePost('root')}))
     ), sources AS (
       SELECT community_id,author AS actor,created_at AS at FROM eligible
@@ -91,6 +106,11 @@ async function readRanking(
     ), active AS (
       SELECT a.community_id,p.period,count(DISTINCT a.actor)::integer AS n
       FROM sources a CROSS JOIN periods p WHERE a.at>=$2::timestamptz-p.span AND a.at<$2
+      GROUP BY a.community_id,p.period
+    ), interactions AS (
+      SELECT a.community_id,p.period,count(*) FILTER(WHERE a.at>=$2::timestamptz-p.span)::integer AS n,
+        count(*) FILTER(WHERE a.at<$2::timestamptz-p.span)::integer AS previous
+      FROM sources a CROSS JOIN periods p WHERE a.at>=$2::timestamptz-p.span*2 AND a.at<$2
       GROUP BY a.community_id,p.period
     ), activity AS (
       SELECT e.*,p.* FROM eligible e CROSS JOIN periods p
@@ -114,20 +134,21 @@ async function readRanking(
       ) people GROUP BY community_id,period
     ), metrics AS (
       SELECT t.id,p.period,jsonb_build_object('current',jsonb_build_object(
-        'participants',coalesce(a.n,0),'contributions',coalesce(c.contributions,0),
+        'interactions',coalesce(i.n,0),'participants',coalesce(a.n,0),'contributions',coalesce(c.contributions,0),
         'returning',coalesce(r.n,0),'occupied',coalesce(c.occupied,0),'intervals',p.intervals,
         'authors',coalesce(c.authors,0),'originals',coalesce(c.originals,0),'authorSquares',coalesce(h.squares,0)),
-        'previous',jsonb_build_object('participants',0),
+        'previous',jsonb_build_object('participants',0,'interactions',coalesce(i.previous,0)),
         'historyComplete',$2::timestamptz>=s.engagement_observed_since+p.span) AS value
       FROM targets t CROSS JOIN periods p CROSS JOIN hash_talk.community_ranking_settings s
       LEFT JOIN active a ON a.community_id=t.id AND a.period=p.period
+      LEFT JOIN interactions i ON i.community_id=t.id AND i.period=p.period
       LEFT JOIN counts c ON c.community_id=t.id AND c.period=p.period
       LEFT JOIN concentration h ON h.community_id=t.id AND h.period=p.period
       LEFT JOIN returners r ON r.community_id=t.id AND r.period=p.period
     ), deadlines AS (
       SELECT community_id,min(at) AS at FROM (
-        SELECT a.community_id,a.at+p.span+interval '1 millisecond' AS at FROM sources a CROSS JOIN periods p
-          WHERE a.at+p.span >= $2 AND a.at<$2
+        SELECT a.community_id,a.at+p.span*w.n+interval '1 millisecond' AS at FROM sources a CROSS JOIN periods p
+          CROSS JOIN (VALUES(1),(2)) w(n) WHERE a.at+p.span*w.n >= $2 AND a.at<$2
         UNION ALL SELECT community_id,at+interval '1 millisecond' FROM sources WHERE at >= $2
         UNION ALL SELECT a.community_id,
           a.created_at+ceil(extract(epoch FROM ($2::timestamptz-a.created_at))/extract(epoch FROM p.bucket))*p.bucket+interval '1 millisecond'

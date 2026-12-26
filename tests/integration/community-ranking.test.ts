@@ -316,7 +316,7 @@ await test('rankings: exact metrics, aggregate votes, events, recovery and publi
     },
   );
   await t.test(
-    'voters count only inside the selected window without previous-window growth',
+    'votes and shares count as interactions in the window where they happened',
     async () => {
       const voter = await make();
       await voter.publicIdentity(`rank_${crypto.randomUUID().slice(0, 8)}`);
@@ -336,12 +336,22 @@ await test('rankings: exact metrics, aggregate votes, events, recovery and publi
       });
       const now = await active();
       assert.equal(now.current.participants, before.current.participants + 1);
+      assert.equal(now.current.interactions, before.current.interactions + 1);
       // The same vote cast 30 hours ago belongs to the previous window.
       await inspector.query(
         "UPDATE hash_talk.community_votes SET voted_at=clock_timestamp()-interval '30 hours' WHERE post_id=$1 AND position=1 AND voted_at>clock_timestamp()-interval '1 minute'",
         [third],
       );
+      await inspector.query(
+        "INSERT INTO hash_talk.community_post_engagement(post_id,at,shares) VALUES($1,date_trunc('second',clock_timestamp())-interval '30 hours',2)",
+        [third],
+      );
       const earlier = await active();
+      assert.equal(earlier.current.interactions, before.current.interactions);
+      assert.equal(
+        earlier.previous.interactions,
+        before.previous.interactions + 3,
+      );
       assert.equal(earlier.current.participants, before.current.participants);
       assert.equal(earlier.previous.participants, 0);
       await refresh();
@@ -349,7 +359,8 @@ await test('rankings: exact metrics, aggregate votes, events, recovery and publi
         (r) => r.community.id === community,
       )!;
       assert.equal(row.participants, earlier.current.participants);
-      assert.equal(row.previousParticipants, earlier.previous.participants);
+      assert.equal(row.interactions, earlier.current.interactions);
+      assert.equal(row.previousInteractions, earlier.previous.interactions);
       // A withdrawn vote stops counting, so later checks see the original members.
       const cast = postState(
         await voter.operate('post-state', { id: community, post: third }),

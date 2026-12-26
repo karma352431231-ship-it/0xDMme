@@ -360,6 +360,8 @@ export class CommunityDiscoveryStore {
                 shares: row.shares,
                 comments: row.comments,
                 historyComplete: row.history_complete,
+                interactions: row.interactions,
+                previousInteractions: row.previous_interactions,
               },
             ]
           : [];

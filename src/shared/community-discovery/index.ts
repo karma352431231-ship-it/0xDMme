@@ -79,6 +79,10 @@ export interface ExplorePage {
     views?: number;
     shares?: number;
     comments?: number;
+    /** Sent only when asked for: installed apps refuse unknown fields. */
+    interactions?: number;
+    /** Interactions in the previous window of the same length. */
+    previousInteractions?: number;
   }[];
   generation: string;
   cutoff: string;
@@ -311,6 +315,13 @@ function feedContext(value: unknown, post: CommunityPost) {
     throw new AccountError(400, 'Invalid reply context.');
   return { root, parent };
 }
+const optionalCounts = [
+  'views',
+  'shares',
+  'comments',
+  'interactions',
+  'previousInteractions',
+];
 export function explorePage(value: unknown): ExplorePage {
   const data = object(value);
   keys(data, ['items', 'next', 'generation', 'cutoff', 'expiresAt']);
@@ -327,9 +338,7 @@ export function explorePage(value: unknown): ExplorePage {
         'previousParticipants',
         'upvotes',
         'historyComplete',
-        ...['views', 'shares', 'comments'].filter((key) =>
-          Object.hasOwn(row, key),
-        ),
+        ...optionalCounts.filter((key) => Object.hasOwn(row, key)),
       ]);
       return {
         community: community(row['community']),
@@ -339,7 +348,7 @@ export function explorePage(value: unknown): ExplorePage {
         upvotes: postCount(row['upvotes']),
         historyComplete: communityBoolean(row['historyComplete']),
         ...Object.fromEntries(
-          ['views', 'shares', 'comments']
+          optionalCounts
             .filter((key) => Object.hasOwn(row, key))
             .map((key) => [key, postCount(row[key])]),
         ),

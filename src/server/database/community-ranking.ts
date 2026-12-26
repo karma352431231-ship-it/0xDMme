@@ -302,6 +302,8 @@ export class CommunityRankingStore {
   ) {
     const { rank, condition, topics } = rankingPageSelection(filter);
     // Header and entries share one SQL snapshot, including concurrent cache eviction.
+    // Interactions are display only: they come from the measured state, which can
+    // be moments newer than the published order.
     const result = await this.pool.query<{
       id: string;
       cutoff: Date;
@@ -317,6 +319,8 @@ export class CommunityRankingStore {
         shares: number;
         comments: number;
         history_complete: boolean;
+        interactions: number;
+        previous_interactions: number;
       }[];
     }>(
       `WITH head AS (
@@ -324,8 +328,11 @@ export class CommunityRankingStore {
         WHERE published AND version=$2 AND metrics_version=$3 AND expires_at>clock_timestamp()
         AND ($1::uuid IS NULL OR id=$1) ORDER BY sequence DESC LIMIT 1
       ), ranked AS (
-        SELECT e.community_id,${rank}::text AS rank,e.participants,e.previous_participants,e.contributions,e.upvotes,e.views::double precision AS views,e.shares::double precision AS shares,e.comments,e.history_complete
+        SELECT e.community_id,${rank}::text AS rank,e.participants,e.previous_participants,e.contributions,e.upvotes,e.views::double precision AS views,e.shares::double precision AS shares,e.comments,e.history_complete,
+          coalesce((s.metrics->e.period->'current'->>'interactions')::integer,0) AS interactions,
+          coalesce((s.metrics->e.period->'previous'->>'interactions')::integer,0) AS previous_interactions
         FROM head g JOIN hash_talk.community_ranking_entries e ON e.generation=g.id
+        LEFT JOIN hash_talk.community_ranking_state s ON s.community_id=e.community_id
         JOIN hash_talk.communities c ON c.id=e.community_id
         WHERE e.period=$4 AND ${condition} AND ${communityTopicPredicate()}
         AND ($5::bigint IS NULL OR (${rank},e.community_id)<($5,$6::uuid))

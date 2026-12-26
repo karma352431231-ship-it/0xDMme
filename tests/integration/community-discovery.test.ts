@@ -673,6 +673,21 @@ await test('cut 6: public feeds, discovery and private references', async (t) =>
         ).status,
         200,
       );
+      // Installed apps refuse unknown fields, so new counts are asked for.
+      for (const [query, sent] of [
+        ['', false],
+        ['&interactions=1', true],
+      ] as const) {
+        const response = await fetch(
+          `${origin}/api/communities/explore?order=size&period=week${query}`,
+        );
+        const { items } = explorePage(await response.json());
+        assert.ok(items.length > 0);
+        for (const item of items) {
+          assert.equal(Object.hasOwn(item, 'interactions'), sent);
+          assert.equal(Object.hasOwn(item, 'previousInteractions'), sent);
+        }
+      }
       assert.equal(
         (await fetch(`${origin}/api/communities/feed`, { method: 'POST' }))
           .status,

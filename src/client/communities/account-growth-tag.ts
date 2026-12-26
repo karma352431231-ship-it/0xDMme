@@ -25,7 +25,7 @@ export function accountGrowthTag(
   const created = item.growth?.createdAt;
   if (created && now - Date.parse(created) <= newAge) return 'new';
   const growth = rankingGrowth({
-    participants: item.score,
+    current: item.score,
     previous: item.previousScore,
   });
   if (growth <= 0) return null;

@@ -1109,6 +1109,12 @@ export const catalog: Record<string, readonly [string, string]> = {
   'ranking.expand': ['Expand ranking', '展开排行'],
   'ranking.follower {0}': ['{0} follower', '{0} 位关注者'],
   'ranking.followers {0}': ['{0} followers', '{0} 位关注者'],
+  'ranking.interaction {0}': ['{0} interaction', '{0} 次互动'],
+  'ranking.interactions {0}': ['{0} interactions', '{0} 次互动'],
+  'ranking.interactions-title': [
+    'Posts, replies, votes and shares in this period',
+    '此时段内的帖子、回复、投票和分享',
+  ],
   'ranking.growth-up {0}': ['▲ {0}%', '▲ {0}%'],
   'ranking.tag-new': ['New', '新人'],
   'ranking.tag-skyrocketing': ['Skyrocketing', '飙升'],
@@ -1122,8 +1128,8 @@ export const catalog: Record<string, readonly [string, string]> = {
     '相关度与上一个同等时长时段相比',
   ],
   'ranking.growth-title': [
-    'Active members compared with the previous period of the same length',
-    '活跃成员与上一个同等时长时段相比',
+    'Interactions compared with the previous period of the same length',
+    '互动量与上一个同等时长时段相比',
   ],
   'ranking.active-label': ['active', '活跃'],
   'feed.refresh': ['Refresh', '刷新'],

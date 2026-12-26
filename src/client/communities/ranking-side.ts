@@ -38,7 +38,7 @@ export type RankingTab = 'trending' | 'size' | 'new' | 'following';
 export type RankingScope = 'communities' | 'users';
 type Row = {
   community: Community;
-  participants: number;
+  interactions: number;
   previous: number;
 };
 
@@ -117,12 +117,16 @@ async function load(
       key: JSON.stringify(items.map((c) => [c.id, c.followers, c.revision])),
       rows: items.map((community) => ({
         community,
-        participants: 0,
+        interactions: 0,
         previous: 0,
       })),
     };
   }
-  const query = new URLSearchParams({ order: tab, period });
+  const query = new URLSearchParams({
+    order: tab,
+    period,
+    interactions: '1',
+  });
   if (topics.length) query.set('topics', topics.join(','));
   const page = explorePage(
     await communityRead(
@@ -134,8 +138,8 @@ async function load(
     key: page.generation,
     rows: page.items.map((item) => ({
       community: item.community,
-      participants: item.participants,
-      previous: item.previousParticipants,
+      interactions: item.interactions ?? 0,
+      previous: item.previousInteractions ?? 0,
     })),
   };
 }
@@ -423,32 +427,56 @@ function readCollapsed(): boolean {
 function fillRow(node: HTMLElement, row: Row, rank: number, tab: RankingTab) {
   const [position, , copy, numbers] = [...node.children] as HTMLElement[];
   position!.textContent = String(rank);
+  copy!.replaceChildren(
+    el('strong', row.community.name),
+    communityDetail(row.community),
+  );
+  // The followed list carries no activity numbers.
+  numbers!.replaceChildren(...(tab === 'following' ? [] : activity(row)));
+}
+function compact(value: number): string {
+  return new Intl.NumberFormat(currentLanguage(), {
+    notation: 'compact',
+  }).format(value);
+}
+/** Topic and followers; without a topic, followers and the description. */
+function communityDetail(community: Community): HTMLElement {
   const topic = communityTopics.find(
-    (entry) => entry.id === row.community.classification?.topics[0],
+    (entry) => entry.id === community.classification?.topics[0],
   );
   const followers = t(
-    row.community.followers === 1
+    community.followers === 1
       ? 'ranking.follower {0}'
       : 'ranking.followers {0}',
-    [
-      new Intl.NumberFormat(currentLanguage(), {
-        notation: 'compact',
-      }).format(row.community.followers),
-    ],
+    [compact(community.followers)],
   );
-  // The numbers column is for activity; followers sit beside the topic
-  // (owner, 26/12/2026).
   const detail = el(
     'small',
     topic
       ? `${t(topic.label)} · ${followers}`
-      : [followers, row.community.description].filter(Boolean).join(' · '),
+      : [followers, community.description].filter(Boolean).join(' · '),
   );
   if (topic) detail.prepend(topicDot(topic.id));
-  copy!.replaceChildren(el('strong', row.community.name), detail);
-  numbers!.replaceChildren(
-    ...(tab === 'following'
-      ? []
-      : [growthLabel({ ...row, title: 'ranking.growth-title' })]),
+  return detail;
+}
+/** What happened in the period and its growth (owner, 26/12/2026). */
+function activity(row: Row): HTMLElement[] {
+  const total = el(
+    'strong',
+    t(
+      row.interactions === 1
+        ? 'ranking.interaction {0}'
+        : 'ranking.interactions {0}',
+      [compact(row.interactions)],
+    ),
   );
+  total.title = t('ranking.interactions-title');
+  return [
+    total,
+    growthLabel({
+      current: row.interactions,
+      previous: row.previous,
+      title: 'ranking.growth-title',
+    }),
+  ];
 }

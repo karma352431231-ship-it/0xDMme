@@ -1,6 +1,6 @@
 /**
- * Growth shown beside a community in the ranking sidebar: active members in
- * the selected period compared with the previous period of the same length,
+ * Growth shown beside a community in the ranking sidebar: interactions in the
+ * selected period compared with the previous period of the same length,
  * as a raw percent with no cap and no "forming" label (owner decision of
  * 16/10/2026). By the owner's decision
  * of 19/10/2026 growth only counts from a base of at least 1 (1 → 2 is 100%);
@@ -10,19 +10,19 @@ import { currentLanguage, t } from '../../shared/i18n/index.ts';
 import { communityElement as el } from './elements.ts';
 
 export function rankingGrowth(input: {
-  participants: number;
+  current: number;
   previous: number;
 }): number {
   if (input.previous === 0) return 0;
-  return ((input.participants - input.previous) / input.previous) * 100;
+  return ((input.current - input.previous) / input.previous) * 100;
 }
 
 /**
  * FOMO-style change: green ▲ / red ▼ against the previous period. `title`
- * is the catalog key that says what is compared (active members, relevance).
+ * is the catalog key that says what is compared (interactions, relevance).
  */
 export function growthLabel(input: {
-  participants: number;
+  current: number;
   previous: number;
   title: string;
 }): HTMLElement {

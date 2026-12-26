@@ -200,9 +200,9 @@
 }
 .ranking-side-row {
   display: grid;
-  grid-template-columns: 20px 44px minmax(0, 1fr) auto;
+  grid-template-columns: 18px 44px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   padding: 9px 10px;
   border-radius: 14px;
   color: var(--text);

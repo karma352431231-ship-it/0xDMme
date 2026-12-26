@@ -40,6 +40,46 @@ import type {
   ExplorePage,
 } from '../../shared/community-discovery/index.ts';
 
+async function rankingLookup(
+  address: URL,
+  explore: (
+    filter: ExploreFilter,
+    after: string | null,
+  ) => Promise<ExplorePage>,
+): Promise<ExplorePage> {
+  const query = address.searchParams;
+  requireCommunityParams(address, [
+    'order',
+    'period',
+    'topics',
+    'after',
+    'interactions',
+  ]);
+  const page = explorePage(
+    await explore(
+      exploreFilter({
+        order: query.get('order') ?? 'trending',
+        period: query.get('period') ?? 'day',
+        topics: query.has('topics') ? query.get('topics')!.split(',') : [],
+      }),
+      query.get('after'),
+    ),
+  );
+  return query.get('interactions') === '1' ? page : withoutInteractions(page);
+}
+/** Apps installed before 26/12/2026 refuse a page with unknown fields. */
+function withoutInteractions(page: ExplorePage): ExplorePage {
+  return {
+    ...page,
+    items: page.items.map((item) => {
+      const known = { ...item };
+      delete known.interactions;
+      delete known.previousInteractions;
+      return known;
+    }),
+  };
+}
+
 export function createCommunityHandler(
   read: {
     rankingSignals?: Pick<WorkSignals, 'subscribe'>;
@@ -232,19 +272,8 @@ export function createCommunityHandler(
         ),
       );
     }
-    if (address.pathname.endsWith('/explore') && read.explore) {
-      requireCommunityParams(address, ['order', 'period', 'topics', 'after']);
-      return explorePage(
-        await read.explore(
-          exploreFilter({
-            order: query.get('order') ?? 'trending',
-            period: query.get('period') ?? 'day',
-            topics: query.has('topics') ? query.get('topics')!.split(',') : [],
-          }),
-          query.get('after'),
-        ),
-      );
-    }
+    if (address.pathname.endsWith('/explore') && read.explore)
+      return rankingLookup(address, read.explore);
     throw new AccountError(404, 'Discovery unavailable.');
   }
   function communitySubresource(address: URL): Promise<unknown> {

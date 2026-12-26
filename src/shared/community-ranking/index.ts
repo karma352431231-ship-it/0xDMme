@@ -9,8 +9,9 @@ export const accountRankingVersion = 3;
 /**
  * 3: received engagement and one selected window, up to 30 days.
  * 4: account entries also carry the previous window's score (19/10/2026).
+ * 5: communities count interactions in both windows (26/12/2026).
  */
-export const rankingMetricVersion = 4;
+export const rankingMetricVersion = 5;
 export const rankingDay = 86_400_000;
 export const rankingNewAge = 7 * rankingDay;
 export const rankingNewFollowers = 500;
@@ -51,6 +52,8 @@ export const emptyReceivedEngagement = (): ReceivedEngagement => ({
 });
 
 export interface RankingMetrics extends ReceivedEngagement {
+  /** Posts, replies, votes and shares; shown, never part of the score. */
+  interactions: number;
   participants: number;
   contributions: number;
   conversations: number;
@@ -71,6 +74,7 @@ export interface RankingComparison {
 }
 export const emptyRankingMetrics = (): RankingMetrics => ({
   ...emptyReceivedEngagement(),
+  interactions: 0,
   participants: 0,
   contributions: 0,
   conversations: 0,
