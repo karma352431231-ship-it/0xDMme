@@ -16,7 +16,6 @@ import sys
 import tarfile
 import tempfile
 import urllib.parse
-import urllib.request
 
 from deploy_remote import (MAX_ARCHIVE, MAX_MANIFEST_BYTES, digest, validate, valid_release_branch,
                            schema_transition_requested)
@@ -28,6 +27,7 @@ import deploy_capacity_proxy as capacity_proxy
 import deploy_worker_boot as worker_boot
 import deploy_target as deployment_target
 import deploy_bootstrap as bootstrap
+import deploy_github as github
 from deploy_python import ensure_python314
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -87,13 +87,7 @@ def require_ci(data, revision, branch):
 def ci(revision, branch):
     query = urllib.parse.urlencode({'head_sha': revision, 'branch': branch,
                                     'per_page': 10})
-    request = urllib.request.Request(
-        f'https://api.github.com/repos/{OWNER}/0xDMme/actions/workflows/check.yml/runs?' + query,
-        headers={'Accept': 'application/vnd.github+json', 'User-Agent': '0xdmme-deploy'})
-    with urllib.request.urlopen(request, timeout=20) as response:
-        raw = response.read(1024 * 1024 + 1)
-        if len(raw) > 1024 * 1024:
-            raise RuntimeError('CI response budget exceeded.')
+    raw = github.read(OWNER, '0xDMme', 'actions/workflows/check.yml/runs?' + query)
     return require_ci(json.loads(raw), revision, branch)
 
 
