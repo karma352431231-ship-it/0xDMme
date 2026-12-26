@@ -148,7 +148,7 @@
        (owner, 26/12/2026): 304px up to a 1728px window, 325px at 1920px and
        336px from 2000px on. */
     --nav-col: clamp(304px, 11vw + 114px, 336px);
-    --rail-height: 122px;
+    --rail-height: 128px;
     /* Both right columns fit "48K followers" beside "1.8K interactions"
        (26/12/2026). */
     --chat-col: clamp(360px, 20.8vw, 400px);

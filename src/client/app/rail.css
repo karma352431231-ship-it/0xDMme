@@ -1,31 +1,43 @@
 /*
  * Wide screens: the workspace menu at the top of the first column (owner,
  * 26/12/2026; until then a separate bar at the left edge). The mark and the
- * private photo share the first row, the four destinations the second. Its
- * place and height belong to shell-layout.css. The #app-shell prefix outranks
- * the base rules that load later; phones keep their own layout.
+ * private photo share the first row; the four destinations fill one bar below
+ * it, as wide as the list rows (option B, 26/12/2026). Its place and height
+ * belong to shell-layout.css. The #app-shell prefix outranks the base rules
+ * that load later; phones keep their own layout.
  */
 @media (min-width: 1280px) {
   #app-shell .rail {
+    position: relative;
     z-index: 2;
     display: grid;
     grid-template: 44px 50px / repeat(4, minmax(0, 1fr));
     align-self: start;
     align-items: center;
-    row-gap: 10px;
+    row-gap: 14px;
     box-sizing: border-box;
     height: var(--rail-height);
-    padding: 18px 12px 0;
+    padding: 18px 20px 0;
     border-right: 1px solid var(--line);
     background: var(--panel);
   }
+  /* The bar behind the destinations, drawn like Private | Public. Out of the
+     flow, so it takes no cell from them. */
+  #app-shell .rail::before {
+    content: '';
+    position: absolute;
+    inset: 76px 20px auto;
+    height: 50px;
+    border-radius: 14px;
+    background: var(--surface-2);
+  }
   #app-shell .rail-logo {
     display: flex;
+    grid-row: 1;
     grid-column: 1 / 4;
     align-items: center;
     justify-self: start;
     gap: 12px;
-    margin-left: 8px;
     color: var(--text);
     font-size: 17px;
     font-weight: 700;
@@ -39,13 +51,15 @@
   #app-shell .rail-button {
     position: relative;
     display: grid;
+    grid-row: 2;
+    justify-self: center;
     place-items: center;
-    width: 100%;
-    height: 50px;
+    width: calc(100% - 8px);
+    height: 42px;
     margin: 0;
     padding: 0;
     border: 0;
-    border-radius: 12px;
+    border-radius: 11px;
     background: transparent;
     color: var(--text-muted);
   }
@@ -59,24 +73,11 @@
     stroke-linejoin: round;
   }
   #app-shell .rail-button:hover {
-    background: var(--surface-2);
     color: var(--text);
   }
   #app-shell .rail-button:is([aria-pressed='true'], [aria-current='page']) {
+    background: var(--surface-3);
     color: var(--text);
-  }
-  /* Only the current destination is underlined; a full line would stop in the
-     middle of the black area on large monitors. */
-  #app-shell
-    .rail-button:is([aria-pressed='true'], [aria-current='page'])::after {
-    content: '';
-    position: absolute;
-    right: 20%;
-    bottom: 0;
-    left: 20%;
-    height: 3px;
-    border-radius: 3px;
-    background: var(--brand-grad);
   }
   #app-shell .rail-button .activity-badge {
     top: 5px;
@@ -86,11 +87,12 @@
   #app-shell .rail-profile {
     position: relative;
     display: grid;
+    grid-row: 1;
+    grid-column: 4;
     place-items: center;
     justify-self: end;
     width: 44px;
     height: 44px;
-    margin-right: 5px;
     border-radius: 50%;
   }
   #app-shell .rail-profile:is(:hover, [aria-current='page']) {
