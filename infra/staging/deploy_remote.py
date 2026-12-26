@@ -955,7 +955,7 @@ def activate_database(config, work, candidate, transition):
         phase = 'backup'
         before, objects = snapshot(), backups.objects_snapshot()
         checksum = backups.backup(work)
-        if backups.file_tree(work / 'objects-backup') != objects:
+        if backups.object_tree(work / 'objects-backup') != objects:
             raise RuntimeError('Object backup verification failed.')
         backups.validate_restore(work, before, checksum, snapshot=snapshot)
         receipt(work, {'status':'backed-up', 'commit':config['commit'], 'backup_sha256':checksum})

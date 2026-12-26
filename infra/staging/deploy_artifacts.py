@@ -58,7 +58,7 @@ def retain_migration_backup(work, old, *, data, archive_bytes):
     objects, previous = work / 'objects-backup', work / 'previous'
     if not objects.is_dir() or not previous.is_dir():
         raise RuntimeError('Completed transition directories differ.')
-    backups.file_tree(objects)
+    backups.object_tree(objects)
     allowed = {'src', 'infra', 'dist', 'node_modules', 'package.json', 'package-lock.json', '.nvmrc'}
     if not set(p.name for p in previous.iterdir()).issubset(allowed):
         raise RuntimeError('Old rollback contents require manual review.')

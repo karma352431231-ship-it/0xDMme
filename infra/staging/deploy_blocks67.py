@@ -256,7 +256,7 @@ def activate(config, work):
             raise RuntimeError('Own writer did not stop.')
         before, objects = database_snapshot(), objects_snapshot()
         checksum = backup(work)
-        if file_tree(work / 'objects-backup') != objects:
+        if backup_tools.object_tree(work / 'objects-backup') != objects:
             raise RuntimeError('Object backup verification failed.')
         validate_restore(work, before, checksum)
         base.receipt(work, {'status':'backed-up', 'commit':config['commit'], 'backup_sha256':checksum})

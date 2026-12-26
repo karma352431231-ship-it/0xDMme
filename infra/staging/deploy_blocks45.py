@@ -26,6 +26,11 @@ OLD_TABLES = ('accounts', 'login_devices', 'login_challenges', 'login_sessions',
               'login_handoffs', 'service_metadata')
 
 
+# Stored attachments grow with use, unlike reviewed source trees. This only
+# keeps the count and its hashing bounded inside the executor's time limit.
+MAX_OBJECT_FILES = 20_000
+
+
 def file_tree(root, *, maximum=512):
     files = {}
     for path in sorted(root.rglob('*')):
@@ -36,6 +41,10 @@ def file_tree(root, *, maximum=512):
         if len(files) > maximum:
             raise RuntimeError('Reviewed tree budget exceeded.')
     return files
+
+
+def object_tree(root):
+    return file_tree(root, maximum=MAX_OBJECT_FILES)
 
 
 def qr_tree(root):
@@ -56,7 +65,7 @@ def matches_export(root, files, source_only=False):
     expected = {name: hashlib.sha256(value).hexdigest() for name, value in files.items()
                 if not source_only or name.startswith('src/')}
     # Bound source enumeration by the exact reviewed export, not a fixed count.
-    # Backup/object and QR trees keep their separate default of 512 files.
+    # QR trees keep the default of 512 files; stored objects have their own limit.
     source_count = sum(name.startswith('src/') for name in expected)
     actual = {'src/' + name: value for name, value in
               file_tree(root / 'src', maximum=source_count).items()}
@@ -209,7 +218,7 @@ def pg(args, *, input=None, input_file=None, output=None):
 
 def objects_snapshot():
     root = base.DATA / 'objects/content'
-    return file_tree(root)
+    return object_tree(root)
 
 
 def backup(work):
@@ -314,7 +323,7 @@ def activate(config, work):
             raise RuntimeError('Own writer did not stop.')
         before, objects = database_snapshot(), objects_snapshot()
         checksum = backup(work)
-        if file_tree(work / 'objects-backup') != objects:
+        if object_tree(work / 'objects-backup') != objects:
             raise RuntimeError('Object backup verification failed.')
         validate_restore(work, before, checksum)
         base.receipt(work, {'status':'backed-up', 'commit':config['commit'], 'backup_sha256':checksum})
@@ -377,7 +386,7 @@ const client=new pg.Client({connectionString:url.href,connectionTimeoutMillis:30
 try {await client.connect();console.log((await client.query('SELECT pg_database_size(current_database())::text AS bytes')).rows[0].bytes);}finally{await client.end();}
 """).strip())
     objects = base.DATA / 'objects/content'
-    object_bytes = sum((objects / name).stat().st_size for name in file_tree(objects))
+    object_bytes = sum((objects / name).stat().st_size for name in object_tree(objects))
     return 2 * base.MAX_RELEASE + 3 * database_bytes + 2 * object_bytes
 
 

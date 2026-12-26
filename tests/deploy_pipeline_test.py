@@ -78,6 +78,17 @@ print('restored')
             with self.assertRaisesRegex(RuntimeError,'Reviewed tree budget'):
                 backups.matches_export(root,expected,source_only=True)
 
+    def test_stored_objects_outgrow_the_source_tree_budget_within_their_own_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            objects = Path(directory) / 'objects/content'; objects.mkdir(parents=True)
+            for index in range(600):
+                (objects / ('object-' + str(index))).write_bytes(b'opaque')
+            with patch.object(remote, 'DATA', Path(directory)):
+                self.assertEqual(len(backups.objects_snapshot()), 600)
+                with patch.object(backups, 'MAX_OBJECT_FILES', 599):
+                    with self.assertRaisesRegex(RuntimeError, 'Reviewed tree budget'):
+                        backups.objects_snapshot()
+
     def test_executor_transport_handles_large_quoted_sources_without_oversized_shell_argument(self):
         names = ['deploy_sources', 'deploy_runtime', 'deploy_archive', 'deploy_reviewed_code', 'deploy_artifacts', 'deploy_remote', 'deploy_backup_io', 'deploy_engagement_backup', 'deploy_blocks45',
                  'deploy_request_limit', 'deploy_worker_layout', 'deploy_worker_readiness', 'deploy_background', 'deploy_worker_boot', 'deploy_profile_social',
