@@ -55,7 +55,7 @@
   padding: 0;
   border: 0;
   min-height: 0;
-  border-radius: 0;
+  border-radius: 14px;
 }
 #app-shell .community-image-slot img[hidden],
 #app-shell .community-image-slot input[hidden] {
@@ -80,7 +80,8 @@
   :is(.community-presentation-editor, .community-create-media)
   .community-image-slot.community-image-slot-photo
   .community-image-pick {
-  border-radius: 50%;
+  /* The shape the photo has on the community page. */
+  border-radius: 22px;
 }
 #app-shell
   :is(.community-presentation-editor, .community-create-media)

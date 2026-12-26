@@ -5,7 +5,11 @@ import { showToast } from '../toast/index.ts';
 import { communityHref } from '../../shared/app-routes/index.ts';
 import { InteractionQueue } from '../interaction-queue/index.ts';
 import { t, translatedError } from '../../shared/i18n/index.ts';
-import { mountCommunityFollowerPage } from './followers.ts';
+import {
+  addressedPeopleTab,
+  mountCommunityFollowerPage,
+} from './followers-page.ts';
+import type { CommunityFollowerTab } from '../../shared/community-followers/index.ts';
 import type { AccountSession } from '../../shared/account/index.ts';
 import type { LiveEvent } from '../message-live/index.ts';
 export { renderActivityEntry } from './activity-entry.ts';
@@ -182,6 +186,7 @@ export function startCommunities(
   let lastList: string | null = null;
   let view = 'feed',
     safetyTab: 'muted' | 'blocked' = 'muted',
+    peopleTab: CommunityFollowerTab = 'all',
     selected: string | null = null,
     selectedSlug: string | null = null,
     selectedPost: string | null = null,
@@ -383,10 +388,12 @@ export function startCommunities(
       mounted.dataset['communityLayout'] = 'followers';
       mountCommunityFollowerPage(mounted, {
         id: current.id,
-        name: current.name,
         signedIn: session !== null,
         controller,
         signal: abort.signal,
+        back: detail.backHeader(current, communityHref(current), abort.signal),
+        total: current.followers,
+        tab: peopleTab,
       });
       return;
     }
@@ -588,6 +595,7 @@ export function startCommunities(
       notifications.resetPage();
       try {
         safetyTab = params.get('tab') === 'blocked' ? 'blocked' : 'muted';
+        peopleTab = addressedPeopleTab(params);
         ({ selected, slug: selectedSlug } = communitySelection(params));
         profile = selected ? null : params.get('profile');
         selectedPost = params.has('post') ? uuid(params.get('post')) : null;

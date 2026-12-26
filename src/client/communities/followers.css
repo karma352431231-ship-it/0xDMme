@@ -3,34 +3,6 @@
  * “(◉◉◉) Followed by @a, @b and N others you follow”. A long sentence ends
  * in “…” instead of breaking the line. hero.css places the line.
  */
-.community-followers-panel {
-  margin-top: 16px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.community-followers-panel nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.community-followers-panel nav [aria-pressed='true'] {
-  background: var(--surface-3);
-  color: var(--text);
-}
-.community-followers-list {
-  display: grid;
-  gap: 12px;
-}
-.community-follower {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--text);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
 .community-follower-avatar {
   display: grid;
   place-items: center;
@@ -103,15 +75,111 @@
   text-decoration: underline;
 }
 
-.community-follower strong {
+/* The people of a community: tabs that read as tabs, then plain rows. */
+.community-people {
+  max-width: 680px;
+  margin-inline: auto;
+}
+#app-shell .community-people > .community-post-back {
+  margin: 0;
+  padding: 8px 8px 6px;
+}
+#app-shell .community-people > .community-people-tabs button {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px 8px 11px;
+  font-size: 14px;
+}
+#app-shell .community-people > .community-people-tabs button:hover {
+  background: var(--surface-2);
+}
+.community-people-tabs svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.community-people-count {
+  color: var(--text-muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.community-people-count:empty,
+.community-people-status:empty {
+  display: none;
+}
+.community-people-list {
+  padding: 8px 0;
+}
+#app-shell .community-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  color: var(--text);
+  text-decoration: none;
+}
+#app-shell .community-person:hover {
+  background: var(--surface-2);
+}
+#app-shell .community-person .community-avatar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  font-size: 15px;
+}
+.community-person strong {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.community-follower-role {
+.community-person-role {
+  display: inline-flex;
   flex: none;
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: var(--surface-3);
+  align-items: center;
+  gap: 5px;
   color: var(--text-muted);
-  font-size: var(--fs-caption);
+  font-size: 13px;
+  font-weight: 600;
+}
+.community-person-role svg {
+  width: 16px;
+  height: 16px;
+}
+.community-person-role[data-role='owner'] svg {
+  color: var(--accent);
+}
+.community-people-status {
+  margin: 0;
+  padding: 32px 16px;
+  color: var(--text-muted);
+  font-size: 14px;
+  text-align: center;
+}
+#app-shell .community-people > .set-btn {
+  display: flex;
+  margin: 4px auto 24px;
+}
+#app-shell .community-people > .set-btn[hidden] {
+  display: none;
+}
+/* The way back is the community line above the tabs. */
+#app-shell [data-community-layout='followers'] > .community-tools {
+  display: none;
+}
+@media (max-width: 700px) {
+  /* That line also replaces the shell title and the list tabs here. */
+  #app-shell[data-page='comunidades']:has([data-community-layout='followers'])
+    :is(.brand-bar, .community-mobile-tabs) {
+    display: none;
+  }
+  #app-shell[data-page='comunidades']:has([data-community-layout='followers'])
+    main {
+    padding: env(safe-area-inset-top) 0 96px;
+  }
 }

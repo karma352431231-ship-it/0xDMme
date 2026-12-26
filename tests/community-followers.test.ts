@@ -6,6 +6,7 @@ import {
 } from '../src/shared/community-followers/index.ts';
 import { AccountError } from '../src/shared/account/index.ts';
 import { knownFollowersText } from '../src/client/communities/followers.ts';
+import { addressedPeopleTab } from '../src/client/communities/followers-page.ts';
 await test('follower list bounds pages and accepts only public identities and known tabs', () => {
   const profile = { id: crypto.randomUUID(), handle: 'pessoa', avatar: null },
     page = { items: [profile], total: 1, next: null };
@@ -49,4 +50,12 @@ await test('mutual-profile sentence names up to two and counts the other profile
       knownFollowersText({ items: people.slice(0, shown), total, next: null }),
       text,
     );
+});
+await test('the people page opens on the followers unless its address asks for profiles in common', () => {
+  for (const [query, tab] of [
+    ['view=followers', 'all'],
+    ['view=followers&tab=known', 'known'],
+    ['view=followers&tab=blocked', 'all'],
+  ] as const)
+    assert.equal(addressedPeopleTab(new URLSearchParams(query)), tab);
 });

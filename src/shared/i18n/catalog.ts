@@ -786,7 +786,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     '@{0} 想与你聊天。',
   ],
   '@{0}, {1}': ['@{0}, {1}', '@{0}，{1}'],
-  '← {0}': ['← {0}', '← {0}'],
   'Back to feed': ['Back to feed', '返回动态'],
   '← Back to Activity': ['← Back to Activity', '← 返回活动'],
   '+ Follow': ['+ Follow', '+ 关注'],
@@ -2942,7 +2941,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   'Domain (optional)': ['Domain (optional)', '域名（选填）'],
   'Domain unlinked.': ['Domain unlinked.', '域名关联已取消。'],
   Owner: ['Owner', '所有者'],
-  'Owner and moderators': ['Owner and moderators', '所有者与管理员'],
   'Two identical signatures; fictional package encrypted and saved. Reload and test recovery. This does not verify another device or wallet implementation.':
     [
       'Two identical signatures; fictional package encrypted and saved. Reload and test recovery. This does not verify another device or wallet implementation.',
@@ -4263,7 +4261,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Too many server requests. Wait and try again.',
     '服务器请求过多。请稍候再试。',
   ],
-  'in management': ['in management', '在管理设置中'],
   'in the community description': [
     'in the community description',
     '在社区简介中',
@@ -5391,11 +5388,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   'Mutual profiles currently unavailable.': [
     'Mutual profiles currently unavailable.',
     '共同关注资料暂时不可用。',
-  ],
-  'Profiles you follow': ['Profiles you follow', '你关注的个人资料'],
-  'profiles you follow in this community': [
-    'profiles you follow in this community',
-    '你在此社区中关注的个人资料',
   ],
   Period: ['Period', '时间范围'],
   'Permission not chosen yet.': [
@@ -11215,6 +11207,12 @@ export const catalog: Record<string, readonly [string, string]> = {
   'This community has no stickers yet.': [
     'This community has no stickers yet.',
     '该社区还没有贴纸。',
+  ],
+  'No followers yet.': ['No followers yet.', '还没有关注者。'],
+  'You follow': ['You follow', '你关注的人'],
+  'No one you follow is here yet.': [
+    'No one you follow is here yet.',
+    '你关注的人还没有在这里。',
   ],
   'Manage stickers': ['Manage stickers', '管理贴纸'],
   'Sticker pack': ['Sticker pack', '贴纸包'],
