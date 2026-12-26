@@ -224,8 +224,9 @@ export function startMessages(
     pilot: options.protectedText,
     read: (peer, signal) =>
       controller.protectedHistory(peer, null, signal, { latest: true }),
-    kept: (peer) => controller.keptProtectedHistory(peer),
+    kept: (peers) => controller.keptProtectedPages(peers),
     more: refreshDirectoryPreviews,
+    early: (rows) => previews.anticipate(rows),
   });
   /** The open conversation publishes its own list row, from both formats. */
   function publishOpenRow(): void {
@@ -364,7 +365,7 @@ export function startMessages(
   const previews = new ConversationPreviewLoader({
     load: async (peers) => {
       protectedInstant?.prepare(peers);
-      const ordinary = await controller.directoryPreviews(peers);
+      const ordinary = controller.directoryPreviews(peers);
       return protectedPreviews?.merge(peers, ordinary) ?? ordinary;
     },
     changed: renderContacts,
@@ -578,6 +579,7 @@ export function startMessages(
       invalidateGroupAuthority(event);
       if (event === 'ready' || event === 'authorization')
         void checkVoiceAuthority();
+      protectedRowsOutdated(event);
       hideLiveHistory(event);
     },
     appended: () => {
@@ -1056,6 +1058,12 @@ export function startMessages(
   function protectedNews(): void {
     protectedHistory?.hint();
     protectedPreviews?.follow(listedPeers);
+  }
+  /** Rows read ahead are older than this event. What changed between that read
+   * and the live connection was not announced, so opening it asks once. */
+  function protectedRowsOutdated(event: LiveEvent): void {
+    protectedPreviews?.outdated();
+    if (event === 'ready') protectedPreviews?.follow(listedPeers);
   }
   function hideLiveHistory(event: LiveEvent): void {
     // Delivery/presence hints may come from the page being prepared. Let that
@@ -1935,7 +1943,12 @@ export function startMessages(
     try {
       await loadMessageDirectory({
         loadVault: () => controller.synchronizeIdentities(work),
-        loadContacts: () => refreshContacts(false, work),
+        loadContacts: async () => {
+          await refreshContacts(false, work);
+          const peers = listedPeers();
+          protectedPreviews?.prepare(peers);
+          protectedInstant?.prepare(peers);
+        },
         loadPins: () => controller.loadSynchronizedPins(work),
         guard: () => {
           if (current !== generation) throw new Error('Session changed.');
@@ -2116,12 +2129,17 @@ export function startMessages(
     composer.pause();
     synchronization.resume();
   }
+  /** Rows still being read ahead stay hidden too. */
+  function hidePreviews(): void {
+    protectedPreviews?.outdated();
+    previews.clear();
+  }
   function suspend(
     reason: 'pause' | 'invalidate' | 'directory' = 'pause',
   ): void {
     visits.reset();
     synchronization.cancelOpening();
-    if (reason !== 'directory') previews.clear();
+    if (reason !== 'directory') hidePreviews();
     if (reason === 'invalidate') protectedPreviews?.clear();
     protectedInstant?.clear();
     renderContacts();

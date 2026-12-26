@@ -2,7 +2,9 @@ import { AccountError } from '../../shared/account/index.ts';
 import type { ContactAuthority, ContactStore } from '../database/index.ts';
 
 /** Which message each conversation list row shows, without any content. The
- * revision also moves with edits, so a device rereads only what changed. */
+ * revision also moves with edits, so a device rereads only what changed. Both
+ * message formats share one order; `newest` says that no message in the other
+ * format follows, so the row can be shown before that format is read. */
 export function latestProtectedMessages(
   contacts: Pick<ContactStore, 'withMessageRead'>,
   authority: ContactAuthority,
@@ -22,8 +24,12 @@ export function latestProtectedMessages(
       peer: string;
       id: string;
       revision: string;
+      newest: boolean;
     }>(
-      `SELECT p.peer,latest.id,greatest(latest.sequence,changed.sequence)::text AS revision
+      `SELECT p.peer,latest.id,greatest(latest.sequence,changed.sequence)::text AS revision,
+         NOT EXISTS(SELECT 1 FROM hash_talk.message_packets o
+           WHERE o.sequence>latest.sequence AND o.kind<>'profile' AND o.relation IS NULL AND o.body IS NOT NULL
+             AND ((o.sender=$1 AND o.recipient=p.peer) OR (o.sender=p.peer AND o.recipient=$1))) AS newest
        FROM unnest($2::uuid[]) AS p(peer)
        CROSS JOIN LATERAL (
          SELECT id,sequence FROM (

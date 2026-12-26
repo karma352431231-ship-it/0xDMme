@@ -1,7 +1,6 @@
 import { preserveProtectedPeerProfile } from './protected-profile.ts';
 import { downloadProtectedBackupMedia } from './protected-media.ts';
 import { ProtectedPageCopies } from './protected-reopen.ts';
-import type { KeptProtectedPage } from './protected-reopen.ts';
 import type {
   PilotConversations,
   ProtectedPage,
@@ -370,19 +369,10 @@ export class Messages {
       kept?.items.length ? { ...read, kept: kept.items } : read,
     );
   }
-  /** The kept page as a candidate for a list row; the caller checks it against
-   * the message the server names. */
-  async keptProtectedHistory(peer: string): Promise<KeptProtectedPage | null> {
-    if (!this.protectedText) return null;
-    const generation = this.generation;
-    return this.access.withVault(false, async (authority) => {
-      this.guard(generation);
-      return this.protectedCopies.load(authority, peer);
-    });
-  }
   /** The kept pages of these conversations, read from this device only: no
    * account turn and no network, so a conversation can open from them while
-   * the rest of the app is still starting. */
+   * the rest of the app is still starting. They are candidates: the caller
+   * checks them against what the server still names. */
   async keptProtectedPages(
     peers: readonly string[],
   ): Promise<Map<string, readonly ProtectedTextView[]>> {
@@ -487,8 +477,10 @@ export class Messages {
     );
     await this.savePins(diagnostic);
     guard();
-    await this.access.withVault(
-      false,
+    // The signer rereads this device's directory too, without waiting for the
+    // group list and the other work that holds the account turn.
+    await withSigner(
+      this.access,
       (a) => messageApi(a, 'confirm', { snapshot }, guard),
       diagnostic,
     );

@@ -35,6 +35,38 @@ await test('startup waits for an active preview and its coalesced successor befo
   assert.equal(settled, true);
 });
 
+await test('rows shown early stay until the list read replaces them, and never replace a verified one', async () => {
+  const row = (id: string, sequence: number) => ({
+    id,
+    sequence,
+    text: id,
+    own: false,
+    read: false,
+  });
+  const held = deferred<Map<string, ReturnType<typeof conversationPreview>>>();
+  let changes = 0;
+  const loader = new ConversationPreviewLoader({
+    load: () => held.promise,
+    changed: () => changes++,
+    exclude: () => ['open'],
+  });
+  const reading = loader.prepare(['ana', 'bia', 'open']);
+  loader.anticipate(
+    new Map([
+      ['ana', row('early', 5)],
+      ['bia', row('deleted', 4)],
+      ['open', row('open', 6)],
+    ]),
+  );
+  assert.deepEqual([...loader.values.keys()], ['ana', 'bia']);
+  held.resolve(new Map([['ana', row('read', 7)]]));
+  await reading;
+  assert.deepEqual([...loader.values.keys()], ['ana']);
+  loader.anticipate(new Map([['ana', row('early', 5)]]));
+  assert.equal(loader.values.get('ana')?.id, 'read');
+  assert.equal(changes, 2);
+});
+
 await test('startup preview admission keeps a request while foreground work is active', async () => {
   let available = false,
     reads = 0;

@@ -435,6 +435,7 @@ export class DeviceController {
       session.accountId,
       session.deviceId,
       name || t('My device'),
+      this.identity,
     );
     this.assertSession(session);
     if (
@@ -726,7 +727,12 @@ export class DeviceController {
         const identity = await measurePrivateSend(
           diagnostic,
           'local-identity',
-          () => storedIdentity(locator.accountId, locator.deviceId),
+          () =>
+            storedIdentity(
+              locator.accountId,
+              locator.deviceId,
+              this.testedIdentity(locator),
+            ),
         );
         const ring = await measurePrivateSend(diagnostic, 'local-ring', () =>
           deviceSecrets(identity, event),
@@ -751,6 +757,13 @@ export class DeviceController {
       this.finishLocalAuthority(locator.accountId, acquired, trace);
       trace?.finish(ok);
     }
+  }
+  /** The keys this session already tested, when they belong to this device. */
+  private testedIdentity(locator: VaultLocator): LocalIdentity | null {
+    return this.session?.accountId === locator.accountId &&
+      this.session.deviceId === locator.deviceId
+      ? this.identity
+      : null;
   }
   private trackLocalSave(account: string, change: 1 | -1): void {
     const count = (this.waitingLocalSaves.get(account) ?? 0) + change;

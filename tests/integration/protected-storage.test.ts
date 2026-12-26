@@ -13,7 +13,11 @@ import {
 import type { MessageUser } from '../fixtures/message-allocation-database.ts';
 import { messageReceiptFixture } from '../fixtures/message-receipt-database.ts';
 import type { MessageReceiptFixture } from '../fixtures/message-receipt-database.ts';
-import { message, proof } from '../fixtures/message-removal-database.ts';
+import {
+  accept,
+  message,
+  proof,
+} from '../fixtures/message-removal-database.ts';
 import { selection } from '../fixtures/personal-cleanup-database.ts';
 import {
   enroll,
@@ -115,6 +119,13 @@ await test('the conversation list follows the newest visible message and its edi
   const second = await protectedMessage(c.inspector, pair);
   const before = await latest();
   assert.equal(before?.id, second.id);
+  assert.equal(before.newest, true);
+
+  // Both formats share one order, so a later ordinary message is noticed.
+  await accept(c, pair);
+  const followed = await latest();
+  assert.equal(followed?.id, second.id);
+  assert.equal(followed.newest, false);
 
   const edit = await protectedMessage(c.inspector, pair);
   await c.inspector.query(

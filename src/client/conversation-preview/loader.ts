@@ -60,6 +60,17 @@ export class ConversationPreviewLoader {
     else this.values.delete(peer);
     this.changed();
   }
+  /** Rows verified as the newest of their conversations are shown while the
+   * list is still being read; that read then replaces every row. */
+  anticipate(values: ReadonlyMap<string, ConversationPreview>): void {
+    const excluded = new Set(this.exclude());
+    const missing = [...values].filter(
+      ([peer]) => !excluded.has(peer) && !this.values.has(peer),
+    );
+    if (!missing.length) return;
+    for (const [peer, preview] of missing) this.values.set(peer, preview);
+    this.changed();
+  }
   async refresh(peers: readonly string[]): Promise<void> {
     this.pending = peers;
     await this.drain();

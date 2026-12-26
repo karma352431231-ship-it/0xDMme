@@ -28,6 +28,10 @@ import { latestMessages } from './latest-messages.ts';
 import type { LatestMessage } from './latest-messages.ts';
 import { RecoveryRequirement } from './recovery-requirement.ts';
 
+function activationKey({ session, directory }: SigningAuthority): string {
+  return `${session.accountId}/${session.deviceId}/${directory}`;
+}
+
 /** Owns runtime activation and the protected conversation operations. */
 export class PilotConversations {
   private preparation: {
@@ -88,8 +92,7 @@ export class PilotConversations {
     authority: VaultAuthority,
     signal: AbortSignal,
   ): Promise<void> {
-    const { accountId, deviceId } = authority.session;
-    const key = `${accountId}/${deviceId}/${authority.directory}`;
+    const key = activationKey(authority);
     if (
       this.preparation?.key === key &&
       Date.now() < this.preparation.validUntil
@@ -134,14 +137,15 @@ export class PilotConversations {
     }
   }
 
-  /** Names the newest message of each conversation, without its content. */
+  /** Names the newest message of each conversation, without its content. This
+   * opens nothing, so an enrolled device can ask before the runtime loads. */
   async latest(
-    authority: VaultAuthority,
+    authority: SigningAuthority,
     peers: readonly string[],
     signal: AbortSignal,
   ): Promise<LatestMessage[]> {
     const current = AbortSignal.any([signal, this.lifecycle.signal]);
-    await this.activate(authority, current);
+    this.recovery.assertOpen(activationKey(authority));
     const payload = {
       operation: 'protected-latest',
       directory: authority.directory,

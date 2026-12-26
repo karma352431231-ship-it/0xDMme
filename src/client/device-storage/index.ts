@@ -181,20 +181,30 @@ function locked<T>(
     operation,
   );
 }
+/** A stored key pair is tested when it is first read. Later reads by the same
+ * holder still consult the record, so a removed or replaced identity is
+ * noticed, but keep using the very keys that passed while it is unchanged. */
+async function testedIdentity(
+  stored: LocalIdentity,
+  tested: LocalIdentity | null | undefined,
+): Promise<LocalIdentity> {
+  if (tested && canonical(tested.public) === canonical(stored.public))
+    return tested;
+  await checkIdentity(stored);
+  return stored;
+}
 export async function localIdentity(
   accountId: string,
   deviceId: string,
   name: string,
+  tested?: LocalIdentity | null,
 ): Promise<LocalIdentity> {
   const key = `identity:${accountId}:${deviceId}`;
   const stored = await transaction(
     key,
     (_store, value) => value as LocalIdentity | undefined,
   );
-  if (stored) {
-    await checkIdentity(stored);
-    return stored;
-  }
+  if (stored) return testedIdentity(stored, tested);
   const identity = await createIdentity(deviceId, name);
   return transaction(key, (store, existing) => {
     if (existing) throw new Error('Identity created in another tab.');
@@ -205,6 +215,7 @@ export async function localIdentity(
 export async function storedIdentity(
   accountId: string,
   deviceId: string,
+  tested?: LocalIdentity | null,
 ): Promise<LocalIdentity> {
   const identity = await transaction(
     `identity:${accountId}:${deviceId}`,
@@ -214,8 +225,7 @@ export async function storedIdentity(
     throw new Error(
       'This device has no local key. Sign in and recover with authorization.',
     );
-  await checkIdentity(identity);
-  return identity;
+  return testedIdentity(identity, tested);
 }
 /** Public keys stored for a device id, without creating or checking an identity. */
 export async function localDeviceKeys(
