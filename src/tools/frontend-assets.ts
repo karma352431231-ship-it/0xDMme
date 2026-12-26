@@ -234,6 +234,8 @@ export async function frontendAssets(
     'ping-welcome.webp',
     'ping-scenes.webp',
     'example-communities.webp',
+    'ping-guide.webp',
+    'crowd-communities.webp',
   ])
     asset(name, await readFile(new URL(`src/client/welcome/${name}`, root)));
   asset(

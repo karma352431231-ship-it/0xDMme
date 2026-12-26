@@ -4,6 +4,7 @@
  * belonging to the account module: the page only gives it a place.
  */
 import { welcomeMarkup } from './content.ts';
+import { followReading } from './page-guide.ts';
 import { playRankingExample } from './ranking-example.ts';
 import { playSealedExample } from './sealed-example.ts';
 import { welcomeState } from './state.ts';
@@ -102,6 +103,7 @@ export class Welcome {
       this.page!.querySelector<HTMLElement>(`[data-welcome-${name}]`)!;
     playRankingExample(part('ranking'), signal);
     playSealedExample(part('sealed'), signal);
+    followReading(this.page, signal);
   }
   private stopScenes(): void {
     this.scenes?.abort();

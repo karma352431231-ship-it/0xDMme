@@ -45,6 +45,8 @@ export function assetPath(value: string): boolean {
       '/ping-welcome.webp',
       '/ping-scenes.webp',
       '/example-communities.webp',
+      '/ping-guide.webp',
+      '/crowd-communities.webp',
     ].includes(name)
   )
     return true;

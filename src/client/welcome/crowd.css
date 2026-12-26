@@ -1,0 +1,191 @@
+/* Ping rises behind the footer line, with the communities around it: five from
+ * the example ranking and six more (owner, 26/12/2026). */
+.welcome-crowd {
+  display: flow-root;
+  max-width: 1280px;
+  margin: 48px auto 0;
+  overflow: clip;
+  overflow-clip-margin: 0;
+}
+.welcome-crowd > .welcome-ping {
+  width: min(50%, 560px);
+  margin: 0 auto -4.5%;
+}
+.welcome-ping-cheer-left {
+  transform-origin: 215px 480px;
+  animation: welcome-cheer 1.6s ease-in-out infinite alternate;
+}
+.welcome-ping-cheer-right {
+  transform-origin: 880px 540px;
+  animation: welcome-cheer 1.6s ease-in-out -0.5s infinite alternate-reverse;
+}
+@keyframes welcome-cheer {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(7deg);
+  }
+}
+.welcome-crowd > .welcome-rank-photo {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  margin-left: -22px;
+  scale: calc(var(--size) * var(--fit, 1));
+  animation: welcome-drift 5s ease-in-out var(--late) infinite alternate;
+}
+.welcome-crowd > .welcome-rank-photo > svg {
+  display: block;
+}
+@keyframes welcome-drift {
+  from {
+    translate: 0 -7px;
+  }
+  to {
+    translate: 0 9px;
+  }
+}
+.welcome-crowd > :nth-child(1) {
+  --x: 15%;
+  --y: 28%;
+  --size: 1.9;
+  --late: 0s;
+}
+.welcome-crowd > :nth-child(2) {
+  --x: 23%;
+  --y: 66%;
+  --size: 1.45;
+  --late: -2s;
+}
+.welcome-crowd > :nth-child(3) {
+  --x: 86%;
+  --y: 12%;
+  --size: 1.6;
+  --late: -3.5s;
+}
+.welcome-crowd > :nth-child(4) {
+  --x: 87%;
+  --y: 71%;
+  --size: 1.45;
+  --late: -1s;
+}
+.welcome-crowd > :nth-child(5) {
+  --x: 78.5%;
+  --y: 42%;
+  --size: 1.8;
+  --late: -4.2s;
+}
+.welcome-crowd > :nth-child(6) {
+  --x: 5%;
+  --y: 8%;
+  --size: 1.45;
+  --late: -2.2s;
+}
+.welcome-crowd > :nth-child(7) {
+  --x: 6%;
+  --y: 40%;
+  --size: 1.75;
+  --late: -1.4s;
+}
+.welcome-crowd > :nth-child(8) {
+  --x: 23.5%;
+  --y: 7.5%;
+  --size: 1.5;
+  --late: -3s;
+}
+.welcome-crowd > :nth-child(9) {
+  --x: 76%;
+  --y: 7.5%;
+  --size: 1.5;
+  --late: -0.6s;
+}
+.welcome-crowd > :nth-child(10) {
+  --x: 11%;
+  --y: 76%;
+  --size: 1.6;
+  --late: -4s;
+}
+.welcome-crowd > :nth-child(11) {
+  --x: 94%;
+  --y: 42%;
+  --size: 1.85;
+  --late: -2.6s;
+}
+@media (max-width: 1100px) {
+  .welcome-crowd > .welcome-rank-photo {
+    --fit: 0.6;
+  }
+  .welcome-crowd > :nth-child(4) {
+    --y: 65%;
+  }
+  .welcome-crowd > :nth-child(7) {
+    --y: 36%;
+  }
+  .welcome-crowd > :nth-child(10) {
+    --x: 13%;
+    --y: 69%;
+  }
+}
+@media (max-width: 600px) {
+  /* The communities make two arcs over Ping instead of standing beside. */
+  .welcome-crowd {
+    padding-top: 178px;
+  }
+  .welcome-crowd > .welcome-ping {
+    width: min(92%, 400px);
+  }
+  .welcome .welcome-crowd > .welcome-rank-photo {
+    --size: 1.1;
+    --fit: 1;
+  }
+  .welcome-crowd > :nth-child(1) {
+    --x: 12%;
+    --y: 130px;
+  }
+  .welcome-crowd > :nth-child(2) {
+    --x: 31%;
+    --y: 98px;
+  }
+  .welcome-crowd > :nth-child(3) {
+    --x: 50%;
+    --y: 86px;
+  }
+  .welcome-crowd > :nth-child(4) {
+    --x: 69%;
+    --y: 98px;
+  }
+  .welcome-crowd > :nth-child(5) {
+    --x: 88%;
+    --y: 130px;
+  }
+  .welcome-crowd > :nth-child(6) {
+    --x: 8%;
+    --y: 66px;
+  }
+  .welcome-crowd > :nth-child(7) {
+    --x: 24.5%;
+    --y: 32px;
+  }
+  .welcome-crowd > :nth-child(8) {
+    --x: 41.5%;
+    --y: 16px;
+  }
+  .welcome-crowd > :nth-child(9) {
+    --x: 58.5%;
+    --y: 16px;
+  }
+  .welcome-crowd > :nth-child(10) {
+    --x: 75.5%;
+    --y: 32px;
+  }
+  .welcome-crowd > :nth-child(11) {
+    --x: 92%;
+    --y: 66px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-crowd > .welcome-rank-photo {
+    animation: none;
+  }
+}

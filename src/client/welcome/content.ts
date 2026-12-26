@@ -1,14 +1,11 @@
 import { t } from '../../shared/i18n/index.ts';
+import { communityCrowd } from './crowd.ts';
 import { icon, iconInk } from './icons.ts';
 import type { WelcomeIcon } from './icons.ts';
 import { identityExample } from './identity-example.ts';
-import {
-  cheeringPing,
-  guardingPing,
-  secretPing,
-  wavingPing,
-} from './ping-figures.ts';
-import { communityPhotos, rankingExample } from './ranking-example.ts';
+import { pageGuide } from './page-guide.ts';
+import { guardingPing, secretPing, wavingPing } from './ping-figures.ts';
+import { rankingExample } from './ranking-example.ts';
 import { sealedExample } from './sealed-example.ts';
 
 /**
@@ -17,7 +14,7 @@ import { sealedExample } from './sealed-example.ts';
  * value enters this markup.
  */
 export function welcomeMarkup(protectedMessaging: boolean): string {
-  return `${iconInk}<div class="welcome-bar" data-welcome-part>
+  return `${iconInk}${pageGuide(protectedMessaging)}<div class="welcome-bar" data-welcome-part>
   <a class="welcome-brand" href="/"><img src="/logo.svg" alt="" width="34" height="34"/><span>0xDMme</span></a>
   <a class="welcome-link" href="#communities?view=explore">${t('Ranking')}</a>
   <a class="welcome-link" href="#communities">${t('Communities')}</a>
@@ -33,7 +30,7 @@ ${protectedMessaging ? quantumSection() : ''}
   <h2>${t('Bring your community.')}</h2>
   <p class="welcome-text">${t('Creating one is free.')}</p>
   <a class="welcome-browse" data-strong href="#communities?view=create">${t('Create community')}</a>
-  <div class="welcome-stage welcome-crowd" aria-hidden="true">${communityPhotos()}${cheeringPing()}</div>
+  ${communityCrowd()}
 </section>`;
 }
 
