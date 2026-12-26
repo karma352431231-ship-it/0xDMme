@@ -113,13 +113,14 @@ export function relativePostTime(createdAt: string, now = Date.now()): string {
   return t('{0} d ago', [Math.floor(minutes / 1440)]);
 }
 /**
- * Every post uses its public author identity. The community remains a secondary link.
+ * Every post uses its public author identity. The community remains a secondary
+ * link; inside it, and in a post quoted by another, its name is not repeated.
  */
 export function postHeader(
   node: HTMLElement,
   post: CommunityPost,
   group: { id: string; name: string },
-  context: 'feed' | 'community' | 'profile' = 'feed',
+  context: 'feed' | 'community' | 'profile' | 'quote' = 'feed',
 ): HTMLElement {
   // A profile lists one author's posts, so they lead with the community.
   const header = el('div', '', 'community-post-header'),
@@ -128,14 +129,15 @@ export function postHeader(
     identity = el('div', '', 'community-post-identity');
   header.append(avatar, identity);
   if (context !== 'profile') authorLine(identity, post, context);
-  const byline = el('div', '', 'community-post-byline');
-  if (context !== 'community') {
+  const byline = el('div', '', 'community-post-byline'),
+    named = context === 'feed' || context === 'profile';
+  if (named) {
     link(byline, group.name, communityHref(group));
     byline.lastElementChild?.classList.add('community-post-community');
   }
   const time = el(
     'time',
-    `${context !== 'community' ? ' · ' : ''}${relativePostTime(post.createdAt)}${post.editedAt ? t('post.edited') : ''}`,
+    `${named ? ' · ' : ''}${relativePostTime(post.createdAt)}${post.editedAt ? t('post.edited') : ''}`,
   );
   time.dateTime = post.createdAt;
   time.title = new Date(post.createdAt).toLocaleString(currentLanguage());
@@ -147,7 +149,7 @@ export function postHeader(
 function authorLine(
   identity: HTMLElement,
   post: CommunityPost,
-  context: 'feed' | 'community',
+  context: 'feed' | 'community' | 'quote',
 ): void {
   if (!post.author) {
     identity.append(el('span', t('Removed account'), 'community-post-author'));
@@ -159,8 +161,8 @@ function authorLine(
     `#users?handle=${encodeURIComponent(post.author.handle)}`,
   );
   identity.lastElementChild?.classList.add('community-post-author');
-  // Community badges belong to the community: shown inside it and on the
-  // post page, not in the feed (owner request, 28/10/2026).
+  // Community badges belong to the community: shown inside it and on the post
+  // page, not in the feed or its quoted posts (owner, 28/10 and 26/12/2026).
   if (context === 'community') authorBadges(identity, post);
 }
 function authorBadges(identity: HTMLElement, post: CommunityPost): void {

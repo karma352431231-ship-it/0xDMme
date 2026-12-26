@@ -184,7 +184,7 @@ export class ReplyComposer {
       context,
       this.parent,
       { id: this.parent.community, name: '' },
-      'community',
+      'quote',
     );
     const signal = AbortSignal.any([
       this.abort.signal,

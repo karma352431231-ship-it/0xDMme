@@ -43,6 +43,8 @@ export function repliedPost(input: {
   root?: CommunityPost;
   signal: AbortSignal;
   kind?: 'reply' | 'share';
+  /** The post page belongs to the community; the feed and profiles do not. */
+  context?: 'community' | 'quote';
   privacy?: ExternalMediaConsent;
 }): HTMLElement {
   const { parent, root } = input;
@@ -90,7 +92,12 @@ function quotedContent(
   input: Parameters<typeof repliedPost>[0],
 ): void {
   const { parent, community, signal, privacy } = input;
-  const avatar = postHeader(quoted, parent, community, 'community');
+  const avatar = postHeader(
+    quoted,
+    parent,
+    community,
+    input.context ?? 'quote',
+  );
   if (parent.author?.avatar)
     showPublicAvatar(avatar, {
       kind: 'avatar',
@@ -171,6 +178,7 @@ export async function showRepliedAbove(input: {
     repliedPost({
       parent,
       community: input.community ?? { id: post.community, name: '' },
+      context: 'community',
       signal: input.signal,
       privacy: input.privacy,
     }),

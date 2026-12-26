@@ -6,6 +6,7 @@ import {
 } from '../src/client/communities/post-edit-update.ts';
 import { PostSnapshot } from '../src/client/communities/post-snapshot.ts';
 import { postHeader } from '../src/client/communities/presentation.ts';
+import { repliedPost } from '../src/client/communities/reply-context.ts';
 import { communityDocument } from './fixtures/community-dom.ts';
 import { ChatNode } from './fixtures/chat-dom.ts';
 import { setActiveLanguage } from '../src/shared/i18n/index.ts';
@@ -147,6 +148,17 @@ await test('confirmed root/reply edits replace only their card and show a locali
         0,
         'community badges stay out of the feed',
       );
+      for (const kind of ['reply', 'share'] as const)
+        assert.equal(
+          repliedPost({
+            parent: { ...value, text: '' },
+            community: { id: value.community, name: 'Synthetic' },
+            signal: new AbortController().signal,
+            kind,
+          }).querySelectorAll('.community-author-badge').length,
+          0,
+          `a post quoted by a ${kind} in the feed shows no community badge`,
+        );
       assert.equal(host.children[1], expanded);
       assert.equal(host.children[2], siblingDraft);
       assert.equal(siblingDraft.value, 'Unsent sibling reply');
