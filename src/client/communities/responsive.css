@@ -14,32 +14,12 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr) auto;
   }
-  .app[data-page='comunidades'] .brand-bar {
-    background: var(--surface);
-    padding: max(15px, env(safe-area-inset-top)) 15px 15px;
-  }
   .app[data-page='comunidades'] .community-directory {
     display: none;
   }
   .app[data-page='comunidades'] .community-mobile-tabs {
     grid-row: 2;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-    background: var(--surface);
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--line);
-  }
-  .community-mobile-tabs a {
-    display: grid;
-    place-items: center;
-    padding: 8px 4px;
-    border-radius: 7px;
-    min-height: 40px;
-  }
-  .community-mobile-tabs a[aria-current='page'] {
-    background: var(--accent-soft);
-    color: var(--accent-text);
   }
   .app[data-page='comunidades'] main {
     grid-row: 3;

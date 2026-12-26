@@ -33,7 +33,8 @@
   }
   .brand-bar {
     grid-row: 1;
-    background: var(--surface);
+    /* The page's own color: the top bar is not a separate band (26/12/2026). */
+    background: var(--bg);
     color: var(--text);
     padding: max(10px, env(safe-area-inset-top)) 16px 10px;
     gap: 12px;
@@ -52,7 +53,7 @@
   .chat-directory {
     display: none;
     grid-row: 2;
-    background: var(--surface);
+    background: var(--bg);
     color: var(--text);
   }
   .app[data-page='conversas'][data-chat-open='false']:is(
