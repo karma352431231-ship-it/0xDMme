@@ -4,13 +4,15 @@ import {
   stickerFileFromBytes,
 } from '../../shared/public-stickers/index.ts';
 import type { PublicStickerFile } from '../../shared/public-stickers/index.ts';
+import { chooseClip, shrinkGif } from '../sticker-clip/index.ts';
 import { cropImage } from '../image-crop/index.ts';
 import type { CropShape } from '../image-crop/index.ts';
 
 /**
  * Turns any picture into a sticker on this device (24/11/2026). A still
  * picture is framed square, like a profile photo, and saved as a 512 px PNG
- * (transparency kept). A GIF stays as it is when it fits 1 MB and 1024 px.
+ * (transparency kept). A GIF stays as it is when it fits 1 MB and 1024 px;
+ * a larger one is made smaller and a video is cut (26/12/2026).
  * There is no automatic background removal (owner decision).
  */
 const side = 512;
@@ -102,22 +104,50 @@ async function stillSticker(
   return stickerFileFromBytes(bytes, 'image/png');
 }
 
+/** A video of the device; pictures (HEIC too) may share its `ftyp` box. */
+function deviceVideo(picture: Blob): boolean {
+  return picture instanceof File && picture.type.startsWith('video/');
+}
+
+/** A clip that already fits stays as it is; another one is cut here. */
+async function clipSticker(
+  picture: Blob,
+  bytes: Uint8Array<ArrayBuffer>,
+  frame: boolean,
+): Promise<PublicStickerFile | null> {
+  try {
+    return videoSticker(bytes);
+  } catch (error: unknown) {
+    if (!frame) throw error;
+    return chooseClip(picture);
+  }
+}
+
+/** A GIF that fits stays as it is; a larger one is made smaller here. */
+function gifSticker(
+  bytes: Uint8Array<ArrayBuffer>,
+): PublicStickerFile | Promise<PublicStickerFile> {
+  try {
+    return stickerFileFromBytes(bytes, 'image/gif');
+  } catch {
+    return shrinkGif(bytes);
+  }
+}
+
 /**
- * Prepares a picture as a sticker; null when the person cancels framing.
- * `frame` is false when the picture is already a sticker (saving a received one).
+ * Prepares a picture, GIF or video as a sticker; null when the person cancels
+ * framing or cutting. `frame` is false when the picture is already a sticker
+ * (saving a received one).
  */
 export async function prepareSticker(
   picture: Blob,
   frame = true,
 ): Promise<PublicStickerFile | null> {
+  // Its size is not known yet, so a chosen video is never read whole.
+  if (deviceVideo(picture)) return chooseClip(picture);
   const bytes = new Uint8Array(await picture.arrayBuffer());
-  if (mp4Bytes(bytes)) return videoSticker(bytes);
-  if (!gifBytes(bytes)) return stillSticker(picture, frame);
-  if (bytes.length > publicStickerBytes)
-    throw new Error('Choose a GIF up to 1 MB for a sticker.');
-  try {
-    return stickerFileFromBytes(bytes, 'image/gif');
-  } catch {
-    throw new Error('Choose a GIF up to 1 MB and 1024 px for a sticker.');
-  }
+  if (!picture.type.startsWith('image/') && mp4Bytes(bytes))
+    return clipSticker(picture, bytes, frame);
+  if (gifBytes(bytes)) return gifSticker(bytes);
+  return stillSticker(picture, frame);
 }

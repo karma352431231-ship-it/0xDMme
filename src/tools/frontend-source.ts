@@ -121,6 +121,7 @@ const authored = [
   'src/client/stickers',
   'src/client/sticker-library',
   'src/client/account-stickers',
+  'src/client/sticker-clip',
   'src/shared/stickers',
   'src/shared/public-stickers',
   'src/shared/community-stickers',

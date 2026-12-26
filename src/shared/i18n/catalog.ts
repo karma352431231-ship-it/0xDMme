@@ -11154,10 +11154,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   ],
   'Add pack': ['Add pack', '添加贴纸包'],
   Added: ['Added', '已添加'],
-  'Choose a GIF up to 1 MB and 1024 px for a sticker.': [
-    'Choose a GIF up to 1 MB and 1024 px for a sticker.',
-    '请选择不超过 1 MB 和 1024 像素的 GIF 作为贴纸。',
-  ],
   'Choose a GIF up to 1 MB for a sticker.': [
     'Choose a GIF up to 1 MB for a sticker.',
     '请选择不超过 1 MB 的 GIF 作为贴纸。',
@@ -11330,10 +11326,10 @@ export const catalog: Record<string, readonly [string, string]> = {
   'Add sticker': ['Add sticker', '添加贴纸'],
   '{0} of {1} stickers': ['{0} of {1} stickers', '{0}/{1} 个贴纸'],
   'Under review': ['Under review', '审核中'],
-  'Followers can add this pack to their stickers. Owners and moderators choose up to 30 pictures or GIFs.':
+  'Followers can add this pack to their stickers. Owners and moderators choose up to 30 pictures, GIFs or short videos.':
     [
-      'Followers can add this pack to their stickers. Owners and moderators choose up to 30 pictures or GIFs.',
-      '关注者可以将此贴纸包添加到自己的贴纸中。所有者和版主最多可选择 30 张图片或 GIF。',
+      'Followers can add this pack to their stickers. Owners and moderators choose up to 30 pictures, GIFs or short videos.',
+      '关注者可以将此贴纸包添加到自己的贴纸中。所有者和版主最多可选择 30 个图片、GIF 或短视频。',
     ],
   'Remove this sticker from the pack?': [
     'Remove this sticker from the pack?',
@@ -11348,4 +11344,45 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Invalid sticker operation.',
     '无效的贴纸操作。',
   ],
+  'This device cannot make stickers from videos.': [
+    'This device cannot make stickers from videos.',
+    '此设备无法用视频制作贴纸。',
+  ],
+  'This video cannot be opened on this device.': [
+    'This video cannot be opened on this device.',
+    '此设备无法打开该视频。',
+  ],
+  'This device could not create the video sticker.': [
+    'This device could not create the video sticker.',
+    '此设备无法创建该视频贴纸。',
+  ],
+  'This clip is too detailed. Choose a shorter part.': [
+    'This clip is too detailed. Choose a shorter part.',
+    '该片段过于复杂。请选择更短的部分。',
+  ],
+  'The video stopped. Keep the app open and try again.': [
+    'The video stopped. Keep the app open and try again.',
+    '视频已停止。请保持应用打开并重试。',
+  ],
+  'This GIF is too detailed for a sticker.': [
+    'This GIF is too detailed for a sticker.',
+    '此 GIF 过于复杂，无法制成贴纸。',
+  ],
+  'Choose a GIF up to 25 MB.': [
+    'Choose a GIF up to 25 MB.',
+    '请选择不超过 25 MB 的 GIF。',
+  ],
+  'Video sticker': ['Video sticker', '视频贴纸'],
+  'Create sticker': ['Create sticker', '创建贴纸'],
+  'Creating the sticker…': ['Creating the sticker…', '正在创建贴纸…'],
+  'Drag to choose the framed part': [
+    'Drag to choose the framed part',
+    '拖动以选择取景区域',
+  ],
+  'Up to 10 seconds, without sound. The video stays on your device.': [
+    'Up to 10 seconds, without sound. The video stays on your device.',
+    '最长 10 秒，无声音。视频保留在你的设备上。',
+  ],
+  'Start: {0} s': ['Start: {0} s', '开始：{0} 秒'],
+  'Length: {0} s': ['Length: {0} s', '时长：{0} 秒'],
 };

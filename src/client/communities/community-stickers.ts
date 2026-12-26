@@ -162,7 +162,7 @@ export function mountCommunityStickerEditor(
     el(
       'p',
       t(
-        'Followers can add this pack to their stickers. Owners and moderators choose up to 30 pictures or GIFs.',
+        'Followers can add this pack to their stickers. Owners and moderators choose up to 30 pictures, GIFs or short videos.',
       ),
     ),
     count,

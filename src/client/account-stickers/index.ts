@@ -48,7 +48,7 @@ function chooseDevicePicture(): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = 'image/*';
+    input.accept = 'image/*,video/*';
     input.addEventListener('change', () => resolve(input.files?.[0] ?? null), {
       once: true,
     });

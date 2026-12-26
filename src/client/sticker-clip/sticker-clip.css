@@ -1,0 +1,60 @@
+/* Cutting a video into a sticker (26/12/2026); the header and the note come
+   from the picture framing dialog. */
+.sticker-clip-dialog.image-crop-dialog {
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
+  gap: 10px;
+}
+.sticker-clip-room {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  container-type: size;
+}
+/* Always the exact square that is saved, whatever room is left. */
+.sticker-clip-stage {
+  width: min(100cqw, 100cqh, 420px);
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--media-backdrop);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.sticker-clip-stage:active {
+  cursor: grabbing;
+}
+.sticker-clip-stage:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.sticker-clip-stage > video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.sticker-clip-range {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 0 16px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#app-shell .sticker-clip-range > input,
+.sticker-clip-range > input {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--text);
+}
+.sticker-clip-status {
+  margin: 0;
+  padding: 0 16px;
+  font-size: 14px;
+}
+.sticker-clip-status:empty {
+  display: none;
+}
