@@ -133,7 +133,7 @@
      they keep their base widths.
      The whole workspace stops at --shell-max and is centered (owner,
      26/12/2026), so spare width sits at the window edges, not between the
-     columns. 1728px = 384 navigation + 944 feed + 400 chat or ranking. No line
+     columns. 1728px = 336 navigation + 992 feed + 400 chat or ranking. No line
      marks its outer edges (owner, 26/12/2026). */
   #app-shell {
     --shell-max: 1728px;
@@ -145,9 +145,9 @@
     max-width: var(--shell-max);
     margin-inline: auto;
     /* One first column for contacts and communities, with the menu on top
-       (owner, 26/12/2026). It takes the width of the former separate menu
-       bar, so the feed keeps its size. */
-    --nav-col: clamp(340px, 16vw + 64px, 384px);
+       (owner, 26/12/2026): 304px up to a 1728px window, 325px at 1920px and
+       336px from 2000px on. */
+    --nav-col: clamp(304px, 11vw + 114px, 336px);
     --rail-height: 122px;
     /* Both right columns fit "48K followers" beside "1.8K interactions"
        (26/12/2026). */
