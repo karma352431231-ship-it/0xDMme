@@ -147,13 +147,6 @@
   font-size: 13px;
   font-weight: 600;
 }
-.community-person-role svg {
-  width: 16px;
-  height: 16px;
-}
-.community-person-role[data-role='owner'] svg {
-  color: var(--accent);
-}
 .community-people-status {
   margin: 0;
   padding: 32px 16px;

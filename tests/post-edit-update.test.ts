@@ -120,6 +120,26 @@ await test('confirmed root/reply edits replace only their card and show a locali
       );
       assert.equal(badges[1]!.getAttribute('aria-label'), 'Chosen name');
       assert.equal(badges[1]!.textContent, 'Chosen name');
+      const team = document.createElement('article');
+      postHeader(
+        team,
+        {
+          ...value,
+          authorBadges: [
+            { id: null, kind: 'owner', label: 'Community owner' },
+            { id: null, kind: 'moderator', label: 'Moderator' },
+          ],
+        },
+        { id: value.community, name: 'Synthetic' },
+        'community',
+      );
+      assert.deepEqual(
+        [...team.querySelectorAll('.community-author-badge')].map((mark) =>
+          mark.getAttribute('aria-label'),
+        ),
+        language === 'en' ? ['Owner', 'Moderator'] : ['所有者', '管理员'],
+        'the owner and the moderators are marked inside their community',
+      );
       const feedCard = document.createElement('article');
       postHeader(feedCard, value, { id: value.community, name: 'Synthetic' });
       assert.equal(

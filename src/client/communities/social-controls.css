@@ -1,9 +1,33 @@
+/* Crown for the owner, shield for moderators: beside a name and in Team. */
+.community-role-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent);
+}
+.community-role-mark[data-role='owner'] {
+  color: var(--warn);
+}
+#app-shell .community-role-mark svg {
+  width: 16px;
+  height: 16px;
+  /* Solid, so it reads at this size and never as a button. */
+  fill: currentcolor;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .community-author-badge {
   display: inline-flex;
   align-items: center;
   margin-inline-start: 0.4rem;
   vertical-align: middle;
   font-size: 0.85em;
+}
+/* A role mark sits right beside the name, on the middle of its line. */
+.community-author-badge.community-role-mark {
+  align-self: center;
+  margin-inline-start: -4px;
 }
 .community-author-badge[data-kind='custom'] {
   padding: 0.12rem 0.4rem;

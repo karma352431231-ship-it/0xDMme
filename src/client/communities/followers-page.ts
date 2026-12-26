@@ -17,6 +17,7 @@ import type { MenuIconName } from '../menu-icons/index.ts';
 import { communityElement as el } from './elements.ts';
 import { readFollowers } from './followers.ts';
 import type { FollowersAccess } from './followers.ts';
+import { communityRoleMark } from './presentation.ts';
 import { manageButton, personAvatar } from './manage-section.ts';
 
 interface PeopleTab {
@@ -67,9 +68,8 @@ function peopleTabs(signedIn: boolean): PeopleTab[] {
 }
 function roleChip(role: 'owner' | 'moderator'): HTMLElement {
   const chip = el('span', '', 'community-person-role');
-  chip.dataset['role'] = role;
   chip.append(
-    menuIcon(role === 'owner' ? 'star' : 'shield'),
+    communityRoleMark(role),
     el('span', role === 'owner' ? t('Owner') : t('Moderator')),
   );
   return chip;

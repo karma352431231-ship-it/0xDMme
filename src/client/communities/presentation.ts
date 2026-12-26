@@ -1,5 +1,6 @@
 import { communityHref } from '../../shared/app-routes/index.ts';
 import { t, currentLanguage } from '../../shared/i18n/index.ts';
+import type { CommunityBadge } from '../../shared/community-badges/index.ts';
 import { defaultPostTag } from '../../shared/community-posts/index.ts';
 import type {
   CommunityPost,
@@ -59,6 +60,7 @@ const paths = {
   search: ['M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13', 'm16 16 5 5'],
   trash: ['M4 7h16', 'M10 11v6', 'M14 11v6', 'M6 7l1 13h10l1-13', 'M9 7V4h6v3'],
   shield: ['M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z'],
+  crown: ['M4 18 2.5 7.5 8 11l4-6.5 4 6.5 5.5-3.5L20 18z'],
   clock: ['M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20', 'M12 6v6l4 2'],
   image: ['M3 4h18v16H3z', 'm3 16 5-5 4 4 3-3 6 6', 'M15 9h.01'],
   emoji: [
@@ -82,6 +84,13 @@ export function communityIcon(name: CommunityIcon): SVGSVGElement {
 }
 export function iconLabel(node: HTMLElement, name: CommunityIcon): void {
   node.prepend(communityIcon(name));
+}
+/** Who runs a community, with one icon everywhere: crown and shield. */
+export function communityRoleMark(role: 'owner' | 'moderator'): HTMLElement {
+  const mark = el('span', '', 'community-role-mark');
+  mark.dataset['role'] = role;
+  mark.append(communityIcon(role === 'owner' ? 'crown' : 'shield'));
+  return mark;
 }
 /** Initials on a stable tone derived from the public name; a photo covers it. */
 export function communityAvatar(name: string): HTMLElement {
@@ -156,23 +165,27 @@ function authorLine(
 }
 function authorBadges(identity: HTMLElement, post: CommunityPost): void {
   for (const badge of post.authorBadges ?? []) {
-    if (badge.kind === 'owner') continue;
-    const mark = el(
-      'span',
-      badge.kind === 'custom'
-        ? badge.label
-        : { owner: '👑', moderator: '🛡️', new: '🌱' }[badge.kind],
-      'community-author-badge',
-    );
-    const label =
-      badge.kind === 'custom'
-        ? badge.label
-        : t(badge.kind === 'moderator' ? 'Moderator' : 'New member');
+    const mark =
+        badge.kind === 'owner' || badge.kind === 'moderator'
+          ? communityRoleMark(badge.kind)
+          : el('span', badge.kind === 'new' ? '🌱' : badge.label),
+      label = badgeName(badge);
+    mark.classList.add('community-author-badge');
     mark.title = label;
+    mark.setAttribute('role', 'img');
     mark.setAttribute('aria-label', label);
     mark.dataset['kind'] = badge.kind;
     identity.append(mark);
   }
+}
+function badgeName(badge: CommunityBadge): string {
+  const names = {
+    owner: () => t('Owner'),
+    moderator: () => t('Moderator'),
+    new: () => t('New member'),
+    custom: () => badge.label,
+  };
+  return names[badge.kind]();
 }
 function authorAvatar(post: CommunityPost): HTMLElement {
   const label = post.author?.handle ?? '?';
