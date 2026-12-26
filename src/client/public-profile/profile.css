@@ -827,6 +827,10 @@
     box-shadow: none;
     background: transparent;
   }
+  /* Beside the editor, the other blocks line up with its fields. */
+  #app-shell .public-profile-card > :not([data-public-owned]) {
+    margin-inline: 16px;
+  }
   #app-shell .public-profile-card .profile-editor .profile-editor-identity {
     padding-inline: 16px;
   }
