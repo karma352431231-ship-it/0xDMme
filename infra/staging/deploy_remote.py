@@ -394,6 +394,7 @@ def backup_review(candidate, live):
 
 # Migration count → its reviewed transition module (review() and activate()).
 TRANSITIONS = {
+    119: 'deploy_community_stickers',
     118: 'deploy_protected_messages',
     117: 'deploy_video_stickers',
     116: 'deploy_post_photos',

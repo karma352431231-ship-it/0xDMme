@@ -21,6 +21,7 @@ import { mineSection } from './mine.ts';
 import type { MinePort } from './mine.ts';
 import { browseSection, packSection } from './packs.ts';
 import type { PackPort } from './packs.ts';
+import { CommunityPacks } from './community-packs.ts';
 import { PublicStickerApi } from './public-api.ts';
 import type { SignedPerform, StickerPack } from './public-api.ts';
 import { openStickerSheet } from './sheet.ts';
@@ -36,8 +37,10 @@ import type { SaveSheetPort } from './save-sheet.ts';
 export function startAccountStickers(input: {
   sync: StickerLibrarySync;
   perform: SignedPerform;
+  /** Signed community requests, for community packs. */
+  community: SignedPerform;
 }): { setSession: (session: AccountSession | null) => void } {
-  const owner = new AccountStickerOwner(input.sync, input.perform);
+  const owner = new AccountStickerOwner(input);
   return { setSession: (session) => owner.setSession(session) };
 }
 
@@ -57,6 +60,7 @@ function chooseDevicePicture(): Promise<File | null> {
 class AccountStickerOwner {
   private readonly library: StickerLibrary;
   private readonly api: PublicStickerApi;
+  private readonly communities: CommunityPacks;
   private readonly images = new Map<string, string>();
   private account: string | null = null;
   private generation = 0;
@@ -68,10 +72,17 @@ class AccountStickerOwner {
     save: async (picture, frame) => {
       await this.offer(picture, frame);
     },
+    choose: async () => {
+      const picture = await chooseDevicePicture(),
+        file = picture && (await prepareSticker(picture));
+      return file ? this.api.upload(file) : null;
+    },
+    refresh: () => this.communities.refresh(),
   };
-  constructor(sync: StickerLibrarySync, perform: SignedPerform) {
-    this.library = new StickerLibrary(sync);
-    this.api = new PublicStickerApi(perform);
+  constructor(input: Parameters<typeof startAccountStickers>[0]) {
+    this.library = new StickerLibrary(input.sync);
+    this.api = new PublicStickerApi(input.perform);
+    this.communities = new CommunityPacks(input.community);
   }
   setSession(session: AccountSession | null): void {
     const account = session?.accountId ?? null;
@@ -82,6 +93,7 @@ class AccountStickerOwner {
     this.images.clear();
     this.library.clear();
     this.api.clear();
+    this.communities.clear();
     this.packs = null;
     this.loadingPacks = false;
     setAccountStickers(account ? this.port : null);
@@ -97,6 +109,7 @@ class AccountStickerOwner {
     return [
       mineSection(this.minePort(target)),
       ...(this.packs ?? []).map((pack) => packSection(pack, packs)),
+      ...this.communities.sections(),
       browseSection(packs),
     ];
   }
@@ -181,6 +194,13 @@ class AccountStickerOwner {
             stickers: [...pack.stickers, id],
           }),
         );
+      },
+      communityPacks: () => this.communities.managed(),
+      toCommunity: async (file, pack) => {
+        const id = await this.api.upload(file);
+        if ([...pack.stickers, ...pack.waiting].includes(id))
+          throw new Error('This sticker is already in this pack.');
+        await this.communities.include(pack.community, id);
       },
       newPack: async (file, name) => {
         const id = await this.api.upload(file);

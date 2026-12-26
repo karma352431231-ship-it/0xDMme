@@ -1,10 +1,12 @@
 import { t } from '../../shared/i18n/index.ts';
 import { communityElement as el } from './elements.ts';
 
-export type ManageGroup = 'general' | 'tags' | 'moderation' | 'ownership';
+export type ManageGroup =
+  'general' | 'tags' | 'stickers' | 'moderation' | 'ownership';
 const titles: Record<ManageGroup, string> = {
   general: t('General'),
   tags: t('Tags'),
+  stickers: t('Stickers'),
   moderation: t('Moderation'),
   ownership: t('Ownership'),
 };

@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import pg from 'pg';
-import { Database } from '../../src/server/database/index.ts';
 import { readWebConfiguration } from '../../src/server/web-configuration/index.ts';
 import {
   assertGroupReconciled,
@@ -84,14 +83,9 @@ await test('protected message storage applies, backs up and restores without cha
     );
     assert.equal(result.status, 0, result.stderr);
   };
-  const migrate = async () => {
-    const database = new Database(url.href);
-    try {
-      await database.migrate();
-    } finally {
-      await database.close();
-    }
-  };
+  // Only the reviewed step: later migrations have their own review.
+  const migrate = () =>
+    historicalMigrations(client, ['118-protected-messages.sql']);
 
   await migrateThrough(client, 117);
   const { accounts } = await seedPersonalQuota(client);

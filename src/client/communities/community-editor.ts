@@ -9,6 +9,7 @@ import { communityField, followCommunityLink } from './elements.ts';
 import { communityPresentationEditor } from './presentation-editor.ts';
 import { mountCommunityCreation } from './community-create.ts';
 import { mountCommunityBadges } from './badges.ts';
+import { mountCommunityStickerEditor } from './community-stickers.ts';
 import { classificationSettings } from './classification.ts';
 import { manageGroups } from './manage-tabs.ts';
 import { mountCommunityGovernance } from './governance.ts';
@@ -52,8 +53,8 @@ export class CommunityEditor {
     const groups = manageGroups(
       host,
       own.role === 'owner'
-        ? ['general', 'tags', 'moderation', 'ownership']
-        : ['general', 'tags', 'moderation'],
+        ? ['general', 'tags', 'stickers', 'moderation', 'ownership']
+        : ['general', 'tags', 'stickers', 'moderation'],
     );
     this.presentation = communityPresentationEditor(groups.general, own, {
       signal,
@@ -75,6 +76,12 @@ export class CommunityEditor {
       }),
     );
     this.options.tags(groups.tags, own.community.id);
+    mountCommunityStickerEditor(groups.stickers, {
+      community: own.community.id,
+      request: (operation, data) =>
+        this.options.controller.request(operation, data),
+      signal,
+    });
     this.governance(groups.moderation, own, groups.ownership);
   }
   private mutate(

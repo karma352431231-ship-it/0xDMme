@@ -1,8 +1,7 @@
 import { t, translatedError } from '../../shared/i18n/index.ts';
-import { stickerLink, stickerReference } from '../../shared/stickers/index.ts';
-import { stickerDisplay, stickerFigure } from '../stickers/index.ts';
+import { stickerLink } from '../../shared/stickers/index.ts';
 import type { SectionView, StickerSection } from '../stickers/index.ts';
-import { glyph, packIcon } from './glyphs.ts';
+import { firstSticker, glyph, packIcon, toolButton } from './glyphs.ts';
 import type { StickerPack } from './public-api.ts';
 
 /** What pack sections need from the account sticker owner. */
@@ -24,33 +23,12 @@ function failure(error: unknown): string {
 function link(id: string): string {
   return stickerLink('public', id);
 }
-function firstSticker(pack: StickerPack): HTMLElement | null {
-  const first = pack.stickers[0];
-  const reference = first ? stickerReference(link(first)) : null;
-  if (!reference) return null;
-  // A shelf icon sits inside its button, so it is never a button itself.
-  const figure = stickerFigure(reference, {
-    ...stickerDisplay(),
-    open: undefined,
-  });
-  figure.setAttribute('aria-hidden', 'true');
-  return figure;
-}
-function toolButton(label: string, run: () => void): HTMLButtonElement {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'sticker-tool';
-  button.textContent = label;
-  button.addEventListener('click', run);
-  return button;
-}
-
 /** One shelf section per own or added pack. */
 export function packSection(pack: StickerPack, port: PackPort): StickerSection {
   return {
     id: `pack-${pack.id}`,
     label: pack.name,
-    icon: () => packIcon(pack.name, firstSticker(pack)),
+    icon: () => packIcon(pack.name, firstSticker(pack.stickers)),
     draw(view) {
       const title = document.createElement('span');
       title.className = 'sticker-pack-title';

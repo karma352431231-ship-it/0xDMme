@@ -357,6 +357,8 @@ const accountStickers = startAccountStickers({
   sync: vault.sync,
   perform: (operation, payload) =>
     publicProfiles.stickerPort(operation, payload),
+  community: (operation, payload) =>
+    communities.stickerPort(operation, payload),
 });
 const recoveryCodes = openMls?.settings;
 const accountSettings = startAccountSettings({

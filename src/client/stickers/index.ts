@@ -49,6 +49,10 @@ export interface AccountStickers {
   open: (sticker: StickerReference) => void;
   /** Saves a picture as a personal sticker; `frame` asks for a square first. */
   save: (picture: Blob, frame: boolean) => Promise<void>;
+  /** Publishes a picture or GIF chosen on the device; null when cancelled. */
+  choose: () => Promise<string | null>;
+  /** The packs changed outside the panel (a community pack). */
+  refresh: () => void;
 }
 let account: AccountStickers | null = null;
 export function setAccountStickers(next: AccountStickers | null): void {
@@ -62,6 +66,16 @@ export function canMakeStickers(): boolean {
 export function makeSticker(picture: Blob, frame = true): Promise<void> {
   if (!account) return Promise.reject(new Error('Sign in to save stickers.'));
   return account.save(picture, frame);
+}
+
+/** Asks for a picture on the device and returns its public sticker ID. */
+export function chooseSticker(): Promise<string | null> {
+  if (!account) return Promise.reject(new Error('Sign in to save stickers.'));
+  return account.choose();
+}
+/** Reads the added packs again after one changed on another screen. */
+export function refreshStickerPacks(): void {
+  account?.refresh();
 }
 
 /** The app's external-media consent, set once at startup for KLIPY stickers. */

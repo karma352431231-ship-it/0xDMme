@@ -14,6 +14,7 @@ import { ProfileBanners } from './profile-banners.ts';
 import { PublicStickers } from './public-stickers.ts';
 import { PublicStickerPacks } from './public-sticker-packs.ts';
 import { ProfileDescriptions } from './profile-descriptions.ts';
+import { DmSettingsStore } from './dm-settings.ts';
 import type {
   PublicModerationStore,
   PublicModerationSubject,
@@ -71,6 +72,7 @@ export class PublicProfileStore {
   }
   readonly banners: ProfileBanners;
   readonly descriptions: ProfileDescriptions;
+  readonly dmSettings: DmSettingsStore;
   readonly stickers: PublicStickers;
   readonly stickerPacks: PublicStickerPacks;
   private readonly pool: pg.Pool;
@@ -95,6 +97,12 @@ export class PublicProfileStore {
       identity: (client, account) => this.identity(client, account),
     });
     this.descriptions = new ProfileDescriptions({
+      authority,
+      capacity,
+      identity: (client, account) => this.identity(client, account),
+    });
+    this.dmSettings = new DmSettingsStore({
+      pool,
       authority,
       capacity,
       identity: (client, account) => this.identity(client, account),

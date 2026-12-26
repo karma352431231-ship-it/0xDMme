@@ -56,6 +56,11 @@ import { communityGovernance } from './community-governance.ts';
 import { communityModeration, sanctionView } from './community-moderation.ts';
 import { seedCommunityTags } from './community-post-tags.ts';
 import { operateCommunityBadge } from './community-badges.ts';
+import {
+  communityPack,
+  communityPackPanel,
+  operateCommunityStickers,
+} from './community-stickers.ts';
 import type { SocialRelation } from '../../shared/social-dm/index.ts';
 import { storePublicReport } from './public-reports.ts';
 import { postCount } from '../../shared/community-posts/index.ts';
@@ -531,6 +536,8 @@ export class CommunityStore {
           profiles: this.profiles,
         }),
       );
+    if (operation.startsWith('sticker-'))
+      return this.stickers(operation, authority, data);
     if (operation.startsWith('badge-'))
       return this.withContext(authority, uuid(data['id']), (context) =>
         operateCommunityBadge(context, operation, data, this.capacity),
@@ -581,6 +588,30 @@ export class CommunityStore {
         }
       }
       return this.state(context);
+    });
+  }
+  /** Pack reads take the shared read turn; changes lock the community. */
+  private stickers(
+    operation: string,
+    authority: ContactAuthority,
+    data: Record<string, unknown>,
+  ): Promise<unknown> {
+    if (operation !== 'sticker-pack' && operation !== 'sticker-panel')
+      return this.withContext(authority, uuid(data['id']), (context) =>
+        operateCommunityStickers(context, operation, data, this.capacity),
+      );
+    const panel = operation === 'sticker-panel';
+    keys(data, panel ? [] : ['id']);
+    return this.withReader<unknown>(authority, ({ client, actor }) => {
+      if (!actor)
+        throw new AccountError(
+          403,
+          'Create your public profile in Profile before participating.',
+        );
+      const reader = { stickers: this.profiles.stickers, viewer: actor.id };
+      return panel
+        ? communityPackPanel(client, reader)
+        : communityPack(client, { ...reader, community: uuid(data['id']) });
     });
   }
   /** Account-scoped social reads share device/session revocation serialization. */

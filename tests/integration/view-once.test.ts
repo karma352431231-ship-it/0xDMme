@@ -345,13 +345,15 @@ await test('populated 106→109 migration preserves every prior source row, ledg
   const completed = await snapshots(c);
   assert.equal(completed.bytes, beforeGroup.bytes);
   // Later migrations add their own empty sources (115: public stickers, 118:
-  // protected messages).
+  // protected messages, 119: DM settings and community stickers).
   assert.deepEqual(
     completed.sources.filter(
       (x) =>
         x.name !== 'group_view_once_payloads' &&
         !x.name.startsWith('public_sticker') &&
-        !x.name.startsWith('protected_'),
+        !x.name.startsWith('protected_') &&
+        !x.name.startsWith('community_sticker') &&
+        x.name !== 'public_profile_dm_settings',
     ),
     beforeGroup.sources,
   );

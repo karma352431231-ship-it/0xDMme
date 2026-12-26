@@ -7328,8 +7328,8 @@ export const catalog: Record<string, readonly [string, string]> = {
     '<div class="search-heading"><button type="button" class="search-back" data-search-close aria-label="关闭搜索">{0}</button><h2 id="conversation-search-title" class="visually-hidden">搜索</h2><form><label for="conversation-query" class="visually-hidden">聊天、联系人或消息中的文字</label><div class="search-input-row">{1}<input id="conversation-query" type="search" maxlength="128" autocomplete="off" spellcheck="false" placeholder="搜索聊天和消息"></div></form></div><div class="search-results"><h3>聊天与联系人</h3><div data-search-chats class="chat-contacts"></div><h3>消息</h3><p data-search-notice role="status"></p><ul data-search-messages></ul></div>',
   ],
   'html.d3072845e018': [
-    '<article class="card public-profile-card"><h2>Public profile</h2>\n<div data-public-create><p>Your handle, public activity and all followed communities are visible on the web. Your private wallet, name and photo are not included in this profile.</p><label>Public handle<input data-public-input type="text" minlength="3" maxlength="31" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="your_handle"></label>\n<p>3–30 unaccented letters, numbers or _. Your handle is unique and fixed for the lifetime of your account.</p>\n<button type="button" class="primary" data-public-action="create">Create public profile</button></div>\n<div data-public-owned hidden></div>\n<section data-public-moderation aria-label="Rejected public files"></section>\n<div><button type="button" data-public-action="moderation-latest" hidden>Latest notices</button><button type="button" data-public-action="moderation-older" hidden>Previous notices</button></div>\n<p data-public-status role="status"></p><button type="button" data-public-action="reload" hidden>Try again</button></article>',
-    '<article class="card public-profile-card"><h2>公开个人资料</h2>\n<div data-public-create><p>你的用户名、公开动态以及所有已关注社区在网页上可见。此个人资料不包含私密钱包信息、姓名和图片。</p><label>公开用户名<input data-public-input type="text" minlength="3" maxlength="31" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="your_handle"></label>\n<p>3–30 个不带重音符号的字母、数字或下划线。用户名唯一，在账户存续期间不可更改。</p>\n<button type="button" class="primary" data-public-action="create">创建公开个人资料</button></div>\n<div data-public-owned hidden></div>\n<section data-public-moderation aria-label="被拒绝的公开文件"></section>\n<div><button type="button" data-public-action="moderation-latest" hidden>最新通知</button><button type="button" data-public-action="moderation-older" hidden>先前通知</button></div>\n<p data-public-status role="status"></p><button type="button" data-public-action="reload" hidden>重试</button></article>',
+    '<article class="card public-profile-card"><h2>Public profile</h2>\n<div data-public-create><p>Your handle, public activity and all followed communities are visible on the web. Your private wallet, name and photo are not included in this profile.</p><label>Public handle<input data-public-input type="text" minlength="3" maxlength="31" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="your_handle"></label>\n<p>3–30 unaccented letters, numbers or _. Your handle is unique and fixed for the lifetime of your account.</p>\n<button type="button" class="primary" data-public-action="create">Create public profile</button></div>\n<div data-public-owned hidden></div>\n<div data-public-dms hidden></div>\n<section data-public-moderation aria-label="Rejected public files"></section>\n<div><button type="button" data-public-action="moderation-latest" hidden>Latest notices</button><button type="button" data-public-action="moderation-older" hidden>Previous notices</button></div>\n<p data-public-status role="status"></p><button type="button" data-public-action="reload" hidden>Try again</button></article>',
+    '<article class="card public-profile-card"><h2>公开个人资料</h2>\n<div data-public-create><p>你的用户名、公开动态以及所有已关注社区在网页上可见。此个人资料不包含私密钱包信息、姓名和图片。</p><label>公开用户名<input data-public-input type="text" minlength="3" maxlength="31" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="your_handle"></label>\n<p>3–30 个不带重音符号的字母、数字或下划线。用户名唯一，在账户存续期间不可更改。</p>\n<button type="button" class="primary" data-public-action="create">创建公开个人资料</button></div>\n<div data-public-owned hidden></div>\n<div data-public-dms hidden></div>\n<section data-public-moderation aria-label="被拒绝的公开文件"></section>\n<div><button type="button" data-public-action="moderation-latest" hidden>最新通知</button><button type="button" data-public-action="moderation-older" hidden>先前通知</button></div>\n<p data-public-status role="status"></p><button type="button" data-public-action="reload" hidden>重试</button></article>',
   ],
   ' and {0} more {1}': [' and {0} more {1}', ' 以及另外 {0} 个{1}'],
   'Followed by ': ['Followed by ', '关注者 '],
@@ -11303,4 +11303,49 @@ export const catalog: Record<string, readonly [string, string]> = {
     '请删除部分文字以添加贴纸。',
   ],
   'Invalid sticker.': ['Invalid sticker.', '无效的贴纸。'],
+  'This person does not accept new DMs.': [
+    'This person does not accept new DMs.',
+    '此人不接受新的私信。',
+  ],
+  'This setting changed on another device. Reload before editing.': [
+    'This setting changed on another device. Reload before editing.',
+    '此设置已在另一台设备上更改。请重新加载后再编辑。',
+  ],
+  'Block new DMs': ['Block new DMs', '阻止新私信'],
+  'Nobody can start a new conversation with you through your handle. Conversations you already have stay open, and you can still write first.':
+    [
+      'Nobody can start a new conversation with you through your handle. Conversations you already have stay open, and you can still write first.',
+      '任何人都不能通过你的用户名发起新对话。已有的对话不受影响，你仍可以主动发消息。',
+    ],
+  'Follow the community to add its stickers.': [
+    'Follow the community to add its stickers.',
+    '关注该社区即可添加其贴纸。',
+  ],
+  'This community has no stickers yet.': [
+    'This community has no stickers yet.',
+    '该社区还没有贴纸。',
+  ],
+  'Manage stickers': ['Manage stickers', '管理贴纸'],
+  'Sticker pack': ['Sticker pack', '贴纸包'],
+  'Add sticker': ['Add sticker', '添加贴纸'],
+  '{0} of {1} stickers': ['{0} of {1} stickers', '{0}/{1} 个贴纸'],
+  'Under review': ['Under review', '审核中'],
+  'Followers can add this pack to their stickers. Owners and moderators choose up to 30 pictures or GIFs.':
+    [
+      'Followers can add this pack to their stickers. Owners and moderators choose up to 30 pictures or GIFs.',
+      '关注者可以将此贴纸包添加到自己的贴纸中。所有者和版主最多可选择 30 张图片或 GIF。',
+    ],
+  'Remove this sticker from the pack?': [
+    'Remove this sticker from the pack?',
+    '从贴纸包中移除此贴纸？',
+  ],
+  'Remove sticker': ['Remove sticker', '移除贴纸'],
+  'Community packs': ['Community packs', '社区贴纸包'],
+  'Direct messages': ['Direct messages', '私信'],
+  'Invalid pack.': ['Invalid pack.', '无效的贴纸包。'],
+  'Invalid pack list.': ['Invalid pack list.', '无效的贴纸包列表。'],
+  'Invalid sticker operation.': [
+    'Invalid sticker operation.',
+    '无效的贴纸操作。',
+  ],
 };

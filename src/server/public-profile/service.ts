@@ -1,7 +1,9 @@
+import type { ProfilePage } from '../../shared/dm-settings/index.ts';
 import type { ModerationMedia } from './moderation-media.ts';
 import type { MentionNotificationPage } from '../../shared/mention-notifications/index.ts';
 import { moderationOperation } from './moderation-operations.ts';
 import { stickerOperation, stickerOperations } from './sticker-operations.ts';
+import { dmOperation, dmOperations } from './dm-operations.ts';
 import { AccountError, keys, uuid } from '../../shared/account/index.ts';
 import type { AccountSession } from '../../shared/account/index.ts';
 import { directoryEvent, verify } from '../../shared/devices/index.ts';
@@ -34,7 +36,8 @@ type PublicProfileResponse =
   | Awaited<ReturnType<PublicProfileStore['banners']['state']>>
   | Awaited<ReturnType<PublicProfileStore['descriptions']['state']>>
   | Awaited<ReturnType<ProfileSocialStore['operate']>>
-  | Awaited<ReturnType<typeof stickerOperation>>;
+  | Awaited<ReturnType<typeof stickerOperation>>
+  | Awaited<ReturnType<typeof dmOperation>>;
 export class PublicProfileService {
   private readonly store: PublicProfileStore;
   private readonly devices: DeviceStore;
@@ -70,6 +73,14 @@ export class PublicProfileService {
   }
   summary(handle: string) {
     return this.pages().summary(publicHandle(handle));
+  }
+  /** The page plus whether anyone may start a conversation. */
+  async page(handle: string): Promise<ProfilePage> {
+    const summary = await this.summary(handle);
+    return {
+      ...summary,
+      acceptsDms: await this.store.dmSettings.accepts(summary.profile.id),
+    };
   }
   memberships(handle: string, after: string | null) {
     return this.pages().memberships(publicHandle(handle), after);
@@ -134,7 +145,9 @@ export class PublicProfileService {
         'follow-notifications-read',
         'moderation-appeal',
       ].includes(operation) &&
-      !(stickerOperations as readonly string[]).includes(operation)
+      ![...stickerOperations, ...dmOperations].some(
+        (known) => known === operation,
+      )
     )
       throw new AccountError(404, 'Public profile operation not found.');
     const proof = publicProfileProof(input);
@@ -160,13 +173,27 @@ export class PublicProfileService {
       operation === 'mention-notifications-read'
     )
       return this.store.mentionOperation(operation, authority, proof.payload);
+    return this.route(operation, authority, proof.payload);
+  }
+  /** Operation families with their own module; the rest is the profile's own. */
+  private async route(
+    operation: string,
+    authority: ContactAuthority,
+    data: Record<string, unknown>,
+  ) {
     if (operation.startsWith('sticker-'))
-      return stickerOperation(this.store, {
-        operation,
-        authority,
-        data: proof.payload,
-      });
-    return this.execute(operation, authority, proof.payload);
+      return stickerOperation(this.store, { operation, authority, data });
+    if (operation.startsWith('dm-'))
+      return dmOperation(this.store.dmSettings, { operation, authority, data });
+    if (operation === 'moderation-media') {
+      keys(data, ['id']);
+      if (!this.moderationMedia)
+        throw new AccountError(503, 'Review media unavailable.');
+      return this.moderationMedia.read(authority, uuid(data['id']));
+    }
+    if (operation.startsWith('moderation-'))
+      return moderationOperation(this.store, { operation, authority, data });
+    return this.execute(operation, authority, data);
   }
   private async execute(
     operation: string,
@@ -198,14 +225,6 @@ export class PublicProfileService {
       return this.socialOperation(operation, authority, data);
     if (operation === 'description-state' || operation === 'description')
       return this.descriptionOperation(operation, authority, data);
-    if (operation === 'moderation-media') {
-      keys(data, ['id']);
-      if (!this.moderationMedia)
-        throw new AccountError(503, 'Review media unavailable.');
-      return this.moderationMedia.read(authority, uuid(data['id']));
-    }
-    if (operation.startsWith('moderation-'))
-      return moderationOperation(this.store, { operation, authority, data });
     if (operation === 'state') {
       keys(data, []);
       return this.store.state(authority);

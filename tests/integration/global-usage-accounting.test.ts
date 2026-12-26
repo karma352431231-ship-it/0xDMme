@@ -479,6 +479,9 @@ await test('statement global accounting preserves populated history and avoids p
             'public_sticker_packs',
             'public_sticker_pack_items',
             'public_sticker_pack_adds',
+            'public_profile_dm_settings',
+            'community_stickers',
+            'community_sticker_adds',
           ].map((name) => ({ name, events: 28 })),
         ].sort((a, b) => a.name.localeCompare(b.name)),
       );

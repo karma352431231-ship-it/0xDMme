@@ -123,6 +123,8 @@ const authored = [
   'src/client/account-stickers',
   'src/shared/stickers',
   'src/shared/public-stickers',
+  'src/shared/community-stickers',
+  'src/shared/dm-settings',
   'src/client/upload-progress',
   'src/client/image-crop',
   'src/shared/communities',

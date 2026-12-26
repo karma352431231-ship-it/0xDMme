@@ -44,6 +44,7 @@ import type { PublicModerationDetails } from '../../shared/moderation-details/in
 import { startCommunityDiscovery } from './discovery.ts';
 import { communityAbout } from './community-about.ts';
 import { communityPageTabs } from './community-page-tabs.ts';
+import { communityStickerPanel } from './community-stickers.ts';
 import type { FeedProfileFollows } from './feed-follow.ts';
 import { startSocialDmUi } from './dms.ts';
 import type { VaultSync } from '../vault-sync/index.ts';
@@ -400,7 +401,17 @@ export function startCommunities(
     detail.summary(screen()!, current, state);
     const postContainer = communityElement('section', '', 'community-posts');
     const about = communityAboutPanel(current, state);
-    communityPageTabs(mounted, { posts: postContainer, about });
+    communityPageTabs(mounted, {
+      posts: postContainer,
+      stickers: state
+        ? communityStickerPanel({
+            community: current.id,
+            request: (operation, data) => controller.request(operation, data),
+            signal: abort.signal,
+          })
+        : null,
+      about,
+    });
     posts.mount(postContainer, {
       community: current.id,
       identity: current,
@@ -597,6 +608,9 @@ export function startCommunities(
       discovery.pause();
       leave();
     },
+    /** Signed community sticker pack requests (26/12/2026). */
+    stickerPort: (operation: string, payload: Record<string, unknown>) =>
+      controller.request(operation, payload),
     /** Way back to the feed a profile was opened from, if any. */
     feedReturnTarget: (): string | null => feedReturn.target(),
     /** Another app page opened: a post reached from there returns to its community. */

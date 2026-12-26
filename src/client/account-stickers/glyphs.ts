@@ -1,3 +1,6 @@
+import { stickerLink, stickerReference } from '../../shared/stickers/index.ts';
+import { stickerDisplay, stickerFigure } from '../stickers/index.ts';
+
 /** Shelf icons of the account's sticker sections (stroke drawing, like Recent). */
 const paths = {
   heart:
@@ -18,4 +21,27 @@ export function packIcon(name: string, image: HTMLElement | null): Element {
   letter.className = 'sticker-shelf-text';
   letter.textContent = [...name][0]?.toUpperCase() ?? '?';
   return letter;
+}
+
+export function firstSticker(stickers: readonly string[]): HTMLElement | null {
+  const first = stickers[0];
+  const reference = first
+    ? stickerReference(stickerLink('public', first))
+    : null;
+  if (!reference) return null;
+  // A shelf icon sits inside its button, so it is never a button itself.
+  const figure = stickerFigure(reference, {
+    ...stickerDisplay(),
+    open: undefined,
+  });
+  figure.setAttribute('aria-hidden', 'true');
+  return figure;
+}
+export function toolButton(label: string, run: () => void): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'sticker-tool';
+  button.textContent = label;
+  button.addEventListener('click', run);
+  return button;
 }

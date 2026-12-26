@@ -11,22 +11,23 @@ import {
   publicHandle,
   publicProfile,
 } from '../../shared/public-profile/index.ts';
-import { profileSummary } from '../../shared/profile-social/index.ts';
-import type { ProfileSummary } from '../../shared/profile-social/index.ts';
+import { profilePage } from '../../shared/dm-settings/index.ts';
+import type { ProfilePage } from '../../shared/dm-settings/index.ts';
 import type { HoverCardProvider } from '../hover-card/index.ts';
 import { showPublicAvatar } from '../public-media/index.ts';
 import type { PublicProfiles } from './controller.ts';
 import { followControl } from './follow.ts';
+import { messageLink } from './message-link.ts';
 
 const cacheTime = 60_000,
   cacheSize = 32;
-const cache = new Map<string, { at: number; value: ProfileSummary }>();
+const cache = new Map<string, { at: number; value: ProfilePage }>();
 
 /** Public summary without cookies, kept briefly so repeated hovers stay cheap. */
 async function summary(
   target: { id: string } | { handle: string },
   signal: AbortSignal,
-): Promise<ProfileSummary> {
+): Promise<ProfilePage> {
   const key = 'id' in target ? `id:${target.id}` : `handle:${target.handle}`;
   const held = cache.get(key);
   if (held && Date.now() - held.at < cacheTime) return held.value;
@@ -36,9 +37,9 @@ async function summary(
           await read(`/api/public-profiles/id/${target.id}`, signal),
         ).handle
       : target.handle;
-  const value = profileSummary(
+  const value = profilePage(
     await read(
-      `/api/public-profiles/${encodeURIComponent(handle)}/page`,
+      `/api/public-profiles/${encodeURIComponent(handle)}/page?dms=1`,
       signal,
     ),
   );
@@ -84,7 +85,7 @@ function count(value: number, one: string, many: string): string {
   ]);
 }
 
-/** Profile preview: photo, @, description, a few figures and Seguir. */
+/** Profile preview: photo, @, description, a few figures, Message and Follow. */
 export function profileHoverProvider(
   controller: PublicProfiles,
 ): HoverCardProvider {
@@ -134,22 +135,26 @@ export function profileHoverProvider(
           'hover-card-stats',
         ),
       );
+      const failed = (error: unknown): void => {
+        card.append(
+          line(
+            'p',
+            error instanceof Error
+              ? translatedError(error.message)
+              : t('Action unavailable.'),
+            'hover-card-error',
+          ),
+        );
+      };
       await followControl(actions, {
         controller,
         target: value.profile.id,
         signal,
-        failed: (error) => {
-          card.append(
-            line(
-              'p',
-              error instanceof Error
-                ? translatedError(error.message)
-                : t('Action unavailable.'),
-              'hover-card-error',
-            ),
-          );
-        },
+        failed,
       });
+      // Your own card has only the edit link.
+      if (controller.profile?.profile.id !== value.profile.id)
+        await messageLink(actions, value, { controller, signal }).catch(failed);
     };
   };
 }

@@ -4,15 +4,29 @@ import { AccountError } from '../../shared/account/index.ts';
 import { publicProfile } from '../../shared/public-profile/index.ts';
 import type { PublicProfile } from '../../shared/public-profile/index.ts';
 import { RequestBudget } from '../request-budget/index.ts';
+import { profilePage } from '../../shared/dm-settings/index.ts';
 import { profileSummary } from '../../shared/profile-social/index.ts';
 import { feedPage } from '../../shared/community-discovery/index.ts';
 import { communityPage } from '../../shared/communities/index.ts';
 import type { PublicProfileService } from './service.ts';
 
+/** Installed apps refuse unknown fields: the DM choice is sent on request. */
+async function profileRead(
+  pages: Pick<PublicProfileService, 'summary'> &
+    Partial<Pick<PublicProfileService, 'page'>>,
+  handle: string,
+  query: URLSearchParams,
+): Promise<unknown> {
+  if (!query.has('dms')) return profileSummary(await pages.summary(handle));
+  if (query.get('dms') !== '1' || !pages.page)
+    throw new AccountError(400, 'Invalid filters.');
+  return profilePage(await pages.page(handle));
+}
+
 export function createPublicProfileHandler(
   read: (handle: string) => Promise<PublicProfile>,
   pages?: Pick<PublicProfileService, 'summary' | 'memberships' | 'activity'> &
-    Partial<Pick<PublicProfileService, 'readById' | 'suggestions'>>,
+    Partial<Pick<PublicProfileService, 'page' | 'readById' | 'suggestions'>>,
 ) {
   const budget = new RequestBudget();
   function send(
@@ -62,7 +76,9 @@ export function createPublicProfileHandler(
         ? ['tab', 'after']
         : section === 'communities'
           ? ['after']
-          : [];
+          : section === 'page'
+            ? ['dms']
+            : [];
     if (
       [...query.keys()].some(
         (key) => !allowed.includes(key) || query.getAll(key).length !== 1,
@@ -71,7 +87,7 @@ export function createPublicProfileHandler(
       throw new AccountError(400, 'Invalid filters.');
     if (!section) return publicProfile(await read(handle));
     if (!pages) throw new AccountError(404, 'Public page unavailable.');
-    if (section === 'page') return profileSummary(await pages.summary(handle));
+    if (section === 'page') return profileRead(pages, handle, query);
     if (section === 'communities')
       return communityPage(await pages.memberships(handle, query.get('after')));
     return feedPage(

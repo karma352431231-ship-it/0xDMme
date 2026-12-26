@@ -5,6 +5,7 @@ import {
 } from '../../shared/public-stickers/index.ts';
 import type { PublicStickerFile } from '../../shared/public-stickers/index.ts';
 import { stickerArt } from '../stickers/index.ts';
+import type { CommunityStickerPack } from '../../shared/community-stickers/index.ts';
 import type { StickerPack } from './public-api.ts';
 
 /**
@@ -17,10 +18,19 @@ export interface SaveSheetPort {
   /** The person's own packs; empty without a public profile. */
   ownPacks: () => Promise<StickerPack[]>;
   toPack: (file: PublicStickerFile, pack: StickerPack) => Promise<void>;
+  /** Packs of the communities the person manages. */
+  communityPacks: () => Promise<CommunityStickerPack[]>;
+  toCommunity: (
+    file: PublicStickerFile,
+    pack: CommunityStickerPack,
+  ) => Promise<void>;
   newPack: (file: PublicStickerFile, name: string) => Promise<void>;
 }
 type Choice =
-  { kind: 'favorites' } | { kind: 'pack'; pack: StickerPack } | { kind: 'new' };
+  | { kind: 'favorites' }
+  | { kind: 'pack'; pack: StickerPack }
+  | { kind: 'community'; pack: CommunityStickerPack }
+  | { kind: 'new' };
 
 function failure(error: unknown): string {
   return error instanceof Error
@@ -48,6 +58,30 @@ function row(
   return { element, input };
 }
 
+/** One titled list of packs that can receive the sticker. */
+function packRows(
+  host: HTMLElement,
+  title: string,
+  packs: readonly {
+    name: string;
+    total: number;
+    group: string;
+    chosen: () => void;
+  }[],
+): void {
+  if (!packs.length) return;
+  const label = document.createElement('p');
+  label.className = 'sticker-save-label';
+  label.textContent = title;
+  host.append(label);
+  for (const pack of packs) {
+    const item = row(pack.name, '▤', { name: pack.group, checked: false });
+    item.input.disabled = pack.total >= publicStickerLimits.perPack;
+    item.input.addEventListener('change', pack.chosen);
+    host.append(item.element);
+  }
+}
+
 /** Shows the menu; resolves true once saved, false when closed without. */
 export function openStickerSaveSheet(
   file: PublicStickerFile,
@@ -57,6 +91,7 @@ export function openStickerSaveSheet(
     preview = document.createElement('div'),
     choices = document.createElement('div'),
     packs = document.createElement('div'),
+    communities = document.createElement('div'),
     name = document.createElement('input'),
     status = document.createElement('p'),
     save = document.createElement('button'),
@@ -72,6 +107,7 @@ export function openStickerSaveSheet(
   heading.textContent = t('Save sticker');
   choices.className = 'sticker-save-choices';
   packs.className = 'sticker-save-packs';
+  communities.className = 'sticker-save-packs';
   name.type = 'text';
   name.className = 'sticker-save-name';
   name.maxLength = publicStickerLimits.packName;
@@ -91,22 +127,37 @@ export function openStickerSaveSheet(
   favorites.input.addEventListener('change', pick({ kind: 'favorites' }));
   const fresh = row(t('New pack'), '+', { name: group, checked: false });
   fresh.input.addEventListener('change', pick({ kind: 'new' }));
-  choices.append(favorites.element, packs, fresh.element, name);
+  choices.append(favorites.element, packs, communities, fresh.element, name);
   dialog.append(preview, heading, choices, status, save);
   void port.ownPacks().then(
     (own) => {
-      if (!own.length || !dialog.isConnected) return;
-      const label = document.createElement('p');
-      label.className = 'sticker-save-label';
-      label.textContent = t('Your packs (public)');
-      packs.append(label);
-      for (const pack of own) {
-        const item = row(pack.name, '▤', { name: group, checked: false });
-        item.input.disabled =
-          pack.stickers.length >= publicStickerLimits.perPack;
-        item.input.addEventListener('change', pick({ kind: 'pack', pack }));
-        packs.append(item.element);
-      }
+      if (!dialog.isConnected) return;
+      packRows(
+        packs,
+        t('Your packs (public)'),
+        own.map((pack) => ({
+          name: pack.name,
+          total: pack.stickers.length,
+          group,
+          chosen: pick({ kind: 'pack', pack }),
+        })),
+      );
+    },
+    () => undefined,
+  );
+  void port.communityPacks().then(
+    (managed) => {
+      if (!dialog.isConnected) return;
+      packRows(
+        communities,
+        t('Community packs'),
+        managed.map((pack) => ({
+          name: pack.name,
+          total: pack.stickers.length + pack.waiting.length,
+          group,
+          chosen: pick({ kind: 'community', pack }),
+        })),
+      );
     },
     () => undefined,
   );
@@ -115,6 +166,8 @@ export function openStickerSaveSheet(
     const run = async (): Promise<void> => {
       if (choice.kind === 'favorites') return port.favorites(file);
       if (choice.kind === 'pack') return port.toPack(file, choice.pack);
+      if (choice.kind === 'community')
+        return port.toCommunity(file, choice.pack);
       return port.newPack(file, stickerPackName(name.value));
     };
     save.addEventListener('click', () => {

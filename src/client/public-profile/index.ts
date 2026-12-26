@@ -22,6 +22,7 @@ import { renderModeration } from './moderation.ts';
 import { showProfilePage } from './page.ts';
 import { ModerationNotifications } from './moderation-notifications.ts';
 import { startProfileEditor } from './profile-editor.ts';
+import { DmSettingControl } from './dm-setting.ts';
 import { profileHoverProvider } from './profile-hover.ts';
 import { registerHoverCard } from '../hover-card/index.ts';
 import type { ExternalMediaConsent } from '../external-media/index.ts';
@@ -66,6 +67,7 @@ export function startPublicProfile(
     prepare: (work) => run(work, { quiet: true }),
     changed: () => controller.refreshModeration(),
   });
+  const dmSetting = new DmSettingControl(controller);
   let mounted: HTMLElement | null = null,
     busy = false,
     failed = false,
@@ -152,6 +154,7 @@ export function startPublicProfile(
         failed = true;
         await controller.refresh();
         await editor.refresh();
+        await dmSetting.refresh();
         if (controller.profile) await controller.refreshModeration();
         failed = false;
         status = controller.profile
@@ -185,6 +188,7 @@ export function startPublicProfile(
         created = true;
         window.dispatchEvent(new Event(publicProfileCreatedEvent));
         await editor.refresh();
+        await dmSetting.refresh();
         privacy.created(choice);
       }).then(() => {
         // After the queue settles, so the profile editor is already shown.
@@ -213,6 +217,7 @@ export function startPublicProfile(
     generation++;
     container.innerHTML = template;
     editor.mount(node('[data-public-owned]'));
+    dmSetting.mount(node('[data-public-dms]'));
     node('[data-public-action="reload"]')?.addEventListener('click', ready);
     bindModeration();
     bindCreate();
@@ -222,6 +227,7 @@ export function startPublicProfile(
   function leave(): void {
     review.leave();
     editor.leave();
+    dmSetting.leave();
     consentAbort.abort();
     mounted = null;
     generation++;
@@ -289,6 +295,7 @@ export function startPublicProfile(
       review.sessionChanged();
       shortcut.clear();
       editor.clear();
+      dmSetting.clear();
       generation++;
       status = '';
       render();

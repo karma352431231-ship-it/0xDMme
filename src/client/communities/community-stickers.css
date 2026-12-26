@@ -1,0 +1,67 @@
+/* A community's sticker pack (26/12/2026): its page tab and its editor. */
+.community-stickers-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+.community-stickers-head:empty,
+.community-sticker-status:empty {
+  display: none;
+}
+.community-stickers-head p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.community-sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 10px;
+}
+#app-shell .community-sticker-grid .chat-sticker {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+#app-shell
+  .community-sticker-grid
+  .chat-sticker
+  :is(.chat-sticker-art, img, video) {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+}
+.community-manage-panel > .community-sticker-card {
+  grid-column: 1 / -1;
+}
+.community-sticker-tile {
+  display: grid;
+  position: relative;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--text-muted);
+  text-align: center;
+}
+#app-shell .community-manage .community-card .community-sticker-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1;
+}

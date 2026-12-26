@@ -17,7 +17,9 @@ import {
   readApiJson,
 } from '../api-response/index.ts';
 import { publicHandle } from '../../shared/public-profile/index.ts';
-import { profileSummary } from '../../shared/profile-social/index.ts';
+import { profilePage } from '../../shared/dm-settings/index.ts';
+import type { ProfilePage } from '../../shared/dm-settings/index.ts';
+import { messageLink } from './message-link.ts';
 import type { ProfileSummary } from '../../shared/profile-social/index.ts';
 import { feedPage } from '../../shared/community-discovery/index.ts';
 import type { FeedEntry } from '../../shared/community-discovery/index.ts';
@@ -130,7 +132,7 @@ export function showProfilePage(
   async function load(): Promise<void> {
     const name = await currentHandle(),
       base = `/api/public-profiles/${encodeURIComponent(name)}`;
-    const summary = profileSummary(await read(`${base}/page`));
+    const summary = profilePage(await read(`${base}/page?dms=1`));
     if (
       typeof handle === 'string' &&
       handle.length === 36 &&
@@ -158,7 +160,7 @@ export function showProfilePage(
     return { ...own, blockedBy: other.blockedBy };
   }
   function render(
-    summary: ProfileSummary,
+    summary: ProfilePage,
     base: string,
     block: ProfileRelation,
   ): void {
@@ -208,13 +210,10 @@ export function showProfilePage(
     // Your own profile has no "Message"; editing sits in the round pencil.
     const own = options.controller?.profile?.profile.id === summary.profile.id;
     if (!apart && !own) {
-      const message = link(
-        header.actions,
-        t('Message'),
-        `#communities?view=dms&dm=${summary.profile.id}`,
-      );
-      message.className = 'profile-message';
-      message.prepend(communityIcon('comment'));
+      void messageLink(header.actions, summary, {
+        controller: options.controller,
+        signal: lifetime.signal,
+      }).catch(error);
     }
     void follow(header, summary, block).catch(error);
     select(tab);

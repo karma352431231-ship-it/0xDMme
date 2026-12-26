@@ -258,6 +258,7 @@ const migrations = [
   '116-post-photos-ten.sql',
   '117-video-stickers.sql',
   '118-protected-messages.sql',
+  '119-dm-settings-community-stickers.sql',
 ];
 
 export interface MaintenanceSnapshot {

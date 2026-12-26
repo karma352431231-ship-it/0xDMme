@@ -62,8 +62,10 @@ export class CommunityNode extends EventTarget {
     else this.attributes.delete(name);
     return force;
   }
-  append(...nodes: CommunityNode[]): void {
-    for (const node of nodes) {
+  append(...nodes: (CommunityNode | string)[]): void {
+    for (const item of nodes) {
+      const node = typeof item === 'string' ? new CommunityNode('#text') : item;
+      if (typeof item === 'string') node.textContent = item;
       node.remove();
       node.parent = this;
       this.children.push(node);

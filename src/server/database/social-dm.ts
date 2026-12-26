@@ -13,6 +13,7 @@ import {
 } from './vault-quota.ts';
 import { openSocialConversation } from './social-conversations.ts';
 import type { SocialRelationRow } from './social-conversations.ts';
+import { closedToNewDms } from './dm-settings.ts';
 
 export interface SocialContext {
   client: pg.PoolClient;
@@ -222,6 +223,18 @@ export class SocialDmStore {
     const row = await this.relation(context, peer);
     if (!row || (await this.blocked(context, peer)))
       throw new AccountError(403, 'DM unavailable.');
+    await this.requireReach(context, peer);
+  }
+  /** A peer that refuses new conversations keeps the ones it already has. */
+  private async requireReach(
+    context: SocialContext,
+    peer: string,
+  ): Promise<void> {
+    const closed = await closedToNewDms(context.client, context.actor.id, [
+      peer,
+    ]);
+    if (closed.has(peer))
+      throw new AccountError(403, 'This person does not accept new DMs.');
   }
   private async relation(
     context: SocialContext,
@@ -238,7 +251,11 @@ export class SocialDmStore {
     row: SocialRelationRow,
     peer: PublicProfile,
   ): Promise<SocialRelation> {
-    const own = await this.ownBlock(context, peer.id);
+    const own = await this.ownBlock(context, peer.id),
+      blocked = await this.blocked(context, peer.id),
+      closed = await closedToNewDms(context.client, context.actor.id, [
+        peer.id,
+      ]);
     return {
       peer,
       requester: row.requester,
@@ -246,7 +263,7 @@ export class SocialDmStore {
       revision: Number(row.revision),
       blocked: own.blocked,
       blockRevision: own.revision,
-      canSend: !(await this.blocked(context, peer.id)),
+      canSend: !blocked && !closed.has(peer.id),
     };
   }
   async state(
@@ -296,6 +313,11 @@ export class SocialDmStore {
         'SELECT actor,target,blocked,revision::text FROM hash_talk.social_blocks WHERE (actor=$1 AND target=ANY($2::uuid[])) OR (target=$1 AND actor=ANY($2::uuid[]))',
         [context.actor.id, page.map((row) => row.peer)],
       );
+      const closed = await closedToNewDms(
+        context.client,
+        context.actor.id,
+        page.map((row) => row.peer),
+      );
       return {
         items: page.map((row) => {
           const peer = profiles.get(row.peer);
@@ -316,10 +338,12 @@ export class SocialDmStore {
                 (b) => b.actor === context.actor.id && b.target === row.peer,
               )?.revision ?? 0,
             ),
-            canSend: !blocks.rows.some(
-              (b) =>
-                b.blocked && (b.actor === row.peer || b.target === row.peer),
-            ),
+            canSend:
+              !closed.has(row.peer) &&
+              !blocks.rows.some(
+                (b) =>
+                  b.blocked && (b.actor === row.peer || b.target === row.peer),
+              ),
           };
         }),
         next: rows.rows.length > 16 ? (page.at(-1)?.peer ?? null) : null,
@@ -331,6 +355,7 @@ export class SocialDmStore {
       const target = await this.target(context, peer);
       if (await this.blocked(context, peer))
         throw new AccountError(403, 'DM unavailable.');
+      await this.requireReach(context, peer);
       const opened = await openSocialConversation({
         client: context.client,
         actor: context.actor.id,

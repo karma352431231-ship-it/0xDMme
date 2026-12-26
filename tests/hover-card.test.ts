@@ -111,6 +111,7 @@ await test('UUID mention preview preserves stable identity and rejects a reused 
               replies: 0,
               communities: 0,
               followers: 1,
+              acceptsDms: true,
             },
       ),
     );
@@ -131,7 +132,7 @@ await test('UUID mention preview preserves stable identity and rejects a reused 
     );
     assert.deepEqual(requests, [
       `/api/public-profiles/id/${id}`,
-      '/api/public-profiles/pessoa/page',
+      '/api/public-profiles/pessoa/page?dms=1',
     ]);
     assert.equal(
       card.children.find((node) => node.className === 'hover-card-title') &&
@@ -142,6 +143,14 @@ await test('UUID mention preview preserves stable identity and rejects a reused 
         ).href,
       `#users?id=${id}`,
     );
+    // Message needs no follow; a profile closed to new DMs shows none.
+    const messages = (host: CommunityNode): string[] => [
+      ...(host.className === 'profile-message'
+        ? [(host as unknown as HTMLAnchorElement).href]
+        : []),
+      ...host.children.flatMap(messages),
+    ];
+    assert.deepEqual(messages(card), [`#communities?view=dms&dm=${id}`]);
     await assert.rejects(
       provider(link(removed))!(
         card as unknown as HTMLElement,
