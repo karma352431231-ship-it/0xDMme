@@ -7,7 +7,7 @@ import deploy_remote as base
 import deploy_public_stickers as stickers
 
 BEFORE = 'bfd344914c13a8e2fbf732a5e157ca9bbb36cfcb'
-REVIEWED = '0000000000000000000000000000000000000000'
+REVIEWED = 'a96e35b7d176b53b2b6e946b34e487daedadd582'
 previous = stickers.previous
 ranking = previous.search.directory.ranking
 # State after 118. Its tables are named here, checked by a test against its own
