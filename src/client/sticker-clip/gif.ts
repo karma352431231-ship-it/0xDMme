@@ -9,7 +9,7 @@ import { GifDecoder } from './gif-decoder.ts';
 import { GifEncoder } from './gif-encoder.ts';
 
 /** The largest GIF read for shrinking, and the longest part kept. */
-export const gifSourceBytes = 25_000_000;
+export const gifSourceBytes = 50_000_000;
 const longestMs = 10_000;
 const clipSide = 480;
 // A GIF may show 24 million pixels in all (`gif-inspection`).
@@ -62,17 +62,27 @@ function fitted(
 function even(value: number): number {
   return Math.max(2, Math.round(value / 2) * 2);
 }
+interface Length {
+  milliseconds: number;
+  frames: number;
+  /** Whether the GIF goes on after the part that is kept. */
+  cut: boolean;
+}
 /** Length of the part that is kept, and how many pictures it has. */
-function measure(bytes: Uint8Array): { milliseconds: number; frames: number } {
+function measure(bytes: Uint8Array): Length {
   let milliseconds = 0,
     frames = 0;
   for (const frame of new GifDecoder(bytes).frames()) {
     milliseconds += frame.duration;
     frames++;
-    if (milliseconds >= longestMs) break;
+    if (milliseconds > longestMs) break;
   }
   if (!frames) throw new Error('This GIF cannot become a sticker.');
-  return { milliseconds: Math.min(milliseconds, longestMs), frames };
+  return {
+    milliseconds: Math.min(milliseconds, longestMs),
+    frames,
+    cut: milliseconds > longestMs,
+  };
 }
 
 async function asClip(
@@ -174,6 +184,37 @@ async function asGif(
   throw new Error('This GIF is too detailed for a sticker.');
 }
 
+/** The GIF as an MP4 sticker; null when it is transparent or the device or
+ * its encoder cannot make one. */
+async function clipOf(
+  bytes: Uint8Array<ArrayBuffer>,
+  source: Length,
+): Promise<PublicStickerFile | null> {
+  const size = { width: clipSide, height: clipSide, bitrate: 1e6 };
+  if (!(await canEncodeClip(size))) return null;
+  try {
+    return stickerFileFromBytes(
+      await asClip(bytes, source.milliseconds),
+      'video/mp4',
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A GIF that already fits becomes an MP4 when that is lighter and nothing is
+ * lost: transparent and longer GIFs stay as they are (owner, 26/12/2026).
+ */
+export async function lighterGif(
+  gif: PublicStickerFile,
+): Promise<PublicStickerFile> {
+  const source = measure(gif.bytes);
+  if (source.cut) return gif;
+  const clip = await clipOf(gif.bytes, source);
+  return clip && clip.bytes.length < gif.bytes.length ? clip : gif;
+}
+
 /**
  * Makes a large GIF fit a sticker, on this device: up to 480 px and its first
  * ten seconds. It becomes a short MP4, which keeps far more detail in 1 MB,
@@ -183,19 +224,10 @@ export async function shrinkGif(
   bytes: Uint8Array<ArrayBuffer>,
 ): Promise<PublicStickerFile> {
   if (bytes.length > gifSourceBytes)
-    throw new Error('Choose a GIF up to 25 MB.');
+    throw new Error('Choose a GIF up to 50 MB.');
   const source = measure(bytes);
-  if (
-    await canEncodeClip({ width: clipSide, height: clipSide, bitrate: 1e6 })
-  ) {
-    try {
-      return stickerFileFromBytes(
-        await asClip(bytes, source.milliseconds),
-        'video/mp4',
-      );
-    } catch {
-      // Transparent, or refused by this encoder: the GIF path still works.
-    }
-  }
-  return stickerFileFromBytes(await asGif(bytes, source), 'image/gif');
+  return (
+    (await clipOf(bytes, source)) ??
+    stickerFileFromBytes(await asGif(bytes, source), 'image/gif')
+  );
 }

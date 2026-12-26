@@ -4,4 +4,4 @@
  * nor the original GIF is uploaded.
  */
 export { chooseClip } from './clip-dialog.ts';
-export { shrinkGif } from './gif.ts';
+export { lighterGif, shrinkGif } from './gif.ts';

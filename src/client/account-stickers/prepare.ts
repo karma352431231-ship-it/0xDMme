@@ -4,15 +4,15 @@ import {
   stickerFileFromBytes,
 } from '../../shared/public-stickers/index.ts';
 import type { PublicStickerFile } from '../../shared/public-stickers/index.ts';
-import { chooseClip, shrinkGif } from '../sticker-clip/index.ts';
+import { chooseClip, lighterGif, shrinkGif } from '../sticker-clip/index.ts';
 import { cropImage } from '../image-crop/index.ts';
 import type { CropShape } from '../image-crop/index.ts';
 
 /**
  * Turns any picture into a sticker on this device (24/11/2026). A still
  * picture is framed square, like a profile photo, and saved as a 512 px PNG
- * (transparency kept). A GIF stays as it is when it fits 1 MB and 1024 px;
- * a larger one is made smaller and a video is cut (26/12/2026).
+ * (transparency kept). A GIF becomes a light MP4 of any size it had, or a
+ * smaller GIF when it is transparent, and a video is cut (26/12/2026).
  * There is no automatic background removal (owner decision).
  */
 const side = 512;
@@ -42,8 +42,6 @@ function mp4Bytes(bytes: Uint8Array): boolean {
  * seconds, with no sound.
  */
 function videoSticker(bytes: Uint8Array<ArrayBuffer>): PublicStickerFile {
-  if (bytes.length > publicStickerBytes)
-    throw new Error('Choose a GIF up to 1 MB for a sticker.');
   try {
     return stickerFileFromBytes(bytes, 'video/mp4');
   } catch {
@@ -123,15 +121,18 @@ async function clipSticker(
   }
 }
 
-/** A GIF that fits stays as it is; a larger one is made smaller here. */
+/** A chosen GIF is made light here; a received sticker keeps its bytes. */
 function gifSticker(
   bytes: Uint8Array<ArrayBuffer>,
+  received: boolean,
 ): PublicStickerFile | Promise<PublicStickerFile> {
+  let fits: PublicStickerFile;
   try {
-    return stickerFileFromBytes(bytes, 'image/gif');
+    fits = stickerFileFromBytes(bytes, 'image/gif');
   } catch {
     return shrinkGif(bytes);
   }
+  return received ? fits : lighterGif(fits);
 }
 
 /**
@@ -148,6 +149,6 @@ export async function prepareSticker(
   const bytes = new Uint8Array(await picture.arrayBuffer());
   if (!picture.type.startsWith('image/') && mp4Bytes(bytes))
     return clipSticker(picture, bytes, frame);
-  if (gifBytes(bytes)) return gifSticker(bytes);
+  if (gifBytes(bytes)) return gifSticker(bytes, !frame);
   return stillSticker(picture, frame);
 }

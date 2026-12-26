@@ -11041,10 +11041,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   ],
   'Add pack': ['Add pack', '添加贴纸包'],
   Added: ['Added', '已添加'],
-  'Choose a GIF up to 1 MB for a sticker.': [
-    'Choose a GIF up to 1 MB for a sticker.',
-    '请选择不超过 1 MB 的 GIF 作为贴纸。',
-  ],
   'Choose an authorized contact to send the sticker.': [
     'Choose an authorized contact to send the sticker.',
     '请选择已授权的联系人来发送贴纸。',
@@ -11264,9 +11260,9 @@ export const catalog: Record<string, readonly [string, string]> = {
     'This GIF is too detailed for a sticker.',
     '此 GIF 过于复杂，无法制成贴纸。',
   ],
-  'Choose a GIF up to 25 MB.': [
-    'Choose a GIF up to 25 MB.',
-    '请选择不超过 25 MB 的 GIF。',
+  'Choose a GIF up to 50 MB.': [
+    'Choose a GIF up to 50 MB.',
+    '请选择不超过 50 MB 的 GIF。',
   ],
   'Video sticker': ['Video sticker', '视频贴纸'],
   'Create sticker': ['Create sticker', '创建贴纸'],
