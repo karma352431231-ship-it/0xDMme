@@ -65,6 +65,9 @@ export interface SettingsPorts {
 
 // Load failures are retried on later readiness calls, up to this many per account.
 const loadAttempts = 3;
+// The code is required to message, so a check that failed is made again: the
+// person must not find out only when a message is refused.
+const codeRetryDelays: readonly number[] = [2_000, 5_000, 15_000, 30_000];
 const interactive = { priority: 'interactive' } as const;
 const pendingLimit = 32;
 const offerKey = (accountId: string) => `0xdmme:push-offer:${accountId}`;
@@ -74,6 +77,19 @@ function failure(label: string, error: unknown): string {
     label,
     error instanceof Error ? translatedError(error.message) : t('not applied.'),
   ]);
+}
+/** Resolves false when the account changes first. */
+function pause(delay: number, signal: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', finish);
+      resolve(!signal.aborted);
+    };
+    const timer = setTimeout(finish, delay);
+    signal.addEventListener('abort', finish, { once: true });
+    if (signal.aborted) finish();
+  });
 }
 function pushKinds(push: AccountSettings['push']): PushPreferences {
   return {
@@ -107,14 +123,22 @@ export class AccountSettingsController {
   private context = new AbortController();
   private state: 'idle' | 'loading' | 'done' = 'idle';
   private attempts = 0;
+  /** The account has a code, as far as this page knows. */
+  private codeConfirmed = false;
   /** The account copy once loaded; null while missing or not loaded. */
   private saved: AccountSettings | null = null;
   private pending: PreferenceChange[] = [];
   private applying = false;
   private writes: Promise<void> = Promise.resolve();
-  constructor(ports: SettingsPorts, completion = new SettingsCompletion()) {
+  private readonly codeRetries: readonly number[];
+  constructor(
+    ports: SettingsPorts,
+    completion = new SettingsCompletion(),
+    codeRetries = codeRetryDelays,
+  ) {
     this.ports = ports;
     this.completion = completion;
+    this.codeRetries = codeRetries;
     this.record = new SettingsRecord(ports.sync);
     this.languageRecord = new LanguageRecord(ports.sync);
     onPreference((change) => this.changed(change));
@@ -141,6 +165,7 @@ export class AccountSettingsController {
     this.context = new AbortController();
     this.state = 'idle';
     this.attempts = 0;
+    this.codeConfirmed = false;
     this.saved = null;
     this.savedLanguage = null;
     this.languageReady = false;
@@ -149,8 +174,8 @@ export class AccountSettingsController {
   /** Called whenever the account and device are ready; starts once per account. */
   ready(): void {
     const session = this.session;
-    if (!session || this.state !== 'idle' || this.attempts >= loadAttempts)
-      return;
+    if (!session || this.state !== 'idle') return;
+    if (this.attempts >= loadAttempts && this.codeConfirmed) return;
     // Wait for the encrypted profile and for any other modal to finish.
     if (!this.ports.privacy.current()) return;
     const modal = document.querySelector<HTMLDialogElement>('dialog[open]');
@@ -160,39 +185,73 @@ export class AccountSettingsController {
       return;
     }
     this.state = 'loading';
-    this.attempts++;
     void this.start(session, this.generation);
   }
+  /** The code never waits for the other settings of an account already set up
+   * here; the first time, it is the step after them. */
   private async start(session: AccountSession, generation: number) {
+    const setUp = this.completion.has(session.accountId);
+    const settings = this.load(session, generation);
+    if (!setUp) await settings;
+    const [loaded] = await Promise.all([
+      settings,
+      this.confirmCode(session, generation),
+    ]);
+    if (generation === this.generation) this.finish(loaded);
+  }
+  /** False when the choices could not be loaded; the reason is shown at the end. */
+  private async load(
+    session: AccountSession,
+    generation: number,
+  ): Promise<boolean> {
+    if (this.attempts >= loadAttempts) return false;
+    this.attempts++;
     try {
       // The person has just opened the account and waits for this screen.
       const value = await this.record.load(session.accountId, interactive);
       const language = await this.languageRecord.load(session.accountId);
-      if (generation !== this.generation) return;
+      if (generation !== this.generation) return false;
       this.savedLanguage = language;
       this.languageReady = true;
       if (language) await this.ports.language?.set(language);
-      if (generation !== this.generation) return;
+      if (generation !== this.generation) return false;
       await this.initializeChoices(session, generation, value);
       this.guard(generation);
-      const complete = await this.codeSaved(session);
-      if (generation === this.generation) this.finish(complete);
+      return true;
     } catch (error: unknown) {
-      if (generation !== this.generation) return;
-      this.state = 'idle';
-      if (this.attempts >= loadAttempts)
+      if (generation === this.generation && this.attempts >= loadAttempts)
         showToast(failure(t('Configurações da conta'), error));
+      return false;
     }
   }
-  private finish(complete: boolean): void {
-    this.state = complete ? 'done' : 'idle';
+  private finish(loaded: boolean): void {
+    this.state = loaded && this.codeConfirmed ? 'done' : 'idle';
     // Leaving a required step is not a failure, so it never uses up attempts.
-    if (!complete) this.attempts = 0;
+    if (loaded && !this.codeConfirmed) this.attempts = 0;
   }
-  private codeSaved(session: AccountSession): Promise<boolean> {
+  private async confirmCode(
+    session: AccountSession,
+    generation: number,
+  ): Promise<void> {
+    const { signal } = this.context;
+    for (const delay of [...this.codeRetries, null]) {
+      try {
+        const saved = await this.codeSaved(session, signal);
+        if (generation === this.generation) this.codeConfirmed = saved;
+        return;
+      } catch {
+        // Offline or still opening: asked again below, then at the next opening.
+        if (delay === null || !(await pause(delay, signal))) return;
+      }
+    }
+  }
+  private codeSaved(
+    session: AccountSession,
+    signal: AbortSignal,
+  ): Promise<boolean> {
     const { recoveryCode } = this.ports;
     if (!recoveryCode) return Promise.resolve(true);
-    return recoveryCode.afterPrivacy(session, this.context.signal);
+    return recoveryCode.afterPrivacy(session, signal);
   }
   private async initializeChoices(
     session: AccountSession,

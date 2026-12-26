@@ -30,6 +30,22 @@ export async function accountsWithRecovery(
   return new Set(rows.map(({ id }) => id));
 }
 
+/** Says whose code is missing, because only that person can solve it. */
+export async function requireRecoveryCodes(
+  client: PoolClient,
+  actor: string,
+  accounts: readonly string[],
+): Promise<void> {
+  const ready = await accountsWithRecovery(client, accounts);
+  if (accounts.every((account) => ready.has(account))) return;
+  throw new AccountError(
+    409,
+    accounts.includes(actor) && !ready.has(actor)
+      ? 'Save your recovery code before messaging.'
+      : 'This person still needs to save their recovery code.',
+  );
+}
+
 export async function accountRecoveryRows(
   client: PoolClient,
   accounts: string[],

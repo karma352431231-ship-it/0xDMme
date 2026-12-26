@@ -594,3 +594,38 @@ await test('a missing recovery code keeps the account setup open until the code 
   assert.equal(asked, 6, 'A finished setup must not ask again.');
   controller.setSession(null);
 });
+
+await test('a failed check asks for the recovery code again, whatever happens to the other settings', async () => {
+  for (const { name, setUp } of [
+    { name: 'account already set up on this device', setUp: true },
+    { name: 'account opening here for the first time', setUp: false },
+  ]) {
+    const sync = new FakeSync();
+    sync.complete = false;
+    sync.refresh = () => Promise.reject(new Error('No connection.'));
+    const account = session();
+    const completion = new SettingsCompletion(null);
+    completion.has = () => setUp;
+    let asked = 0;
+    const controller = new AccountSettingsController(
+      {
+        ...ports(sync).value,
+        recoveryCode: {
+          setSession: () => {},
+          afterPrivacy: () =>
+            ++asked < 3
+              ? Promise.reject(new Error('No connection.'))
+              : Promise.resolve(true),
+        },
+      },
+      completion,
+      [0, 0, 0],
+    );
+    controller.setSession(account);
+    controller.ready();
+    await waitFor(() => asked === 3);
+    await settle();
+    assert.equal(asked, 3, name);
+    controller.setSession(null);
+  }
+});

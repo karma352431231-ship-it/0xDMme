@@ -3706,7 +3706,7 @@ async function exerciseAccountWithoutCode(
       }),
       {
         status: 409,
-        message: 'Protected account archive access is incomplete.',
+        message: 'This person still needs to save their recovery code.',
       },
     );
     const id = crypto.randomUUID();

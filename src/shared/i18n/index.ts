@@ -84,6 +84,8 @@ const plainReasons = new Set([
   contactUnavailable,
   'A new version is ready.',
   'Someone in this conversation cannot receive protected messages yet.',
+  'Save your recovery code before messaging.',
+  'This person still needs to save their recovery code.',
 ]);
 
 function translatedDiagnostic(message: string): string | undefined {

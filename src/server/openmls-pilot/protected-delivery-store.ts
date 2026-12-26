@@ -1,6 +1,7 @@
 import { protectedBackupPage } from './direct-backup.ts';
 import {
   accountRecoveryRows,
+  requireRecoveryCodes,
   readyArchiveMaterial,
 } from './archive-material.ts';
 import { requireProtectedRecipients } from './protected-accounts.ts';
@@ -152,6 +153,10 @@ export class PilotProtectedDeliveryStore {
         peer,
       );
       // Without a code there is no key to open this later: the message waits.
+      await requireRecoveryCodes(client, sender.accountId, [
+        sender.accountId,
+        recipient.accountId,
+      ]);
       const recovery = new Map(
         (
           await accountRecoveryRows(client, [

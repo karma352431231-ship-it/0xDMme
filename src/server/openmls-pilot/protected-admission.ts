@@ -1,31 +1,13 @@
-import type { PoolClient } from 'pg';
 import { AccountError } from '../../shared/account/index.ts';
 import type {
   GroupMessageStore,
   GroupStore,
   MessageStore,
 } from '../database/index.ts';
-import { accountsWithRecovery } from './archive-material.ts';
+import { requireRecoveryCodes } from './archive-material.ts';
 import { newVersionRequired } from '../../shared/openmls-pilot/index.ts';
 import { requireProtectedRecipients } from './protected-accounts.ts';
 import type { ProtectedAccounts } from './protected-accounts.ts';
-
-/** An account without a code has no key to receive anything, so it stays out
- * of the group instead of holding back everyone in it. */
-async function requireRecovery(
-  client: PoolClient,
-  actor: string,
-  accounts: readonly string[],
-): Promise<void> {
-  const ready = await accountsWithRecovery(client, accounts);
-  if (accounts.every((account) => ready.has(account))) return;
-  throw new AccountError(
-    409,
-    accounts.includes(actor) && !ready.has(actor)
-      ? 'Save your recovery code before messaging.'
-      : 'This person still needs to save their recovery code.',
-  );
-}
 
 /** New private and group content from a protected account uses only the
  * protected formats, and only accounts with a recovery code enter a group
@@ -48,6 +30,8 @@ export function requireProtectedAdmission(
   stores.groups?.setMemberAdmission(async (client, actor, entering) => {
     if (!accounts.includes(actor)) return;
     requireProtectedRecipients(accounts, entering);
-    await requireRecovery(client, actor, entering);
+    // An account without a code has no key to receive anything, so it stays out
+    // of the group instead of holding back everyone in it.
+    await requireRecoveryCodes(client, actor, entering);
   });
 }
