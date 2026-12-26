@@ -180,6 +180,8 @@ export function ranking(): ExplorePage {
         previousParticipants: 4,
         upvotes: 6,
         historyComplete: true,
+        interactions: 12,
+        previousInteractions: 8,
       },
     ],
     generation: crypto.randomUUID(),

@@ -1,16 +1,11 @@
 import { communityHref } from '../../shared/app-routes/index.ts';
-import { currentLanguage, t } from '../../shared/i18n/index.ts';
-import type {
-  ExploreFilter,
-  ExplorePage,
-} from '../../shared/community-discovery/index.ts';
+import type { ExplorePage } from '../../shared/community-discovery/index.ts';
 import { showPublicAvatar } from '../public-media/index.ts';
-import { classificationBadges } from './classification.ts';
 import { communityElement as el } from './elements.ts';
 import { communityAvatar } from './presentation.ts';
+import { communityActivity, communityDetail } from './ranking-row.ts';
 
 interface RankingViewOptions {
-  order: ExploreFilter['order'];
   offset: number;
   signal: AbortSignal;
   addCleanup: (cleanup: () => void) => void;
@@ -27,18 +22,24 @@ export function renderCommunityRanking(
     const row = el('li', '', 'ranking-row'),
       open = el('a', '', 'ranking-link'),
       avatar = communityAvatar(item.community.name),
-      copy = el('span', '', 'ranking-copy');
+      copy = el('span', '', 'ranking-side-copy'),
+      numbers = el('span', '', 'ranking-side-numbers');
     open.href = communityHref(item.community);
     copy.append(
       el('strong', item.community.name),
-      el('small', item.community.description),
-      classificationBadges(item.community.classification),
+      communityDetail(item.community),
+    );
+    numbers.append(
+      ...communityActivity({
+        interactions: item.interactions ?? 0,
+        previous: item.previousInteractions ?? 0,
+      }),
     );
     open.append(
       el('span', String(++offset), 'ranking-position'),
       avatar,
       copy,
-      ...rankingStats(item, options.order),
+      numbers,
     );
     row.append(open);
     container.append(row);
@@ -53,33 +54,4 @@ export function renderCommunityRanking(
       );
   }
   return offset;
-}
-
-/** Received gains are displayed without a preceding-window percentage. */
-function rankingStats(
-  item: ExplorePage['items'][number],
-  order: ExploreFilter['order'],
-): HTMLElement[] {
-  const number = (value: number) => value.toLocaleString(currentLanguage());
-  const stat = (value: string, label: string, className = '') => {
-    const node = el('span', '', `ranking-stat ${className}`.trim());
-    node.append(el('strong', value), el('small', label));
-    return node;
-  };
-  const followers = stat(
-    number(item.community.followers),
-    item.community.archived ? t('followers · archived') : t('followers'),
-  );
-  if (order === 'size') return [followers];
-  const growth = stat(
-    `+${number(item.upvotes)}`,
-    t('trending upvotes'),
-    'ranking-growth',
-  );
-  if (!item.historyComplete) growth.title = t('ranking.partial-history');
-  return [
-    followers,
-    stat(number(item.participants), t('ranking.active-label')),
-    growth,
-  ];
 }

@@ -1,6 +1,7 @@
 /*
- * Ranking on phones: what is ranked and the options on one row, then every
- * filter on one row of equal pills, then the list.
+ * Ranking on phones: what is ranked, centered, with the options at the end of
+ * the row; then every filter on one row of equal pills; then the list, which
+ * reaches both screen edges (owner, 26/12/2026).
  */
 @media (max-width: 700px) {
   #app-shell[data-page='comunidades'] :has(> .ranking-scopes) {
@@ -21,10 +22,10 @@
     display: none;
   }
   #app-shell[data-page='comunidades'] .ranking-scopes {
-    display: inline-flex;
     flex-wrap: nowrap;
     gap: 2px;
-    margin: 0 0 10px;
+    width: fit-content;
+    margin: 0 auto 10px;
     padding: 2px;
     border-radius: 10px;
     background: var(--surface-2);
@@ -64,5 +65,24 @@
     color: var(--text-muted);
     font-size: 13px;
     white-space: nowrap;
+  }
+  /* The page's 12px side padding is given back to both lists. */
+  #app-shell[data-page='comunidades'] main .community-ranking,
+  #app-shell[data-page='comunidades'] main .account-ranking-list {
+    margin-inline: -12px;
+  }
+  #app-shell[data-page='comunidades'] main .community-ranking {
+    margin-top: 4px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  #app-shell[data-page='comunidades'] main .ranking-link,
+  #app-shell[data-page='comunidades'] main .account-ranking-row {
+    padding: 12px 16px;
+  }
+  #app-shell[data-page='comunidades'] main .ranking-link {
+    grid-template-columns: 18px 44px minmax(0, 1fr) auto;
+    gap: 10px;
   }
 }

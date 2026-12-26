@@ -313,10 +313,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   'ranking.scope': ['Ranking category', '排行榜类别'],
   'ranking.users': ['Users', '用户'],
   'ranking.user': ['User', '用户'],
-  'ranking.partial-history': [
-    'Collecting activity; this period is not complete yet.',
-    '正在收集活动数据；此时段的数据尚不完整。',
-  ],
   'ranking.received-summary {0} {1} {2} {3}': [
     '{0} views · {1} upvotes · {2} comments · {3} share clicks',
     '{0} 次浏览 · {1} 次赞 · {2} 条评论 · {3} 次分享点击',
@@ -1131,7 +1127,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Interactions compared with the previous period of the same length',
     '互动量与上一个同等时长时段相比',
   ],
-  'ranking.active-label': ['active', '活跃'],
   'feed.refresh': ['Refresh', '刷新'],
   'feed.refresh-label': [
     'Back to the top and load new posts',
@@ -6216,7 +6211,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   Following: ['Following', '已关注'],
   'Created by you': ['Created by you', '你创建的'],
   Followers: ['Followers', '关注者'],
-  'followers · archived': ['followers · archived', '位关注者 · 已归档'],
   'Mutual followers': ['Mutual followers', '共同关注者'],
   'Mutual followers unavailable.': [
     'Mutual followers unavailable.',
@@ -6755,7 +6749,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Video upload is not available yet.',
     '视频上传尚不可用。',
   ],
-  'trending upvotes': ['trending upvotes', '点赞趋势上升'],
   'Use this QR code or code only on your other device.': [
     'Use this QR code or code only on your other device.',
     '请仅在你自己的另一台设备上使用此二维码或代码。',

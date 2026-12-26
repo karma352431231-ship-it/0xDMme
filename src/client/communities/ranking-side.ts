@@ -3,21 +3,17 @@ import { AccountRankingView, rankingPeriods } from './account-ranking.ts';
 import { discoveryMenu } from './discovery-menu.ts';
 import type { RankingPeriod } from '../../shared/community-ranking/index.ts';
 import { communityHref } from '../../shared/app-routes/index.ts';
-import { currentLanguage, t } from '../../shared/i18n/index.ts';
+import { t } from '../../shared/i18n/index.ts';
 import { explorePage } from '../../shared/community-discovery/index.ts';
 import type { Community } from '../../shared/communities/index.ts';
-import {
-  communityTopics,
-  type CommunityTopic,
-} from '../../shared/community-classification/index.ts';
+import type { CommunityTopic } from '../../shared/community-classification/index.ts';
 import type { AccountSession } from '../../shared/account/index.ts';
 import type { VaultAccess } from '../vault-authority/index.ts';
 import { showPublicAvatar } from '../public-media/index.ts';
 import { Communities, communityRead } from './controller.ts';
 import { communityElement as el } from './elements.ts';
 import { communityAvatar } from './presentation.ts';
-import { topicDot } from './classification.ts';
-import { growthLabel } from './ranking-side-growth.ts';
+import { communityActivity, communityDetail } from './ranking-row.ts';
 import { rankingSideFilters } from './ranking-side-filters.ts';
 
 /**
@@ -432,51 +428,7 @@ function fillRow(node: HTMLElement, row: Row, rank: number, tab: RankingTab) {
     communityDetail(row.community),
   );
   // The followed list carries no activity numbers.
-  numbers!.replaceChildren(...(tab === 'following' ? [] : activity(row)));
-}
-function compact(value: number): string {
-  return new Intl.NumberFormat(currentLanguage(), {
-    notation: 'compact',
-  }).format(value);
-}
-/** Topic and followers; without a topic, followers and the description. */
-function communityDetail(community: Community): HTMLElement {
-  const topic = communityTopics.find(
-    (entry) => entry.id === community.classification?.topics[0],
+  numbers!.replaceChildren(
+    ...(tab === 'following' ? [] : communityActivity(row)),
   );
-  const followers = t(
-    community.followers === 1
-      ? 'ranking.follower {0}'
-      : 'ranking.followers {0}',
-    [compact(community.followers)],
-  );
-  const detail = el(
-    'small',
-    topic
-      ? `${t(topic.label)} · ${followers}`
-      : [followers, community.description].filter(Boolean).join(' · '),
-  );
-  if (topic) detail.prepend(topicDot(topic.id));
-  return detail;
-}
-/** What happened in the period and its growth (owner, 26/12/2026). */
-function activity(row: Row): HTMLElement[] {
-  const total = el(
-    'strong',
-    t(
-      row.interactions === 1
-        ? 'ranking.interaction {0}'
-        : 'ranking.interactions {0}',
-      [compact(row.interactions)],
-    ),
-  );
-  total.title = t('ranking.interactions-title');
-  return [
-    total,
-    growthLabel({
-      current: row.interactions,
-      previous: row.previous,
-      title: 'ranking.growth-title',
-    }),
-  ];
 }

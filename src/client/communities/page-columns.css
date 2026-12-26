@@ -34,34 +34,3 @@
     grid-row: 4;
   }
 }
-@media (max-width: 700px) {
-  .ranking-link {
-    grid-template-columns: 22px 36px minmax(0, 1fr) auto;
-    gap: 0 10px;
-    padding: 12px;
-  }
-  .ranking-link > :not(.ranking-stat) {
-    grid-row: 1 / 4;
-  }
-  /* Phones stack the figures, one per line (owner, 25/12/2026: followers must
-   * show here too). The outer two lean on the middle one. */
-  .ranking-stat {
-    display: flex;
-    grid-column: 4;
-    align-items: baseline;
-    align-self: center;
-    justify-content: flex-end;
-    gap: 4px;
-    font-size: var(--fs-small);
-  }
-  .ranking-copy + .ranking-stat:not(:last-child) {
-    align-self: end;
-  }
-  .ranking-growth {
-    align-self: start;
-  }
-  /* Ranked by size there is a single figure. */
-  .ranking-copy + .ranking-stat:last-child {
-    grid-row: 1 / 4;
-  }
-}

@@ -191,9 +191,6 @@
 .hover-card .community-classification-badges {
   margin-block: 0.6rem;
 }
-.ranking-link .ranking-copy .community-classification-badges {
-  margin-top: 0.45rem;
-}
 
 /* The creation form's field-label grid must not stack topic chips. */
 #app-shell .community-topic-picker .community-topic-choice {

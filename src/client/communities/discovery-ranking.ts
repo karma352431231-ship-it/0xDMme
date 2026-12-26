@@ -75,6 +75,7 @@ export class DiscoveryRankingPage {
     const data = new URLSearchParams({
       order: this.filter.order,
       period: this.filter.period,
+      interactions: '1',
     });
     if (this.filter.topics.length)
       data.set('topics', this.filter.topics.join(','));
@@ -106,7 +107,6 @@ export class DiscoveryRankingPage {
     list.replaceChildren();
     paging.replaceChildren();
     this.rank = renderCommunityRanking(list, page.value, {
-      order: this.filter.order,
       offset: rank,
       signal,
       addCleanup: (cleanup) => {

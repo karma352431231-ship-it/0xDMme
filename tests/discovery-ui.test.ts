@@ -109,19 +109,15 @@ for (const language of [
     assert.equal(rows[1]!.querySelector('.ranking-position')?.textContent, '2');
     assert.ok(rows[0]!.textContent.includes('Untranslated community'));
     assert.ok(rows[0]!.textContent.includes('Untranslated description'));
+    const followers = new Intl.NumberFormat(language, { notation: 'compact' });
+    assert.ok(rows[0]!.textContent.includes(followers.format(1234)));
+    const numbers = rows[0]!.querySelector('.ranking-side-numbers')!;
     assert.deepEqual(
-      rows[0]!
-        .querySelectorAll('.ranking-stat')
-        .map((node) => node.textContent),
+      numbers.children.map((node) => node.textContent),
       [
-        (1234).toLocaleString(language) + fixture.t('followers'),
-        '8' + fixture.t('ranking.active-label'),
-        '+6' + fixture.t('trending upvotes'),
+        fixture.t('ranking.interactions {0}').replace('{0}', '12'),
+        fixture.t('ranking.growth-up {0}').replace('{0}', '50.00'),
       ],
-    );
-    assert.equal(
-      rows[1]!.querySelector('.ranking-growth')?.textContent,
-      '+6' + fixture.t('trending upvotes'),
     );
     await ui.refresh();
     assert.equal(host.querySelector('.ranking-row'), rows[0]);
@@ -137,7 +133,6 @@ for (const language of [
     button(host, fixture.t('Largest')).click();
     await settled(fixture);
     assert.equal(host.querySelector('.ranking-position')?.textContent, '1');
-    assert.equal(host.querySelectorAll('.ranking-stat').length, 1);
     assert.equal(requests.at(-1)?.order, 'size');
   });
 
@@ -371,6 +366,25 @@ await test('Discover starts at 24 hours and respects an explicit period choice',
   await settled(fixture);
   assert.equal(fixture.ui.bookmark()?.period, 'all');
   assert.ok(fixture.requests.length >= 2);
+});
+
+await test('a missed automatic ranking refresh keeps the list without a notice', async (t) => {
+  const fixture = discoveryFixture({ view: 'explore' });
+  t.after(() => fixture.ui.leave());
+  const { host, state } = fixture;
+  state.reply = () => Promise.reject(new TypeError('Failed to fetch'));
+  await fixture.published();
+  await settled(fixture);
+  const notice = () => host.querySelector('.community-feedback')?.textContent;
+  assert.notEqual(notice(), '', 'An empty ranking still explains the failure');
+  state.reply = null;
+  await fixture.published();
+  assert.equal(notice(), '');
+  assert.equal(host.querySelectorAll('.ranking-row').length, 1);
+  state.reply = () => Promise.reject(new TypeError('Failed to fetch'));
+  await fixture.published();
+  assert.equal(notice(), '');
+  assert.equal(host.querySelectorAll('.ranking-row').length, 1);
 });
 
 await test('a ranking publication during an existing read reconciles the new snapshot afterward', async (t) => {

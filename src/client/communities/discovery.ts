@@ -253,6 +253,15 @@ export function startCommunityDiscovery(
     page?.reset();
     await load();
   }
+  /** A missed automatic refresh keeps the ranking on screen, without a notice. */
+  async function republish(): Promise<void> {
+    try {
+      await reload();
+    } catch (error: unknown) {
+      if (!list?.children.length) throw error;
+      page?.invalidate();
+    }
+  }
   function feedScrollerReset(): void {
     if (mounted)
       restoreFeedPosition(mounted, {
@@ -451,7 +460,7 @@ export function startCommunityDiscovery(
           await busy;
           if (mounted !== ranking.element) return;
           if (ranking.scope?.active()) await ranking.scope.published();
-          else await run(reload);
+          else await run(republish);
         },
       });
       const text = feedHeading(mounted, view);
