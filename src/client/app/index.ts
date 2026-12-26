@@ -31,7 +31,7 @@ import { keepPageOnStrayDrop } from '../file-drop/index.ts';
 import { startTransientMenus } from '../transient-menu/index.ts';
 import { startScrollbarFade } from '../scrollbars/index.ts';
 import { startPhoneViewport } from '../phone-viewport/index.ts';
-import { startAccount } from '../account/index.ts';
+import { signInStarted, startAccount } from '../account/index.ts';
 import {
   startDevices,
   startEnrollmentEntry,
@@ -69,6 +69,8 @@ import {
   startSettingsCategories,
 } from './pages.ts';
 import { startPanels } from './panels.ts';
+import { plainWorkspace } from './panel-route.ts';
+import { Welcome } from '../welcome/index.ts';
 import { startFocusModality } from '../focus-modality/index.ts';
 import {
   canonicalizePublicConversation,
@@ -262,6 +264,12 @@ const statuses = startStatus(devices, vault.sync, openMls?.status);
 const representatives = startRepresentatives(devices, vault.sync, (message) =>
   account.signStatement(message),
 );
+const welcome = new Welcome({
+  shell: () => document.getElementById('app-shell'),
+  firstVisit: !signInStarted(),
+  protectedMessaging: !!openMls,
+  changed: () => panels?.coverChanged(),
+});
 const messages = startMessages(devices, vault.sync, {
   ...(openMls
     ? {
@@ -283,6 +291,7 @@ const messages = startMessages(devices, vault.sync, {
   directoryChanged: (available) => {
     const shell = document.getElementById('app-shell');
     if (shell) shell.dataset['history'] = available ? 'available' : 'empty';
+    welcome.historyChanged(available);
   },
   unreadChanged: (count) => conversationBadge('private', count),
   directorySettled: (session) => sessionBoot.settled(session),
@@ -411,6 +420,7 @@ function renderAccountLabel(session: AccountSession | null): void {
 }
 const account = startAccount({
   mobileOpening: true,
+  signedOut: (answered) => welcome.sessionRead(answered),
   deviceKeysLost: () => devices.keysLost(),
   privacyChanged: (preferences) => messages.applyPrivacy(preferences),
   privateKey: async (session, walletOpening) => {
@@ -426,6 +436,7 @@ const account = startAccount({
     protection.setSession(session);
     sessionBoot.setSession(session);
     renderAccountShell(session);
+    welcome.sessionChanged(!!session);
     devices.setSession(session);
     openMls?.linkedHistory.setSession(session);
     vault.setSession(session);
@@ -483,6 +494,7 @@ const panels = account.approvalPage
             communities.feedReturnTarget(),
           ),
       },
+      feedCovered: () => welcome.shown,
       publicChatOpened: () => rightColumn?.showChat(),
     });
 // Approval HTML is loaded online and does not install or activate a shell.
@@ -553,7 +565,7 @@ function updateMountedPage(key: PageKey): boolean {
     return true;
   }
   if (key === 'conversas') {
-    if (currentHash !== appAddress()) panels?.routed(key);
+    if (currentHash !== appAddress()) arrangeWorkspace(key);
     return true;
   }
   return currentHash === appAddress();
@@ -614,7 +626,12 @@ function route(): void {
     void pwa?.check();
   });
   pwa?.render();
-  // The approval route returned above, so workspace panels exist here.
+  arrangeWorkspace(key);
+}
+/** The visitor's home page first: the panels read whether it covers them. */
+function arrangeWorkspace(key: PageKey): void {
+  welcome.routed(key === 'conversas' && plainWorkspace(appAddress()));
+  // The approval route returned before this, so workspace panels exist here.
   panels!.routed(key);
 }
 /** Build-time source and license links live in a template of the shell. */
@@ -789,6 +806,7 @@ function mountAccountPanels(key: PageKey): void {
   );
   if (!connectedAccount) {
     mountEnrollmentLogin(container, devices);
+    if (key === 'conversas') welcome.mount(element('page-content'), container);
     return;
   }
   if (key !== 'perfil') return;

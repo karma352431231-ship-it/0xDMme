@@ -367,41 +367,46 @@ await test('guest Post opens guidance rather than a composer; leaving cancels an
   assert.equal(f.body.querySelector('dialog'), null);
 });
 
-await test('visitors see both floating actions; the creation link opens guidance before navigation', async (t) => {
-  const f = dom(t),
-    host = new ActionNode();
-  f.body.append(host);
-  communityNavigation(host as unknown as HTMLElement, {
-    view: 'feed',
-    selected: null,
-    signedIn: false,
+for (const [place, screen] of [
+  ['in the feed', () => new AbortController().signal],
+  // The visitor's home page has no community screen mounted (25/12/2026).
+  ['on the home page', () => null],
+] as const)
+  await test(`visitors ${place} see both floating actions; the creation link opens guidance before navigation`, async (t) => {
+    const f = dom(t),
+      host = new ActionNode();
+    f.body.append(host);
+    communityNavigation(host as unknown as HTMLElement, {
+      view: 'feed',
+      selected: null,
+      signedIn: false,
+    });
+    const choices = host.querySelector('.community-create-choices')!;
+    assert.equal(choices.children.length, 2);
+    const create = choices.children[1] as ActionNode;
+    create.setAttribute('href', create.href);
+    const gate = new PublicActionGate({
+      session: () => null,
+      profile: () => assert.fail('No profile read'),
+    });
+    bindCommunityCreationEntry({
+      access: gate,
+      screen,
+      signedIn: () => false,
+      failed: () => assert.fail('Guidance is not a failure'),
+    });
+    const click = new Event('click', { cancelable: true });
+    Object.defineProperty(click, 'target', { value: create });
+    Object.defineProperty(click, 'button', { value: 0 });
+    f.document.dispatchEvent(click);
+    await turn();
+    assert.equal(click.defaultPrevented, true);
+    assert.ok(
+      f.body
+        .querySelector('dialog')
+        ?.textContent.includes(descriptions['create-community']),
+    );
   });
-  const choices = host.querySelector('.community-create-choices')!;
-  assert.equal(choices.children.length, 2);
-  const create = choices.children[1] as ActionNode;
-  create.setAttribute('href', create.href);
-  const gate = new PublicActionGate({
-    session: () => null,
-    profile: () => assert.fail('No profile read'),
-  });
-  bindCommunityCreationEntry({
-    access: gate,
-    signal: () => new AbortController().signal,
-    signedIn: () => false,
-    failed: () => assert.fail('Guidance is not a failure'),
-  });
-  const click = new Event('click', { cancelable: true });
-  Object.defineProperty(click, 'target', { value: create });
-  Object.defineProperty(click, 'button', { value: 0 });
-  f.document.dispatchEvent(click);
-  await turn();
-  assert.equal(click.defaultPrevented, true);
-  assert.ok(
-    f.body
-      .querySelector('dialog')
-      ?.textContent.includes(descriptions['create-community']),
-  );
-});
 
 await test('a failing prerequisite check after logout is discarded instead of reporting an error for the new screen', async (t) => {
   const f = dom(t),

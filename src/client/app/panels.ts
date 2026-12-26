@@ -84,6 +84,8 @@ export function startPanels(input: {
   publicChat: HTMLElement;
   publicDirectory: HTMLElement;
   communities: PanelCommunities;
+  /** The visitor's home page covers the workspace: no feed is read behind it. */
+  feedCovered: () => boolean;
   /** A public conversation opened: the right column shows Chat again. */
   publicChatOpened: () => void;
 }) {
@@ -109,7 +111,12 @@ export function startPanels(input: {
     apply();
   }
   function feedVisible(): boolean {
-    return page === 'conversas' && wide.matches && layout !== 'solo';
+    return (
+      page === 'conversas' &&
+      wide.matches &&
+      layout !== 'solo' &&
+      !input.feedCovered()
+    );
   }
   function apply(): void {
     shell.dataset['layout'] = layout;
@@ -419,6 +426,8 @@ export function startPanels(input: {
         : '#chats';
       if (appAddress() !== href) navigateApp(href, history.state);
     },
+    /** The home page appeared or left. */
+    coverChanged: apply,
     sessionChanged(): void {
       if (shell.dataset['contactScope'] === 'public')
         void renderPublicDirectory();

@@ -160,7 +160,7 @@ export function startCommunities(
   composer.bind();
   bindCommunityCreationEntry({
     access: participation,
-    signal: () => abort.signal,
+    screen: () => (mounted ? abort.signal : null),
     signedIn: () => session !== null,
     failed: (error) =>
       showToast(

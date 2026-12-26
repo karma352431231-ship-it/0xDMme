@@ -1,5 +1,179 @@
 /** Authored app text. Tuple order: English, Simplified Chinese. */
 export const catalog: Record<string, readonly [string, string]> = {
+  'Everything a private chat needs.': [
+    'Everything a private chat needs.',
+    '私密聊天所需的一切。',
+  ],
+  'Creating one is free.': ['Creating one is free.', '创建完全免费。'],
+  'X never cared about communities. Here, the active ones climb the ranking and get discovered.':
+    [
+      'X never cared about communities. Here, the active ones climb the ranking and get discovered.',
+      'X 从未在意社区。在这里，活跃的社区会登上排行榜，被更多人发现。',
+    ],
+  'Private chats included, with post-quantum encryption.': [
+    'Private chats included, with post-quantum encryption.',
+    '内置私密聊天，采用后量子加密。',
+  ],
+  'Private chats included, end-to-end encrypted.': [
+    'Private chats included, end-to-end encrypted.',
+    '内置私密聊天，端到端加密。',
+  ],
+  'A small, lively community can pass a huge, quiet one.': [
+    'A small, lively community can pass a huge, quiet one.',
+    '小而活跃的社区，可以超越庞大却安静的社区。',
+  ],
+  'Name, photo, banner and a short link.': [
+    'Name, photo, banner and a short link.',
+    '名称、头像、横幅和短链接。',
+  ],
+  "Posts reach people who don't follow you yet.": [
+    "Posts reach people who don't follow you yet.",
+    '帖子会触达尚未关注你的人。',
+  ],
+  'Anyone can post without asking to join.': [
+    'Anyone can post without asking to join.',
+    '任何人无需申请加入即可发帖。',
+  ],
+  'Moderators, badges and post tags.': [
+    'Moderators, badges and post tags.',
+    '管理员、徽章和帖子标签。',
+  ],
+  'Your device seals each message, and only the devices in the chat can open it.':
+    [
+      'Your device seals each message, and only the devices in the chat can open it.',
+      '你的设备会加密每条消息，只有聊天中的设备才能打开。',
+    ],
+  'Every private message has two protections together. Someone would have to break both.':
+    [
+      'Every private message has two protections together. Someone would have to break both.',
+      '每条私密消息都有双重保护，必须同时攻破两者才行。',
+    ],
+  'Trusted across the internet today': [
+    'Trusted across the internet today',
+    '当今互联网广泛信赖',
+  ],
+  'Designed to resist quantum attacks': [
+    'Designed to resist quantum attacks',
+    '专为抵御量子攻击而设计',
+  ],
+  'Nobody can message you until you accept.': [
+    'Nobody can message you until you accept.',
+    '未经你同意，任何人都无法给你发消息。',
+  ],
+  'Up to 200 people.': ['Up to 200 people.', '最多 200 人。'],
+  'Messages and photos that open a single time.': [
+    'Messages and photos that open a single time.',
+    '只能打开一次的消息和照片。',
+  ],
+  'Gone after 24 hours.': ['Gone after 24 hours.', '24 小时后消失。'],
+  'In every chat and group.': [
+    'In every chat and group.',
+    '所有聊天和群组都能用。',
+  ],
+  'Link them with a QR code.': [
+    'Link them with a QR code.',
+    '扫描二维码即可关联。',
+  ],
+  'Get your messages back if you lose every device.': [
+    'Get your messages back if you lose every device.',
+    '即使所有设备都丢失，也能找回消息。',
+  ],
+  'Communities know your @handle. Your name and wallet stay in your private chats.':
+    [
+      'Communities know your @handle. Your name and wallet stay in your private chats.',
+      '社区只知道你的 @用户名。你的名字和钱包只留在私密聊天中。',
+    ],
+  'Your public handle': ['Your public handle', '你的公开用户名'],
+  'Your name and wallet': ['Your name and wallet', '你的名字和钱包'],
+  'Did you land?': ['Did you land?', '落地了吗？'],
+  'Just now. Call you in 5!': [
+    'Just now. Call you in 5!',
+    '刚到，5 分钟后打给你！',
+  ],
+  'Who else is still up?': ['Who else is still up?', '还有谁没睡？'],
+  Wallet: ['Wallet', '钱包'],
+  Example: ['Example', '示例'],
+  Ideas: ['Ideas', '想法'],
+  Team: ['Team', '团队'],
+  'Example ranking: Sharki Classic has the fewest followers and climbs from last to first place because its people are the most active.':
+    [
+      'Example ranking: Sharki Classic has the fewest followers and climbs from last to first place because its people are the most active.',
+      '示例排行榜：Sharki Classic 的关注者最少，但成员最活跃，从最后一名升至第一名。',
+    ],
+  'News, ideas and help from the people building the app.': [
+    'News, ideas and help from the people building the app.',
+    '来自应用开发者的新闻、想法和帮助。',
+  ],
+  'What should we build next?': [
+    'What should we build next?',
+    '我们接下来做什么？',
+  ],
+  'Active communities deserve the spotlight.': [
+    'Active communities deserve the spotlight.',
+    '活跃社区，值得被看见。',
+  ],
+  'Explore communities': ['Explore communities', '探索社区'],
+  'Trending communities': ['Trending communities', '热门社区'],
+  'See the full ranking': ['See the full ranking', '查看完整排行榜'],
+  '{0} active': ['{0} active', '{0} 人活跃'],
+  "You can't buy a spot here.": [
+    "You can't buy a spot here.",
+    '这里的名次买不到。',
+  ],
+  'What moves a community up': [
+    'What moves a community up',
+    '什么能让社区上升',
+  ],
+  'People taking part': ['People taking part', '参与的人数'],
+  'Posts that start conversations': [
+    'Posts that start conversations',
+    '引发讨论的帖子',
+  ],
+  'Upvotes and shares': ['Upvotes and shares', '点赞和分享'],
+  'Members who come back': ['Members who come back', '再次回来的成员'],
+  'Many voices, not just one': [
+    'Many voices, not just one',
+    '多人发声，而非一人独言',
+  ],
+  'A real home for your people.': [
+    'A real home for your people.',
+    '属于你们的真正家园。',
+  ],
+  'A page of its own': ['A page of its own', '专属页面'],
+  'Found by new people': ['Found by new people', '被新朋友发现'],
+  'Open doors': ['Open doors', '大门敞开'],
+  'Your team, your rules': ['Your team, your rules', '你的团队，你的规则'],
+  'Example community page': ['Example community page', '社区页面示例'],
+  'Public name, private wallet.': [
+    'Public name, private wallet.',
+    '公开的名字，保密的钱包。',
+  ],
+  "Take it private. We can't read it.": [
+    "Take it private. We can't read it.",
+    '转为私聊。我们看不到。',
+  ],
+  'Bring your community.': ['Bring your community.', '把你的社区带来。'],
+  'Example conversation': ['Example conversation', '对话示例'],
+  'On your devices': ['On your devices', '在你们的设备上'],
+  'On our server': ['On our server', '在我们的服务器上'],
+  'Unreadable data': ['Unreadable data', '无法读取的数据'],
+  'gm! Are we still on for Friday?': [
+    'gm! Are we still on for Friday?',
+    '早！周五还见面吗？',
+  ],
+  'Yes. Same place, 8 pm.': [
+    'Yes. Same place, 8 pm.',
+    '见，老地方，晚上 8 点。',
+  ],
+  'View-once photo': ['View-once photo', '阅后即焚照片'],
+  'Ready before quantum computers are.': [
+    'Ready before quantum computers are.',
+    '在量子计算机到来之前做好准备。',
+  ],
+  'You decide who gets in': ['You decide who gets in', '由你决定谁能联系你'],
+  'Voice, stickers and GIFs': ['Voice, stickers and GIFs', '语音、贴纸和 GIF'],
+  'All your devices': ['All your devices', '你的所有设备'],
+  'Example profiles': ['Example profiles', '个人资料示例'],
   'Step 1 of 2 · Privacy settings': [
     'Step 1 of 2 · Privacy settings',
     '第 1 步（共 2 步）· 隐私设置',
@@ -7190,10 +7364,11 @@ export const catalog: Record<string, readonly [string, string]> = {
     '0xDMme — local recovery test',
     '0xDMme — 本地恢复测试',
   ],
-  '0xDMme: a private web messenger in development.': [
-    '0xDMme: a private web messenger in development.',
-    '0xDMme：开发中的私密网页通信应用。',
-  ],
+  '0xDMme: communities that rise by real activity, and end-to-end encrypted chats with your wallet as your account.':
+    [
+      '0xDMme: communities that rise by real activity, and end-to-end encrypted chats with your wallet as your account.',
+      '0xDMme：凭真实活跃度上升的社区，以及以钱包为账户的端到端加密聊天。',
+    ],
   ': use fictional accounts and messages only': [
     ': use fictional accounts and messages only',
     '：仅使用虚构账户和消息',

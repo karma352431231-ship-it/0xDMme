@@ -3,7 +3,7 @@ import { t } from '../../shared/i18n/index.ts';
 import type { AccountSession } from '../../shared/account/index.ts';
 import { shortAddress } from '../appearance/index.ts';
 import type { ApprovalFlow } from './approval-flow.ts';
-import { node } from './core.ts';
+import { idleStatus, node } from './core.ts';
 import type { AccountSnapshot } from './core.ts';
 import type { AccountPrivateProfile } from './private-profile.ts';
 import type { WalletPicker } from './wallet-picker.ts';
@@ -56,6 +56,7 @@ export class AccountView {
       !this.walletReturn.state();
     const message = this.find('[data-account-status]');
     if (message) message.textContent = core.status;
+    mounted.setAttribute('data-idle', String(core.status === idleStatus()));
     const profileMessage = this.find('[data-profile-status]');
     if (profileMessage) profileMessage.textContent = core.profileStatus;
     mounted.querySelectorAll<HTMLButtonElement>('button').forEach((button) => {

@@ -41,6 +41,9 @@
   --overlay: rgb(4 7 18 / 62%);
   --shadow: rgb(0 0 0 / 45%);
   --brand-grad: linear-gradient(135deg, #2ee6f6, #3b82f6 55%, #8b5cf6);
+  --icon-ink-start: #2ee6f6;
+  --icon-ink-middle: #3b82f6;
+  --icon-ink-end: #8b5cf6;
   --brand-ink: #ffffff;
   /* QR codes need a light quiet zone and video letterboxing stays black in every theme. */
   --qr-paper: #ffffff;
@@ -82,6 +85,9 @@
   --overlay: rgb(0 0 0 / 66%);
   --shadow: rgb(0 0 0 / 55%);
   --brand-grad: linear-gradient(135deg, #2ee6f6, #3b82f6 55%, #8b5cf6);
+  --icon-ink-start: #2ee6f6;
+  --icon-ink-middle: #3b82f6;
+  --icon-ink-end: #8b5cf6;
   --brand-ink: #ffffff;
   --qr-paper: #ffffff;
   --media-backdrop: #000000;
@@ -119,6 +125,9 @@
   --ok-soft: rgb(5 150 105 / 12%);
   --warn: #b45309;
   --danger: #dc2626;
+  --icon-ink-start: #0891b2;
+  --icon-ink-middle: #2563eb;
+  --icon-ink-end: #7c3aed;
   --check-read: #15803d;
   --overlay: rgb(13 19 48 / 35%);
   --shadow: rgb(13 19 48 / 18%);

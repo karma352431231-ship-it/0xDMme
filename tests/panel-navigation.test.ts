@@ -62,6 +62,7 @@ function checkNavigation(width: number): void {
         dmDirectory: () => Promise.resolve(),
         showProfile: () => () => {},
       },
+      feedCovered: () => false,
       publicChatOpened: () => {
         chatShown++;
       },
@@ -146,6 +147,7 @@ await test('a resolved community address stays readable when opening a private c
         dmDirectory: () => Promise.resolve(),
         showProfile: () => () => {},
       },
+      feedCovered: () => false,
       publicChatOpened: () => {},
     });
     window.addEventListener('0xdmme-route-canonicalized', () =>

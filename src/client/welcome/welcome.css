@@ -1,0 +1,1299 @@
+/*
+ * Home page for visitors (25/12/2026). `data-welcome` on the shell decides
+ * what shows. While it is not "shown", the wrappers vanish from the layout and
+ * the sign-in card sits exactly where it always did.
+ */
+.welcome,
+.welcome-hero,
+.welcome-lead,
+.welcome-actions,
+.welcome-sign-in {
+  display: contents;
+}
+#app-shell [data-welcome-part] {
+  display: none;
+}
+/* The server has not answered yet: only Ping, waiting. */
+#app-shell[data-welcome='checking']
+  .welcome
+  :is(.account-card > :not(.ping), .enrollment-login) {
+  visibility: hidden;
+}
+
+/* The page takes the whole window; phones keep the bottom bar. A column
+ * replaces the workspace grid, whose tracks depend on the chosen layout. */
+#app-shell[data-welcome='shown'] {
+  display: flex;
+  flex-direction: column;
+}
+#app-shell[data-welcome='shown']
+  > :is(
+    .rail,
+    .sidebar,
+    .feed-panel,
+    .feed-strip,
+    .right-switch,
+    .ranking-side
+  ),
+#app-shell[data-welcome='shown'] .page-heading,
+#app-shell[data-welcome='shown'] #page-content > :not(.welcome) {
+  display: none;
+}
+/* The hidden status line follows the page. Left there, it stretches the
+ * document, which then scrolls past the end into an empty screen. */
+#app-shell[data-welcome='shown'] #connection {
+  top: 0;
+  margin: 0;
+}
+#app-shell[data-welcome='shown'][data-page='conversas'] > main {
+  display: block;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: var(--bg);
+}
+[data-welcome='shown'] .welcome {
+  --welcome-gutter: clamp(20px, 5vw, 72px);
+  display: block;
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1.55;
+}
+#app-shell[data-welcome='shown'] :is(.welcome-lead, .welcome-sign-in),
+#app-shell[data-welcome='shown'] .welcome-hero [data-welcome-part],
+#app-shell[data-welcome='shown'] .welcome-section {
+  display: block;
+}
+.welcome :is(h2, p, dl, dd) {
+  margin: 0;
+}
+
+/* Top bar */
+#app-shell[data-welcome='shown'] .welcome-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: max(12px, env(safe-area-inset-top))
+    max(
+      var(--welcome-gutter),
+      calc((100% - 1360px) / 2 + var(--welcome-gutter))
+    )
+    12px;
+  background: var(--bg);
+}
+.welcome-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+}
+.welcome-link,
+#app-shell .welcome-enter {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  white-space: nowrap;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+#app-shell .welcome-enter {
+  margin-right: -14px;
+  color: var(--accent-text);
+}
+:is(.welcome-link, .welcome-enter):hover {
+  background: var(--surface-2);
+}
+
+/* Opening */
+[data-welcome='shown'] .welcome-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 72px);
+  max-width: 1360px;
+  min-height: min(720px, calc(var(--viewport-height, 100dvh) - 76px));
+  margin-inline: auto;
+  padding: 24px var(--welcome-gutter) 56px;
+}
+.welcome .welcome-title {
+  font-size: clamp(38px, 4.3vw, 64px);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.welcome-intro {
+  max-width: 46ch;
+  padding-top: 24px;
+  color: var(--text-soft);
+  font-size: clamp(17px, 1.35vw, 20px);
+}
+.welcome-stage {
+  position: relative;
+  isolation: isolate;
+}
+.welcome-stage::before {
+  content: '';
+  position: absolute;
+  inset: -6% -4%;
+  z-index: -1;
+  background: radial-gradient(closest-side, var(--accent-soft), transparent);
+}
+.welcome-ping {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.welcome-ping-head {
+  animation: welcome-float 6s ease-in-out infinite;
+}
+.welcome-ping-hand {
+  transform-origin: 205px 740px;
+  animation: welcome-wave 6s ease-in-out infinite;
+}
+.welcome-ping-blink {
+  opacity: 0;
+  animation: welcome-blink 5.2s linear infinite;
+}
+@keyframes welcome-float {
+  50% {
+    transform: translateY(-14px);
+  }
+}
+@keyframes welcome-wave {
+  0%,
+  34%,
+  100% {
+    transform: rotate(0);
+  }
+  6%,
+  18% {
+    transform: rotate(-13deg);
+  }
+  12%,
+  24% {
+    transform: rotate(9deg);
+  }
+}
+@keyframes welcome-blink {
+  0%,
+  95.5%,
+  99%,
+  100% {
+    opacity: 0;
+  }
+  96%,
+  98.5% {
+    opacity: 1;
+  }
+}
+
+/* The account card, without the text this page already says. */
+/* One row of choices; an open wallet list takes the row for itself. */
+#app-shell[data-welcome='shown'] .welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 12px;
+  padding-top: 32px;
+}
+[data-welcome='shown'] .welcome-sign-in {
+  max-width: 460px;
+}
+[data-welcome='shown']
+  .welcome-sign-in:is(
+    :has([data-wallet-picker-toggle][aria-expanded='true']),
+    :has(.enrollment-login[open]),
+    :has([data-wallet-return]:not([hidden]))
+  ) {
+  flex: 1 0 100%;
+}
+/* The bar still leads to Communities while someone signs in. */
+#app-shell[data-welcome='shown']
+  .welcome-sign-in:is(
+    :has([data-wallet-picker-toggle][aria-expanded='true']),
+    :has(.enrollment-login[open]),
+    :has([data-wallet-return]:not([hidden]))
+  )
+  ~ .welcome-browse {
+  display: none;
+}
+#app-shell[data-welcome='shown'] .welcome-actions > .welcome-browse {
+  display: inline-flex;
+  min-height: 54px;
+  margin: 0;
+}
+.welcome-also {
+  max-width: 52ch;
+  padding-top: 18px;
+  color: var(--text-muted);
+  font-size: var(--fs-body);
+}
+#app-shell[data-welcome='shown'] .welcome-sign-in .account-section {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+#app-shell[data-welcome='shown'] .welcome-sign-in .account-card {
+  padding: 0;
+}
+[data-welcome='shown']
+  .welcome-sign-in
+  :is(
+    .account-card > .ping,
+    .account-card > .eyebrow,
+    [data-account-title],
+    [data-account-intro],
+    .account-section[data-idle='true'] [data-account-status]
+  ) {
+  display: none;
+}
+#app-shell[data-welcome='shown']
+  .welcome-sign-in
+  .account-card
+  > .primary:not([hidden]) {
+  min-height: 54px;
+  margin: 0;
+  padding: 0 30px;
+  border-radius: 999px;
+  font-size: 17px;
+  font-weight: 600;
+}
+#app-shell[data-welcome='shown'] .welcome-sign-in .enrollment-login {
+  margin-top: 14px;
+  padding: 0;
+  border: 0;
+  color: var(--text-muted);
+}
+#app-shell[data-welcome='shown'] .welcome-sign-in .enrollment-login summary {
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 44px;
+}
+
+/* The title is two short clauses: break at the comma, not inside a word. */
+.welcome-title:lang(zh) {
+  word-break: keep-all;
+}
+
+/* Ping looks over the top of the ranking. */
+.welcome-podium > .welcome-ping {
+  width: 60%;
+  margin: 0 auto -6.5%;
+}
+.welcome-board {
+  position: relative;
+  padding: 20px 10px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 26px;
+  background: var(--panel);
+}
+.welcome-board-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px 10px;
+}
+.welcome-board-head strong {
+  font-family: var(--font-display);
+  font-size: 18px;
+}
+.welcome-board-head span {
+  color: var(--text-muted);
+  font-size: var(--fs-body);
+}
+.welcome-board-more {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  color: var(--accent-text);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+/* Rows are placed by --place, so a new ranking slides into position. */
+.welcome-ranking {
+  --row: 62px;
+  position: relative;
+  height: calc(var(--row) * 5);
+}
+.welcome-rank-row {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  grid-template-columns: 22px 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  height: var(--row);
+  padding: 0 14px;
+  border-radius: 16px;
+  background: var(--panel);
+  transform: translateY(calc(var(--place, 0) * 100%));
+  transition: transform 0.8s cubic-bezier(0.3, 1.15, 0.4, 1);
+}
+.welcome-rank-row[data-move='up'] {
+  z-index: 1;
+}
+/* The week's activity, against the most active community. */
+.welcome-rank-row > i {
+  position: absolute;
+  inset: 3px 0;
+  border-radius: inherit;
+  background: var(--surface-3);
+  clip-path: inset(0 calc(100% - var(--share, 0) * 100%) 0 0 round 14px);
+  transition: clip-path 0.9s ease-out;
+}
+.welcome-rank-row[data-star] > i {
+  background: var(--brand-grad);
+  opacity: 0.32;
+}
+.welcome-rank-row > :not(i) {
+  position: relative;
+}
+.welcome-rank-row > b {
+  color: var(--text-muted);
+  font: 600 14px var(--font-mono);
+  text-align: right;
+}
+.welcome-rank-photo {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+/* One picture holds the five photos, side by side; the frame hides a pixel
+ * around each, so a neighbour never shows at the edge. */
+.welcome-rank-photo > img {
+  display: block;
+  max-width: none;
+  margin: -1px;
+}
+.welcome-rank-photo[data-picture='1'] > img {
+  margin-left: -47px;
+}
+.welcome-rank-photo[data-picture='2'] > img {
+  margin-left: -93px;
+}
+.welcome-rank-photo[data-picture='3'] > img {
+  margin-left: -139px;
+}
+.welcome-rank-photo[data-picture='4'] > img {
+  margin-left: -185px;
+}
+.welcome-rank-name,
+.welcome-rank-numbers {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+}
+.welcome .welcome-rank-name > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.welcome-rank-numbers {
+  justify-items: end;
+  font-size: var(--fs-body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.welcome-rank-row small {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+.welcome-rank-numbers > small[data-trend='up'] {
+  color: var(--ok);
+}
+.welcome-rank-numbers > small[data-trend='down'] {
+  color: var(--danger);
+}
+.welcome [data-topic='meme'] {
+  --tone: var(--topic-meme);
+}
+.welcome [data-topic='ai'] {
+  --tone: var(--topic-ai);
+}
+.welcome [data-topic='tech'] {
+  --tone: var(--topic-tech);
+}
+.welcome-topic::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+/* Symbols: one line, in the brand's gradient */
+.welcome-ink {
+  position: absolute;
+}
+.welcome-ink stop {
+  stop-color: var(--icon-ink-start);
+}
+.welcome-ink stop:nth-child(2) {
+  stop-color: var(--icon-ink-middle);
+}
+.welcome-ink stop:nth-child(3) {
+  stop-color: var(--icon-ink-end);
+}
+.welcome-icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: url('#welcome-ink');
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* What counts */
+.welcome-signals ul {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  padding: 44px 0 0;
+  list-style: none;
+}
+.welcome-signals li {
+  padding: 4px 20px 4px 24px;
+  border-left: 1px solid var(--line-strong);
+  font-family: var(--font-display);
+  font-size: clamp(18px, 1.6vw, 23px);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+.welcome-signals .welcome-icon {
+  display: block;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 22px;
+}
+
+/* A page of one's own */
+.welcome-home {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 40px clamp(28px, 6vw, 104px);
+  padding-top: 44px;
+}
+.welcome-card {
+  position: relative;
+  display: grid;
+  padding-bottom: 26px;
+  border: 1px solid var(--line-strong);
+  border-radius: 26px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.welcome-card-banner {
+  height: clamp(110px, 11vw, 168px);
+  background: var(--brand-grad);
+}
+.welcome-card-photo {
+  width: 84px;
+  height: 84px;
+  margin: -46px 0 14px 24px;
+}
+.welcome-card > :is(strong, small, p) {
+  padding: 0 24px;
+}
+.welcome-card > strong {
+  font-family: var(--font-display);
+  font-size: 24px;
+}
+.welcome-card > small {
+  color: var(--text-muted);
+  font-size: var(--fs-body);
+  overflow-wrap: anywhere;
+}
+.welcome-card > p {
+  padding-top: 10px;
+}
+.welcome-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 24px 18px;
+  font-size: var(--fs-small);
+}
+.welcome-card-tags > span {
+  padding: 3px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+}
+.welcome-card-post {
+  display: grid;
+  gap: 6px;
+  padding: 18px 24px 0;
+  border-top: 1px solid var(--line);
+}
+.welcome-card-post > p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.welcome-card-post > p:first-child {
+  font-size: var(--fs-body);
+}
+.welcome-card-post > p:first-child > span {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.welcome-card-post > p:last-child {
+  color: var(--text-muted);
+  font-size: var(--fs-body);
+}
+.welcome-card-post .welcome-icon {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+}
+.welcome-card-post .welcome-icon + .welcome-icon {
+  margin-left: 12px;
+}
+.welcome-parts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px 36px;
+}
+.welcome-parts .welcome-icon {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 10px;
+}
+.welcome-parts dt {
+  font-weight: 700;
+}
+.welcome-parts dd {
+  padding-top: 4px;
+  color: var(--text-muted);
+}
+
+#app-shell[data-welcome='shown'] .welcome-section.welcome-closing {
+  padding-bottom: 0;
+  text-align: center;
+}
+.welcome-closing :is(h2, .welcome-text) {
+  margin-inline: auto;
+}
+.welcome-closing h2 {
+  font-size: clamp(36px, 5.1vw, 74px);
+}
+/* Ping rises behind the footer line, with the communities around it. */
+.welcome-crowd {
+  display: flow-root;
+  max-width: 1040px;
+  margin: 48px auto 0;
+  overflow: clip;
+  overflow-clip-margin: 0;
+}
+.welcome-crowd > .welcome-ping {
+  width: min(62%, 560px);
+  margin: 0 auto -4.5%;
+}
+.welcome-ping-cheer-left {
+  transform-origin: 215px 480px;
+  animation: welcome-cheer 1.6s ease-in-out infinite alternate;
+}
+.welcome-ping-cheer-right {
+  transform-origin: 880px 540px;
+  animation: welcome-cheer 1.6s ease-in-out -0.5s infinite alternate-reverse;
+}
+@keyframes welcome-cheer {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(7deg);
+  }
+}
+.welcome-crowd > .welcome-rank-photo {
+  position: absolute;
+  scale: var(--size);
+  animation: welcome-drift 5s ease-in-out var(--late, 0s) infinite alternate;
+}
+.welcome-crowd > :nth-child(1) {
+  --size: 1.9;
+  top: 22%;
+  left: 8%;
+}
+.welcome-crowd > :nth-child(2) {
+  --size: 1.45;
+  --late: -2s;
+  top: 64%;
+  left: 14%;
+}
+.welcome-crowd > :nth-child(3) {
+  --size: 1.6;
+  --late: -3.5s;
+  top: 8%;
+  right: 3%;
+}
+.welcome-crowd > :nth-child(4) {
+  --size: 1.45;
+  --late: -1s;
+  top: 74%;
+  right: 2%;
+}
+.welcome-crowd > :nth-child(5) {
+  --size: 1.8;
+  --late: -4.2s;
+  top: 42%;
+  right: 10%;
+}
+@keyframes welcome-drift {
+  from {
+    translate: 0 -7px;
+  }
+  to {
+    translate: 0 9px;
+  }
+}
+#app-shell .welcome-browse[data-strong] {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Sections */
+#app-shell[data-welcome='shown'] .welcome-section {
+  max-width: 1360px;
+  margin-inline: auto;
+  padding: clamp(56px, 7vw, 100px) var(--welcome-gutter);
+}
+.welcome-section h2 {
+  max-width: 20ch;
+  font-size: clamp(30px, 3.5vw, 50px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.welcome-text {
+  max-width: 58ch;
+  padding-top: 18px;
+  color: var(--text-soft);
+}
+
+/* Ping keeps the secret above the conversation. */
+.welcome-private {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.62fr);
+  align-items: end;
+  gap: 24px clamp(28px, 6vw, 104px);
+}
+.welcome-private > .welcome-stage {
+  width: min(100%, 290px);
+  margin: 0 auto -34px;
+}
+.welcome-private h2 {
+  max-width: 14ch;
+}
+/* Two short sentences: Chinese breaks between them, not inside a word. */
+.welcome-private h2:lang(zh) {
+  word-break: keep-all;
+}
+
+/* One message, two readings */
+.welcome-sealed {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 44px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  overflow: hidden;
+}
+.welcome-sealed > p {
+  padding: 10px clamp(18px, 3vw, 40px);
+}
+.welcome-sealed > p:nth-child(even) {
+  background: var(--surface);
+}
+.welcome-sealed > p:nth-last-of-type(-n + 2) {
+  padding-bottom: 36px;
+}
+.welcome .welcome-sealed-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 24px 14px;
+  color: var(--text-muted);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+.welcome-bubble {
+  display: flex;
+}
+.welcome-bubble > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 34ch;
+  padding: 10px 16px;
+  border-radius: 20px 20px 20px 6px;
+  background: var(--recv);
+}
+.welcome-bubble[data-side='out'] {
+  justify-content: flex-end;
+}
+.welcome-bubble[data-side='out'] > span {
+  border-radius: 20px 20px 6px 20px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.welcome-once {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px dashed currentColor;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+}
+.welcome-stored {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.welcome-stored > .welcome-icon {
+  display: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* A message on its way: it shows, the lock crosses, the data settles. */
+.welcome-bubble > span,
+.welcome-stored > span {
+  transition:
+    opacity 0.35s ease-out,
+    scale 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.welcome-bubble > span {
+  transform-origin: 0 100%;
+}
+.welcome-bubble[data-side='out'] > span {
+  transform-origin: 100% 100%;
+}
+.welcome-sealed [data-out] {
+  opacity: 0;
+}
+.welcome-bubble > [data-out] {
+  scale: 0.8;
+}
+.welcome-stored > span {
+  transition-property: opacity, color;
+}
+.welcome-stored > [data-writing] {
+  color: var(--accent-text);
+}
+.welcome-seal {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background:
+    linear-gradient(var(--panel), var(--panel)) padding-box,
+    var(--brand-grad) border-box;
+  opacity: 0;
+  pointer-events: none;
+}
+.welcome-seal > .welcome-icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* Two keys, one seal */
+#app-shell[data-welcome='shown'] .welcome-quantum {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: clamp(28px, 6vw, 104px);
+}
+#app-shell[data-welcome='shown'] .welcome-quantum .welcome-stage {
+  max-width: 440px;
+}
+.welcome-keys {
+  display: flex;
+  padding-top: 34px;
+}
+.welcome-keys > div {
+  flex: 1 1 0;
+  padding: 18px 26px 20px;
+  border: 3px solid transparent;
+  border-radius: 34px;
+  background:
+    linear-gradient(var(--bg), var(--bg)) padding-box,
+    var(--brand-grad) border-box;
+}
+/* The rims overlap like links of a chain: neither opens alone. */
+.welcome-keys > div + div {
+  margin-left: -14px;
+}
+.welcome-keys dt {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+}
+.welcome-keys dd {
+  padding-top: 4px;
+  color: var(--text-muted);
+  font-size: var(--fs-body);
+  line-height: 1.4;
+}
+/* What is inside a private chat */
+.welcome-section h3 {
+  margin: 0;
+  padding-top: clamp(44px, 5vw, 68px);
+  font-family: var(--font-display);
+  font-size: clamp(23px, 2.2vw, 31px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.welcome-features {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+  padding-top: 24px;
+}
+.welcome-features > div {
+  grid-column: span 4;
+  padding: 26px 26px 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 24px;
+  background: var(--panel);
+}
+.welcome-features .welcome-icon {
+  display: block;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 18px;
+}
+.welcome-features dt {
+  font-weight: 700;
+}
+.welcome-features dd {
+  padding-top: 2px;
+  color: var(--text-muted);
+}
+/* Seven features fill both rows: four, then three. */
+@media (min-width: 1001px) {
+  .welcome-features > :first-child:nth-last-child(7),
+  .welcome-features > :first-child:nth-last-child(7) ~ :nth-child(-n + 4) {
+    grid-column: span 3;
+  }
+}
+
+/* Public side */
+.welcome-browse {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  margin-top: 28px;
+  padding: 0 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-weight: 600;
+}
+.welcome-browse:hover {
+  background: var(--surface-2);
+}
+/* One person at the top, two parts of the app below. */
+.welcome-identities {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 clamp(14px, 2vw, 28px);
+  padding-top: 40px;
+}
+.welcome-you {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 74px;
+  text-align: center;
+}
+.welcome-you::before {
+  content: '';
+  position: absolute;
+  inset: 22px calc(25% - 4px) 0;
+  border: 2px solid var(--line-strong);
+  border-bottom: 0;
+  border-radius: 26px 26px 0 0;
+}
+.welcome-you > span {
+  position: relative;
+  display: inline-block;
+  padding: 7px 26px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+}
+.welcome-identity {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  padding: 24px clamp(18px, 2.2vw, 32px) clamp(18px, 2.2vw, 32px);
+  border: 2px solid transparent;
+  border-radius: 28px;
+}
+/* Public is open and colored; private is dark, inside the brand's rim. */
+.welcome-identity[data-public] {
+  background: color-mix(in srgb, var(--topic-nft) 24%, var(--panel));
+}
+.welcome-identity[data-private] {
+  background:
+    linear-gradient(var(--panel), var(--panel)) padding-box,
+    var(--brand-grad) border-box;
+}
+.welcome-identity-head,
+.welcome-identity-person,
+.welcome-identity-community,
+.welcome-identity-counts {
+  display: flex;
+  align-items: center;
+}
+.welcome-identity-head {
+  gap: 10px;
+}
+.welcome-identity-head > em {
+  margin-left: auto;
+  padding: 3px 14px;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  font-size: var(--fs-body);
+  font-style: normal;
+  font-weight: 600;
+}
+.welcome-identity[data-public] .welcome-icon {
+  stroke: currentColor;
+}
+.welcome-identity-person {
+  gap: 18px;
+  padding: 26px 0;
+}
+.welcome-identity-person > span:last-child {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+}
+.welcome-identity-person strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  font-family: var(--font-display);
+  font-size: clamp(24px, 2.3vw, 32px);
+}
+.welcome-identity-person i {
+  font-family: var(--font-mono);
+  font-size: 0.62em;
+  font-style: normal;
+}
+.welcome-identity small {
+  color: var(--text-soft);
+  font-size: var(--fs-body);
+}
+.welcome-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+}
+.welcome-identity[data-public] .welcome-avatar {
+  background: var(--topic-nft);
+}
+.welcome-owl-body {
+  fill: var(--icon-ink-end);
+}
+.welcome-owl-eye {
+  fill: var(--brand-ink);
+}
+.welcome-owl-pupil {
+  fill: var(--icon-ink-end);
+}
+.welcome-owl-beak {
+  fill: var(--topic-cat);
+}
+.welcome-identity-scene {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  min-height: 176px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--bg);
+}
+.welcome-identity[data-private] > .welcome-identity-scene {
+  gap: 12px;
+  background: var(--surface-3);
+}
+.welcome-identity-community {
+  gap: 12px;
+  margin-bottom: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.welcome-identity-counts {
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: var(--fs-body);
+}
+.welcome-identity-counts > .welcome-icon {
+  width: 20px;
+  height: 20px;
+}
+.welcome-identity-counts > .welcome-icon + .welcome-icon {
+  margin-left: 12px;
+}
+
+@media (max-width: 1000px) {
+  .welcome-features > div {
+    grid-column: span 6;
+  }
+  .welcome-features > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  /* One line each, instead of five squeezed columns. */
+  .welcome-signals ul {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 28px;
+  }
+  .welcome-signals li {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+    border-left: 0;
+    font-size: 20px;
+  }
+  .welcome-signals .welcome-icon {
+    width: 32px;
+    height: 32px;
+    margin: 0;
+  }
+}
+@media (max-width: 700px) {
+  /* The line runs down from the person to one card and then the other. */
+  .welcome-you {
+    height: 64px;
+  }
+  .welcome-you::before,
+  .welcome-identity[data-private]::before {
+    content: '';
+    position: absolute;
+    inset: 20px calc(50% - 1px) 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--line-strong);
+  }
+  .welcome-identity[data-private] {
+    position: relative;
+    margin-top: 24px;
+  }
+  .welcome-identity[data-private]::before {
+    inset: -26px calc(50% - 1px) 100%;
+  }
+  [data-welcome='shown'] .welcome-hero,
+  #app-shell[data-welcome='shown'] .welcome-quantum,
+  .welcome-home,
+  .welcome-private,
+  .welcome-identities {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-welcome='shown'] .welcome-hero {
+    align-content: start;
+    min-height: 0;
+    padding-top: 12px;
+  }
+  .welcome-podium {
+    margin-top: 12px;
+  }
+  .welcome-rank-row {
+    grid-template-columns: 14px 44px minmax(0, 1fr) auto;
+    gap: 9px;
+    padding: 0 10px;
+  }
+  .welcome .welcome-title {
+    font-size: clamp(34px, 11vw, 60px);
+  }
+  /* The bottom bar already leads to Communities, and the ranking is next. */
+  .welcome-bar .welcome-link,
+  #app-shell[data-welcome='shown'] .welcome-actions > .welcome-browse {
+    display: none;
+  }
+  .welcome-intro {
+    padding-top: 16px;
+  }
+  #app-shell[data-welcome='shown'] .welcome-actions {
+    padding-top: 24px;
+  }
+  #app-shell[data-welcome='shown'] .welcome-quantum .welcome-stage {
+    width: min(60vw, 300px);
+  }
+  /* Coming back from the wallet app, the confirmation comes first. */
+  #app-shell[data-welcome='shown']
+    .welcome-hero:has([data-wallet-return]:not([hidden]))
+    [data-welcome-part] {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  /* The communities make an arc over Ping instead of standing beside. */
+  .welcome-crowd {
+    padding-top: 104px;
+  }
+  .welcome-crowd > .welcome-ping {
+    width: min(92%, 400px);
+  }
+  .welcome .welcome-crowd > .welcome-rank-photo {
+    --size: 1.1;
+    right: auto;
+    margin-left: -22px;
+  }
+  .welcome-crowd > :nth-child(1) {
+    top: 56px;
+    left: 10%;
+  }
+  .welcome-crowd > :nth-child(2) {
+    top: 24px;
+    left: 30%;
+  }
+  .welcome-crowd > :nth-child(3) {
+    top: 12px;
+    left: 50%;
+  }
+  .welcome-crowd > :nth-child(4) {
+    top: 24px;
+    left: 70%;
+  }
+  .welcome-crowd > :nth-child(5) {
+    top: 56px;
+    left: 90%;
+  }
+  /* One column: the two headings become the legend of the shaded rows. */
+  .welcome-sealed {
+    margin-top: 32px;
+  }
+  .welcome .welcome-sealed-head {
+    gap: 8px;
+    padding: 14px 12px 14px 18px;
+    font-size: var(--fs-small);
+  }
+  .welcome-sealed > :is(.welcome-stored, .welcome-bubble) {
+    grid-column: 1 / -1;
+  }
+  .welcome-stored > .welcome-icon {
+    display: block;
+  }
+  .welcome-sealed > p.welcome-stored,
+  .welcome-sealed > p.welcome-bubble {
+    padding-block: 14px;
+  }
+  /* The symbol stands beside its text. */
+  .welcome-features > div {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 34px minmax(0, 1fr);
+    column-gap: 18px;
+    align-items: center;
+    padding: 16px 20px;
+  }
+  .welcome-features .welcome-icon {
+    grid-row: span 2;
+    margin: 0;
+  }
+  .welcome-parts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+  /* The symbol stands beside its text. */
+  .welcome-parts > div {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    column-gap: 18px;
+  }
+  .welcome-parts .welcome-icon {
+    grid-row: span 2;
+    margin: 0;
+  }
+  .welcome-keys {
+    flex-direction: column;
+  }
+  .welcome-keys > div + div {
+    margin: -10px 0 0;
+  }
+}
+/* Narrow rows keep the followers, which the example is about; the dot still
+ * tells the topic. */
+@media (max-width: 430px) {
+  .welcome-rank-name > small:lang(zh) > span {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  .welcome-rank-name > small > span {
+    display: none;
+  }
+  .welcome-rank-row {
+    gap: 7px;
+    padding: 0 7px;
+  }
+  .welcome-rank-row strong {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-ping g,
+  .welcome-crowd > .welcome-rank-photo {
+    animation: none;
+  }
+  .welcome-rank-row,
+  .welcome-rank-row > i {
+    transition: none;
+  }
+}

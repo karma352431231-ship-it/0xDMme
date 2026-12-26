@@ -25,10 +25,15 @@ export type AccountSnapshot = Readonly<Omit<AccountCore, 'session'>> & {
   readonly session: Readonly<AccountSession> | null;
 };
 
+/** Nothing is happening: the card only invites the person to sign in. */
+export function idleStatus(): string {
+  return t('Connect your wallet to sign in.');
+}
+
 export function createCore(): AccountCore {
   return {
     session: null,
-    status: t('Connect your wallet to sign in.'),
+    status: idleStatus(),
     profileStatus: '',
     busy: false,
     epoch: 0,
@@ -71,18 +76,23 @@ export async function api(
   return data;
 }
 
+const loginDeviceKey = 'hash-talk:login-device';
 /** A new id for this browser when the current one's keys are gone, kept only
  * once a session confirms it. */
 export function loginDeviceId(keysLost: boolean): string {
   return keysLost ? crypto.randomUUID() : deviceId();
 }
 export function forgetDeviceId(): void {
-  localStorage.removeItem('hash-talk:login-device');
+  localStorage.removeItem(loginDeviceKey);
+}
+/** False while nobody has started a sign-in in this browser. */
+export function signInStarted(): boolean {
+  return localStorage.getItem(loginDeviceKey) !== null;
 }
 export function deviceId(): string {
-  const stored = localStorage.getItem('hash-talk:login-device');
+  const stored = localStorage.getItem(loginDeviceKey);
   if (stored) return uuid(stored);
   const id = crypto.randomUUID();
-  localStorage.setItem('hash-talk:login-device', id);
+  localStorage.setItem(loginDeviceKey, id);
   return id;
 }
