@@ -25,6 +25,8 @@
 #app-shell[data-welcome='shown'] {
   display: flex;
   flex-direction: column;
+  max-width: none;
+  box-shadow: none;
 }
 #app-shell[data-welcome='shown']
   > :is(

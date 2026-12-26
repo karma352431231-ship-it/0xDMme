@@ -30,6 +30,7 @@ import { updateBlockReason } from './update-readiness.ts';
 import { keepPageOnStrayDrop } from '../file-drop/index.ts';
 import { startTransientMenus } from '../transient-menu/index.ts';
 import { startScrollbarFade } from '../scrollbars/index.ts';
+import { startMarginScroll } from '../margin-scroll/index.ts';
 import { startPhoneViewport } from '../phone-viewport/index.ts';
 import { signInStarted, startAccount } from '../account/index.ts';
 import {
@@ -110,6 +111,10 @@ startLanguage();
 keepPageOnStrayDrop();
 startTransientMenus();
 startScrollbarFade();
+startMarginScroll(() => {
+  const feed = element('feed-body');
+  return feed.getClientRects().length ? feed : element('workspace');
+});
 startPhoneViewport();
 // Theme first, so the first render already uses the saved device choice.
 const appearance = startAppearance();

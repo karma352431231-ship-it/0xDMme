@@ -51,6 +51,7 @@ const featureExports: Record<string, string[]> = {
   'file-drop': ['keepPageOnStrayDrop'],
   'transient-menu': ['startTransientMenus'],
   scrollbars: ['startScrollbarFade'],
+  'margin-scroll': ['startMarginScroll'],
   'focus-modality': ['startFocusModality'],
   'phone-viewport': ['startPhoneViewport'],
   'account-settings': ['AccountSettingsController'],

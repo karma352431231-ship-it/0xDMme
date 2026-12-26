@@ -78,6 +78,7 @@ const authored = [
   'src/shared/message-sync',
   'src/client/transient-menu',
   'src/client/scrollbars',
+  'src/client/margin-scroll',
   'src/client/display-scale',
   'src/client/phone-viewport',
   'src/client/history-window',
