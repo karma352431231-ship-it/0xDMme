@@ -1,43 +1,105 @@
 /*
- * Desktop density of the approved mockup (09/10/2026):
- * the left rail. Desktop files use the #app-shell prefix so they outrank
+ * Wide screens: the workspace menu at the top of the first column (owner,
+ * 26/12/2026; until then a separate bar at the left edge). The mark and the
+ * private photo share the first row, the four destinations the second. Its
+ * place and height belong to shell-layout.css. The #app-shell prefix outranks
  * the base rules that load later; phones keep their own layout.
  */
 @media (min-width: 1280px) {
   #app-shell .rail {
-    padding: 14px 0;
+    z-index: 2;
+    display: grid;
+    grid-template: 44px 50px / repeat(4, minmax(0, 1fr));
+    align-self: start;
+    align-items: center;
+    row-gap: 10px;
+    box-sizing: border-box;
+    height: var(--rail-height);
+    padding: 18px 12px 0;
+    border-right: 1px solid var(--line);
+    background: var(--panel);
   }
   #app-shell .rail-logo {
-    display: grid;
-    place-items: center;
-    margin-bottom: 14px;
+    display: flex;
+    grid-column: 1 / 4;
+    align-items: center;
+    justify-self: start;
+    gap: 12px;
+    margin-left: 8px;
+    color: var(--text);
+    font-size: 17px;
+    font-weight: 700;
+    text-decoration: none;
   }
   #app-shell .rail-logo img {
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
     border-radius: 11px;
   }
-  #app-shell .rail-spacer {
-    flex: 1;
-  }
-  #app-shell .rail-profile {
+  #app-shell .rail-button {
+    position: relative;
     display: grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: 100%;
+    height: 50px;
+    margin: 0;
+    padding: 0;
+    border: 0;
     border-radius: 12px;
+    background: transparent;
+    color: var(--text-muted);
   }
-  #app-shell .rail-profile:is(:hover, [aria-current='page']) {
-    background: var(--accent-soft);
+  #app-shell .rail-button svg {
+    width: 23px;
+    height: 23px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  #app-shell .rail-button:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  #app-shell .rail-button:is([aria-pressed='true'], [aria-current='page']) {
+    color: var(--text);
+  }
+  /* Only the current destination is underlined; a full line would stop in the
+     middle of the black area on large monitors. */
+  #app-shell
+    .rail-button:is([aria-pressed='true'], [aria-current='page'])::after {
+    content: '';
+    position: absolute;
+    right: 20%;
+    bottom: 0;
+    left: 20%;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--brand-grad);
+  }
+  #app-shell .rail-button .activity-badge {
+    top: 5px;
+    right: calc(50% - 22px);
   }
   /* A gear on the photo says the app's settings open here (owner, 20/11/2026). */
   #app-shell .rail-profile {
     position: relative;
+    display: grid;
+    place-items: center;
+    justify-self: end;
+    width: 44px;
+    height: 44px;
+    margin-right: 5px;
+    border-radius: 50%;
+  }
+  #app-shell .rail-profile:is(:hover, [aria-current='page']) {
+    background: var(--accent-soft);
   }
   #app-shell .rail-profile-gear {
     position: absolute;
-    right: 2px;
-    bottom: 2px;
+    right: 0;
+    bottom: 0;
     display: grid;
     place-items: center;
     width: 18px;
@@ -56,15 +118,15 @@
   #app-shell .rail-avatar {
     display: grid;
     place-items: center;
-    width: 34px;
-    height: 34px;
+    width: 38px;
+    height: 38px;
     border-radius: 50%;
     background: var(--surface-3);
     color: var(--text);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
   }
-  /* The rail carries the mark, activity and the private profile photo. */
+  /* The menu carries the mark, activity and the private profile photo. */
   #app-shell .sidebar > :is(.brand-bar, .account) {
     display: none;
   }

@@ -496,7 +496,15 @@
 
 @media (min-width: 1280px) {
   #app-shell[data-page='perfil'] {
-    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The category list takes the place of the sidebar, below the menu; both
+     columns scroll together under it. */
+  #app-shell[data-page='perfil'] > .rail {
+    width: var(--nav-col);
+  }
+  #app-shell[data-page='perfil'] > main {
+    grid-area: 1 / 1;
   }
   #app-shell[data-page='perfil'] .sidebar {
     display: none;
@@ -515,7 +523,7 @@
   }
   #app-shell[data-page='perfil'] #page-content {
     display: grid;
-    grid-template-columns: 300px minmax(0, 1fr);
+    grid-template-columns: var(--nav-col) minmax(0, 1fr);
     grid-template-rows: repeat(6, auto) 1fr;
     align-content: start;
     flex: 1 0 auto;
@@ -524,9 +532,9 @@
     margin: 0;
     background: linear-gradient(
       90deg,
-      var(--surface) 300px,
-      var(--line) 300px 301px,
-      transparent 301px
+      var(--panel) calc(var(--nav-col) - 1px),
+      var(--line) calc(var(--nav-col) - 1px) var(--nav-col),
+      transparent var(--nav-col)
     );
   }
   #app-shell[data-page='perfil']
@@ -547,14 +555,14 @@
     min-width: 0;
   }
   #app-shell[data-page='perfil'] .account-section:not([data-connected='true']) {
-    margin: 16px;
+    margin: calc(var(--rail-height) + 16px) 16px 16px;
   }
   #app-shell[data-page='perfil'] .profile-identity {
     order: 1;
     flex-wrap: wrap;
     gap: 12px;
-    margin: 0;
-    padding: 18px 16px 4px;
+    margin: var(--rail-height) 0 0;
+    padding: 18px 20px 4px;
   }
   #app-shell[data-page='perfil'] .account-card .profile-avatar {
     flex: 0 0 56px;
@@ -583,7 +591,7 @@
   #app-shell[data-page='perfil'] [data-profile-status] {
     order: 2;
     margin: 0;
-    padding: 0 16px;
+    padding: 0 20px;
     color: var(--text-faint);
     font-size: 11.5px;
   }
@@ -611,7 +619,7 @@
     order: 4;
     max-width: none;
     margin: 0;
-    padding: 14px 16px;
+    padding: 14px 20px;
     border-bottom: 1px solid var(--line);
   }
   #app-shell[data-page='perfil'] .profile-categories {
@@ -619,7 +627,7 @@
     display: grid;
     align-content: start;
     gap: 2px;
-    padding: 8px 8px 16px;
+    padding: 8px 10px 16px;
   }
   .profile-categories :is(button, a) {
     display: flex;

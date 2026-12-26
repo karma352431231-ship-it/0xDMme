@@ -181,15 +181,15 @@
 @media (min-width: 1280px) {
   /* Split feed: its body is at most 944px wide, centered in the feed column. */
   #app-shell[data-page='conversas'] #feed-panel .community-create-menu {
-    --fab-left-col: var(--contacts-col);
+    --fab-left-col: var(--nav-col);
     --fab-right-col: 0px;
     right: calc(
       var(--shell-gutter) + var(--fab-right-col) +
         max(
           0px,
           (
-              var(--shell-width) - 64px - var(--fab-left-col) -
-                var(--fab-right-col) - 944px
+              var(--shell-width) - var(--fab-left-col) - var(--fab-right-col) -
+                944px
             ) /
             2
         ) +
@@ -219,8 +219,8 @@
         max(
           0px,
           (
-              var(--shell-width) - 64px - var(--community-nav-col) -
-                var(--fab-right-col) - 64px - 900px
+              var(--shell-width) - var(--nav-col) - var(--fab-right-col) -
+                64px - 900px
             ) /
             2
         )
