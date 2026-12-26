@@ -2,16 +2,11 @@ import { t, translatedError } from '../../shared/i18n/index.ts';
 import { communityStickerPack } from '../../shared/community-stickers/index.ts';
 import type { CommunityStickerPack } from '../../shared/community-stickers/index.ts';
 import { publicStickerLimits } from '../../shared/public-stickers/index.ts';
-import { stickerLink, stickerReference } from '../../shared/stickers/index.ts';
-import {
-  chooseSticker,
-  refreshStickerPacks,
-  stickerDisplay,
-  stickerFigure,
-} from '../stickers/index.ts';
+import { chooseSticker, refreshStickerPacks } from '../stickers/index.ts';
 import { settingsGlyphElement } from '../settings-ui/index.ts';
 import { communityElement as el } from './elements.ts';
 import { manageButton, manageSection } from './manage-section.ts';
+import { packSticker, stickerShowcase } from './sticker-showcase.ts';
 
 type Request = (
   operation: string,
@@ -75,33 +70,26 @@ function action(label: string, work: () => void): HTMLButtonElement {
   button.addEventListener('click', work);
   return button;
 }
-function figure(id: string, signal: AbortSignal): HTMLElement | null {
-  const reference = stickerReference(stickerLink('public', id));
-  return (
-    reference && stickerFigure(reference, stickerDisplay(undefined, signal))
-  );
-}
 
 /** The Stickers tab of a community page, read when it is first opened. */
-export function communityStickerPanel(access: PackAccess): {
+export function communityStickerPanel(
+  access: PackAccess & { post: ((link: string) => void) | null },
+): {
   node: HTMLElement;
   open: () => void;
 } {
   const node = el('section', '', 'community-stickers'),
     head = el('div', '', 'community-stickers-head'),
-    wall = el('div', '', 'community-sticker-wall');
+    showcase = stickerShowcase(access);
   let opened = false;
   const view: PackView = new PackView(access, (pack) => {
     head.replaceChildren(...packHead(pack, access.community, view));
-    wall.hidden = !pack.stickers.length;
-    wall.replaceChildren(
-      ...pack.stickers.flatMap((id) => figure(id, access.signal) ?? []),
-    );
+    showcase.show(pack.stickers);
     if (!pack.stickers.length)
       view.status.textContent = t('This community has no stickers yet.');
   });
-  wall.hidden = true;
-  node.append(head, view.status, wall);
+  showcase.node.hidden = true;
+  node.append(head, view.status, showcase.node);
   return {
     node,
     open: () => {
@@ -128,7 +116,7 @@ function packHead(
     const manage = el('a', '', 'set-btn');
     manage.href = `#communities?id=${community}&view=manage`;
     manage.append(
-      settingsGlyphElement('pencil'),
+      settingsGlyphElement('sliders'),
       el('span', t('Manage stickers')),
     );
     return [title, manage];
@@ -147,7 +135,7 @@ function packHead(
           Promise.resolve({ added: !pack.added }),
         );
       },
-      pack.added ? { icon: 'trash' } : { icon: 'plus', tone: 'primary' },
+      { icon: pack.added ? 'trash' : 'plus' },
     ),
   ];
 }
@@ -175,7 +163,7 @@ export function mountCommunityStickerEditor(
     add.disabled = total >= publicStickerLimits.perPack;
     grid.replaceChildren(
       ...pack.stickers.map((id) =>
-        editorTile(id, figure(id, access.signal), view),
+        editorTile(id, packSticker(id, access.signal), view),
       ),
       ...pack.waiting.map((id) =>
         editorTile(id, el('small', t('Under review')), view),

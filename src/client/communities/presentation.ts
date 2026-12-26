@@ -60,7 +60,14 @@ const paths = {
   search: ['M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13', 'm16 16 5 5'],
   trash: ['M4 7h16', 'M10 11v6', 'M14 11v6', 'M6 7l1 13h10l1-13', 'M9 7V4h6v3'],
   shield: ['M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z'],
-  crown: ['M4 18 2.5 7.5 8 11l4-6.5 4 6.5 5.5-3.5L20 18z'],
+  // Small solid marks beside a name (owner's choice, 26/12/2026).
+  owner: ['M3.5 8 8 11.8 12 5.5l4 6.3L20.5 8 19 17H5z', 'M5 20h14'],
+  moderator: ['M12 3.2 5 5.7v5.9c0 4.3 2.9 7.4 7 9.2 4.1-1.8 7-4.9 7-9.2V5.7z'],
+  newcomer: [
+    'M12 21v-9',
+    'M12 12.5C12 7 15.5 4 21.5 4c0 5.5-3.5 8.5-9.5 8.5z',
+    'M12 15.5c0-4.5-3-7-9.5-7 0 4.5 3 7 9.5 7z',
+  ],
   clock: ['M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20', 'M12 6v6l4 2'],
   image: ['M3 4h18v16H3z', 'm3 16 5-5 4 4 3-3 6 6', 'M15 9h.01'],
   emoji: [
@@ -85,11 +92,11 @@ export function communityIcon(name: CommunityIcon): SVGSVGElement {
 export function iconLabel(node: HTMLElement, name: CommunityIcon): void {
   node.prepend(communityIcon(name));
 }
-/** Who runs a community, with one icon everywhere: crown and shield. */
-export function communityRoleMark(role: 'owner' | 'moderator'): HTMLElement {
+type MarkedRole = 'owner' | 'moderator' | 'new';
+/** The one drawing of a person's place in a community, wherever it is shown. */
+export function communityRoleMark(role: MarkedRole): HTMLElement {
   const mark = el('span', '', 'community-role-mark');
-  mark.dataset['role'] = role;
-  mark.append(communityIcon(role === 'owner' ? 'crown' : 'shield'));
+  mark.append(communityIcon(role === 'new' ? 'newcomer' : role));
   return mark;
 }
 /** Initials on a stable tone derived from the public name; a photo covers it. */
@@ -168,9 +175,9 @@ function authorLine(
 function authorBadges(identity: HTMLElement, post: CommunityPost): void {
   for (const badge of post.authorBadges ?? []) {
     const mark =
-        badge.kind === 'owner' || badge.kind === 'moderator'
-          ? communityRoleMark(badge.kind)
-          : el('span', badge.kind === 'new' ? '🌱' : badge.label),
+        badge.kind === 'custom'
+          ? el('span', badge.label)
+          : communityRoleMark(badge.kind),
       label = badgeName(badge);
     mark.classList.add('community-author-badge');
     mark.title = label;

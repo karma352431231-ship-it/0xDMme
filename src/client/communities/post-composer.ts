@@ -52,7 +52,8 @@ export class PostComposer {
     });
   }
 
-  open(community?: string): void {
+  /** `sticker` starts the post with that sticker link attached. */
+  open(community?: string, sticker = ''): void {
     if (this.dialog || this.busy || this.opening) return;
     const opening = new AbortController();
     this.opening = opening;
@@ -63,7 +64,7 @@ export class PostComposer {
     void this.participation
       .allow('post', opening.signal)
       .then((allowed) => {
-        if (allowed && !opening.signal.aborted) this.show(community);
+        if (allowed && !opening.signal.aborted) this.show(community, sticker);
       })
       .catch((error: unknown) => {
         if (!opening.signal.aborted)
@@ -79,7 +80,7 @@ export class PostComposer {
       });
   }
 
-  private show(community?: string): void {
+  private show(community: string | undefined, sticker: string): void {
     this.abort = new AbortController();
     const dialog = el('dialog', '', 'community-scope post-composer-dialog');
     this.dialog = dialog;
@@ -122,7 +123,7 @@ export class PostComposer {
     document.body.append(dialog);
     dialog.showModal();
     void this.run(() =>
-      community ? this.compose(community) : this.choose(null),
+      community ? this.compose(community, sticker) : this.choose(null),
     );
   }
   private async run(work: () => Promise<void>): Promise<void> {
@@ -203,7 +204,7 @@ export class PostComposer {
   private signal(): AbortSignal {
     return AbortSignal.any([this.abort.signal, AbortSignal.timeout(8000)]);
   }
-  private async compose(id: string): Promise<void> {
+  private async compose(id: string, text = ''): Promise<void> {
     const lifetime = this.abort;
     const state = await this.controller.state(id);
     if (lifetime.signal.aborted) return;
@@ -227,7 +228,7 @@ export class PostComposer {
     this.draft.replaceChildren(selected);
     const content = postForm(
       this.draft,
-      { title: '', text: '', tags: [] },
+      { title: '', text, tags: [] },
       {
         page: tags,
         run: (work) => this.run(work),

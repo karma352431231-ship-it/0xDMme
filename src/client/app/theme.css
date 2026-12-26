@@ -166,8 +166,6 @@
   /* Controls drawn over video frames, the same in every theme. */
   --media-control-bg: rgb(0 0 0 / 55%);
   --media-control-ink: #ffffff;
-  /* The cut edge of a sticker is white paper in every theme. */
-  --sticker-edge: #ffffff;
   /* Enlarged image surround (23/10/2026), black like X in every theme. */
   --image-viewer-bg: rgb(0 0 0 / 92%);
   accent-color: var(--accent);

@@ -11216,6 +11216,8 @@ export const catalog: Record<string, readonly [string, string]> = {
   ],
   '1 sticker': ['1 sticker', '1 个贴纸'],
   '{0} stickers': ['{0} stickers', '{0} 个贴纸'],
+  'Post with it': ['Post with it', '用它发帖'],
+  'Sticker {0} of {1}': ['Sticker {0} of {1}', '第 {0} 个贴纸，共 {1} 个'],
   'Manage stickers': ['Manage stickers', '管理贴纸'],
   'Sticker pack': ['Sticker pack', '贴纸包'],
   'Add sticker': ['Add sticker', '添加贴纸'],

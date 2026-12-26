@@ -37,93 +37,99 @@
   font-size: 14px;
 }
 /*
- * The wall (26/12/2026): stickers stuck side by side, each cut out with a
- * white edge that follows its shape and turned a little, never in the same
- * order in two rows. Fewer stickers are drawn larger.
+ * One sticker large, the others as thumbnails (26/12/2026). The large one
+ * stays in view while a long pack scrolls beside it.
  */
-.community-sticker-wall {
-  --sticker-size: 136px;
-  display: flex;
-  flex-wrap: wrap;
+.sticker-showcase {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.sticker-showcase:has(> .sticker-showcase-strip[hidden]) {
+  grid-template-columns: minmax(0, 340px);
   justify-content: center;
-  gap: 18px 14px;
-  padding: 28px 12px;
+}
+#app-shell .sticker-showcase[hidden],
+#app-shell .sticker-showcase-strip[hidden] {
+  display: none;
+}
+.sticker-showcase-stage {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+/* The frame sets the size; the picture only fills it, whatever its own. */
+.sticker-showcase-picture {
+  position: relative;
+  aspect-ratio: 1;
   border-radius: 20px;
   background: var(--surface-2);
 }
-.community-sticker-wall:has(> :nth-child(5)) {
-  --sticker-size: 124px;
+.sticker-showcase-actions {
+  display: flex;
+  gap: 8px;
 }
-.community-sticker-wall:has(> :only-child) {
-  --sticker-size: 240px;
+#app-shell .sticker-showcase-actions .set-btn {
+  flex: 1 1 0;
 }
-#app-shell .community-sticker-wall .chat-sticker {
-  display: block;
-  width: var(--sticker-size);
-  height: var(--sticker-size);
+.sticker-showcase-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+#app-shell .sticker-showcase-thumb {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
   margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  filter: drop-shadow(3px 0 var(--sticker-edge))
-    drop-shadow(-3px 0 var(--sticker-edge))
-    drop-shadow(0 3px var(--sticker-edge))
-    drop-shadow(0 -3px var(--sticker-edge)) drop-shadow(0 4px 6px var(--shadow));
-  rotate: var(--sticker-turn, -4deg);
-  transition:
-    rotate 0.18s,
-    scale 0.18s;
+  padding: 10%;
+  aspect-ratio: 1;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: var(--surface-2);
+  cursor: pointer;
 }
-#app-shell .community-sticker-wall .chat-sticker:nth-child(7n + 2) {
-  --sticker-turn: 5deg;
+#app-shell .sticker-showcase-thumb:hover {
+  background: var(--surface-3);
 }
-#app-shell .community-sticker-wall .chat-sticker:nth-child(7n + 3) {
-  --sticker-turn: -2deg;
+#app-shell .sticker-showcase-thumb[aria-pressed='true'] {
+  border-color: var(--text);
 }
-#app-shell .community-sticker-wall .chat-sticker:nth-child(7n + 4) {
-  --sticker-turn: 7deg;
+#app-shell .sticker-showcase .chat-sticker {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
 }
-#app-shell .community-sticker-wall .chat-sticker:nth-child(7n + 5) {
-  --sticker-turn: -6deg;
-}
-#app-shell .community-sticker-wall .chat-sticker:nth-child(7n + 6) {
-  --sticker-turn: 3deg;
-}
-#app-shell .community-sticker-wall .chat-sticker:nth-child(7n) {
-  --sticker-turn: -8deg;
-}
-#app-shell .community-sticker-wall .chat-sticker:is(:hover, :focus-visible) {
-  z-index: 1;
-  rotate: 0deg;
-  scale: 1.12;
-}
-#app-shell
-  .community-sticker-wall
-  .chat-sticker
-  :is(.chat-sticker-art, img, video) {
+#app-shell .sticker-showcase .chat-sticker :is(.chat-sticker-art, img, video) {
   display: block;
   width: 100%;
   height: 100%;
   max-width: none;
   max-height: none;
-  border-radius: 14%;
+  border-radius: 10%;
   object-fit: contain;
 }
-@media (max-width: 700px) {
-  .community-sticker-wall {
-    --sticker-size: 92px;
-    padding: 24px 8px;
-  }
-  .community-sticker-wall:has(> :nth-child(5)) {
-    --sticker-size: 88px;
-  }
-  .community-sticker-wall:has(> :only-child) {
-    --sticker-size: 200px;
-  }
+#app-shell .sticker-showcase-picture > .chat-sticker {
+  position: absolute;
+  inset: 8%;
+  width: auto;
+  height: auto;
 }
-@media (prefers-reduced-motion: reduce) {
-  #app-shell .community-sticker-wall .chat-sticker {
-    transition: none;
+@media (max-width: 700px) {
+  .sticker-showcase,
+  .sticker-showcase:has(> .sticker-showcase-strip[hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .sticker-showcase-stage {
+    position: static;
+  }
+  .sticker-showcase-picture {
+    aspect-ratio: 4 / 3;
   }
 }
 /* The editor in the community settings keeps a plain grid. */

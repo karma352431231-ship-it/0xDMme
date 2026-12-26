@@ -381,6 +381,11 @@ export function startCommunities(
       tag: selectedTag,
     });
   }
+  /** Posting from the Stickers tab, for whoever may post in the community. */
+  function stickerPoster(own: CommunityState) {
+    if (!own.canPost) return null;
+    return (link: string) => composer.open(own.community.id, link);
+  }
   function details(): void {
     if (!mounted || !current) return;
     navigation();
@@ -416,6 +421,7 @@ export function startCommunities(
         ? communityStickerPanel({
             community: current.id,
             request: (operation, data) => controller.request(operation, data),
+            post: stickerPoster(state),
             signal: abort.signal,
           })
         : null,

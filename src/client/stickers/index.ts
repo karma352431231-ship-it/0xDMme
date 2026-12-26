@@ -1,3 +1,4 @@
+import { publicStickerBlob } from '../public-media/index.ts';
 import type { PaneMount } from '../emoji/index.ts';
 import type { ExternalMediaConsent } from '../external-media/index.ts';
 import type { GifSearch } from '../gif-search/index.ts';
@@ -66,6 +67,14 @@ export function canMakeStickers(): boolean {
 export function makeSticker(picture: Blob, frame = true): Promise<void> {
   if (!account) return Promise.reject(new Error('Sign in to save stickers.'));
   return account.save(picture, frame);
+}
+
+/** Saves a published sticker where the person chooses, as it was published. */
+export async function keepPublicSticker(id: string): Promise<void> {
+  await makeSticker(
+    await publicStickerBlob(id, AbortSignal.timeout(15_000)),
+    false,
+  );
 }
 
 /** Asks for a picture on the device and returns its public sticker ID. */
