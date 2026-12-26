@@ -900,14 +900,10 @@ await test('cut 5: tree, votes and direct notifications with authorization and p
   await t.test(
     'sanction and archive block new replies and votes; own deletion and notifications remain accessible',
     async () => {
-      let current = communityState(
-        await owner.operate('state', { id: community }),
+      await inspector.query(
+        'UPDATE hash_talk.communities SET archived=true WHERE id=$1',
+        [community],
       );
-      await owner.operate('archive', {
-        id: community,
-        revision: current.community.revision,
-        archived: true,
-      });
       await assert.rejects(create(author, crypto.randomUUID(), root), bad(403));
       await assert.rejects(
         author.operate('post-vote', {
@@ -919,7 +915,9 @@ await test('cut 5: tree, votes and direct notifications with authorization and p
         bad(403),
       );
       assert.ok((await notices(owner)).items.length);
-      current = communityState(await owner.operate('state', { id: community }));
+      let current = communityState(
+        await owner.operate('state', { id: community }),
+      );
       await owner.operate('archive', {
         id: community,
         revision: current.community.revision,

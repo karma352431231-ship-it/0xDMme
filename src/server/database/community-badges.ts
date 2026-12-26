@@ -11,6 +11,8 @@ import type {
 } from '../../shared/community-badges/index.ts';
 import {
   communityBoolean,
+  communityCursor,
+  communityPageSize,
   communityRevision,
 } from '../../shared/communities/index.ts';
 import {
@@ -76,8 +78,35 @@ export async function operateCommunityBadge(
     );
     return { items: found.rows };
   }
+  if (operation === 'badge-members') return badgeMembers(context, data);
   if (operation === 'badge-assign') return assignBadge(context, data, capacity);
   return saveBadge(context, operation, data, capacity);
+}
+/** Who wears one badge, so managers can take it back without guessing names. */
+async function badgeMembers(
+  context: CommunityContext,
+  data: Record<string, unknown>,
+) {
+  keys(data, ['id', 'badge', 'after']);
+  const found = await context.client.query<{ id: string }>(
+    'SELECT profile_id AS id FROM hash_talk.community_member_badges WHERE badge_id=$1 AND community_id=$2 AND ($3::uuid IS NULL OR profile_id>$3) ORDER BY profile_id LIMIT $4',
+    [
+      uuid(data['badge']),
+      context.row.id,
+      communityCursor(data['after']),
+      communityPageSize + 1,
+    ],
+  );
+  const rows = found.rows.slice(0, communityPageSize),
+    profiles = await context.profiles.identities(
+      context.client,
+      rows.map((row) => row.id),
+    );
+  return {
+    items: rows.flatMap((row) => profiles.get(row.id) ?? []),
+    next:
+      found.rows.length > communityPageSize ? (rows.at(-1)?.id ?? null) : null,
+  };
 }
 async function saveBadge(
   context: CommunityContext,
@@ -167,7 +196,7 @@ async function deleteUnusedBadge(
   if (assigned.rowCount)
     throw new AccountError(
       409,
-      'This badge is in use. Remove assignments before deleting its definition.',
+      'People still have this badge. Take it from them in People, then delete it.',
     );
   await context.client.query(
     'DELETE FROM hash_talk.community_badges WHERE id=$1',

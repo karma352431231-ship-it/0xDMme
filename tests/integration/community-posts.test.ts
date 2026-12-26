@@ -156,6 +156,12 @@ await test('posts: open publication, local tags, privacy, revision, deletion and
     postState(await who.operate('post-state', { id, post: postId }));
   const bad = (status: number) => (error: unknown) =>
     error instanceof AccountError && error.status === status;
+  /** Nobody archives through the app; older or ownerless communities still are. */
+  const setArchived = (archived: boolean) =>
+    inspector.query(
+      'UPDATE hash_talk.communities SET archived=$2 WHERE id=$1',
+      [id, archived],
+    );
   async function govern(operation: string, data: Record<string, unknown>) {
     const current = communityState(await owner.operate('state', { id }));
     return owner.operate(operation, {
@@ -259,32 +265,44 @@ await test('posts: open publication, local tags, privacy, revision, deletion and
         }),
         bad(400),
       );
-      await owner.operate('tag-edit', {
-        id,
-        tag: initial.id,
-        revision: initial.revision,
-        label: 'Memes antigos',
-        active: false,
-      });
+      // The app's tags stay in every community; only its own tags leave.
+      await assert.rejects(
+        owner.operate('tag-remove', { id, tag: initial.id }),
+        bad(403),
+      );
+      await assert.rejects(
+        author.operate('tag-remove', { id, tag: newTag }),
+        bad(403),
+      );
+      await assert.rejects(
+        owner.operate('tag-remove', { id: other, tag: newTag }),
+        bad(404),
+      );
       await assert.rejects(
         owner.operate('tag-edit', {
           id,
           tag: initial.id,
           revision: initial.revision,
-          label: 'Conflito',
-          active: true,
+          label: 'Memes antigos',
+          active: false,
         }),
-        bad(409),
+        bad(404),
       );
-      assert.equal(
-        (await communities.post(id, post)).tags[0]?.label,
-        'Memes antigos',
-      );
+      const withOwnTag = { ...content, tags: [newTag] };
+      await author.operate('post-edit', {
+        id,
+        post,
+        revision: (await own()).post.revision,
+        content: withOwnTag,
+      });
+      await owner.operate('tag-remove', { id, tag: newTag });
+      await owner.operate('tag-remove', { id, tag: newTag });
+      assert.equal((await communities.post(id, post)).tags[0]?.label, 'Test');
       await assert.rejects(
         author.operate('post-create', {
           id,
           post: crypto.randomUUID(),
-          content,
+          content: withOwnTag,
         }),
         bad(400),
       );
@@ -292,14 +310,23 @@ await test('posts: open publication, local tags, privacy, revision, deletion and
         id,
         post,
         revision: (await own()).post.revision,
-        content: { ...content, text: 'Texto novo mantendo tag desativada.' },
+        content: { ...withOwnTag, text: 'Texto novo mantendo tag removida.' },
       });
       assert.equal((await own()).post.tags[0]?.active, false);
       const managed = tagPage(
         await owner.operate('tag-list', { id, after: null }),
       );
-      // The defaults plus the one created above.
-      assert.equal(managed.items.length, defaultPostTags.length + 1);
+      assert.equal(managed.items.length, defaultPostTags.length);
+      // Creating the name again brings the removed tag back with its posts.
+      await owner.operate('tag-create', {
+        id,
+        tag: crypto.randomUUID(),
+        label: 'TEST',
+      });
+      const returned = (await communities.post(id, post)).tags[0];
+      assert.equal(returned?.id, newTag);
+      assert.equal(returned?.label, 'TEST');
+      assert.equal(returned?.active, true);
       for (let i = 0; i < 25; i++)
         await owner.operate('tag-create', {
           id: other,
@@ -660,7 +687,7 @@ await test('posts: open publication, local tags, privacy, revision, deletion and
         active = (await communities.tags(id, null)).items[0]!.id,
         value = { title: 'Outro post', text: 'Outro texto.', tags: [active] };
       await author.operate('post-create', { id, post: next, content: value });
-      await govern('archive', { archived: true });
+      await setArchived(true);
       await assert.rejects(
         author.operate('post-create', {
           id,
@@ -685,7 +712,7 @@ await test('posts: open publication, local tags, privacy, revision, deletion and
         days: null,
       });
       await author.operate('post-delete', { id, post: next, revision: 1 });
-      await govern('archive', { archived: false });
+      await setArchived(false);
       await assert.rejects(
         author.operate('post-create', {
           id,

@@ -865,8 +865,16 @@ await test('communities: open creation, privacy, management, sanctions, reports 
         change(owner, 'archive', { archived: true }),
         bad(403),
       );
-      await change(participant, 'archive', { archived: true });
-      assert.equal((await communities.read(id)).archived, true);
+      await assert.rejects(
+        change(participant, 'archive', { archived: true }),
+        bad(403),
+      );
+      assert.equal((await communities.read(id)).archived, false);
+      // Communities archived before 26/12/2026 can still be reopened.
+      await inspector.query(
+        'UPDATE hash_talk.communities SET archived=true WHERE id=$1',
+        [id],
+      );
       assert.equal((await state(mod)).canPost, false);
       await assert.rejects(
         db.communities.withParticipation(

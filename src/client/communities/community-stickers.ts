@@ -9,7 +9,8 @@ import {
   stickerDisplay,
   stickerFigure,
 } from '../stickers/index.ts';
-import { communityCard, communityElement as el } from './elements.ts';
+import { communityElement as el } from './elements.ts';
+import { manageButton, manageSection } from './manage-section.ts';
 
 type Request = (
   operation: string,
@@ -132,22 +133,21 @@ export function mountCommunityStickerEditor(
   host: HTMLElement,
   access: PackAccess,
 ): void {
-  const card = communityCard(t('Sticker pack')),
-    grid = el('div', '', 'community-sticker-grid'),
-    count = el('p', '', 'community-hint');
-  card.classList.add('community-sticker-card');
-  const add = action(t('Add sticker'), () => {
-    void view.run('sticker-include', async () => {
-      const sticker = await chooseSticker();
-      return sticker ? { sticker } : null;
-    });
-  });
+  const grid = el('div', '', 'community-sticker-grid'),
+    count = el('span', '', 'manage-count'),
+    add = manageButton(
+      t('Add sticker'),
+      () => {
+        void view.run('sticker-include', async () => {
+          const sticker = await chooseSticker();
+          return sticker ? { sticker } : null;
+        });
+      },
+      { icon: 'plus' },
+    );
   const view: PackView = new PackView(access, (pack) => {
     const total = pack.stickers.length + pack.waiting.length;
-    count.textContent = t('{0} of {1} stickers', [
-      total,
-      publicStickerLimits.perPack,
-    ]);
+    count.textContent = `${String(total)}/${String(publicStickerLimits.perPack)}`;
     add.disabled = total >= publicStickerLimits.perPack;
     grid.replaceChildren(
       ...pack.stickers.map((id) =>
@@ -157,20 +157,17 @@ export function mountCommunityStickerEditor(
         editorTile(id, el('small', t('Under review')), view),
       ),
     );
+    if (!total) view.status.textContent = t('No stickers yet.');
   });
-  card.append(
-    el(
-      'p',
-      t(
-        'Followers can add this pack to their stickers. Owners and moderators choose up to 30 pictures, GIFs or short videos.',
-      ),
+  const card = manageSection(host, {
+    title: t('Sticker pack'),
+    tip: t(
+      'Followers can add this pack to their stickers. Owners and moderators choose up to 30 pictures, GIFs or short videos.',
     ),
-    count,
-    grid,
-    view.status,
-    add,
-  );
-  host.append(card);
+    actions: [count, add],
+  });
+  card.classList.add('community-sticker-card');
+  card.append(grid, view.status);
   void view.load();
 }
 function editorTile(

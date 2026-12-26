@@ -3,14 +3,14 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { AccountError, keys, uuid } from '../../shared/account/index.ts';
 import {
-  communityBoolean,
   communityCursor,
   communityPageSize,
-  communityRevision,
 } from '../../shared/communities/index.ts';
 import {
+  defaultPostTag,
   defaultPostTags,
   postTagLabel,
+  samePostTagLabels,
 } from '../../shared/community-posts/index.ts';
 import type { PostTag, TagPage } from '../../shared/community-posts/index.ts';
 import { requireCommunityManager } from './community-authority.ts';
@@ -33,11 +33,11 @@ export async function seedCommunityTags(
 }
 export async function communityTagPage(
   client: Pick<pg.PoolClient, 'query'>,
-  options: { community: string; after: string | null; all: boolean },
+  options: { community: string; after: string | null },
 ): Promise<TagPage> {
   const found = await client.query<PostTag>(
-    'SELECT id,label,active,revision FROM hash_talk.community_tags WHERE community_id=$1 AND ($2::uuid IS NULL OR id>$2) AND ($3 OR active) ORDER BY id LIMIT $4',
-    [options.community, options.after, options.all, communityPageSize + 1],
+    'SELECT id,label,active,revision FROM hash_talk.community_tags WHERE community_id=$1 AND ($2::uuid IS NULL OR id>$2) AND active ORDER BY id LIMIT $3',
+    [options.community, options.after, communityPageSize + 1],
   );
   const items = found.rows.slice(0, communityPageSize);
   return {
@@ -122,6 +122,11 @@ export async function replaceExtraTags(
     [context.row.id, post, extras],
   );
 }
+/**
+ * Managers add and remove the community's own tags. The app's default tags
+ * belong to every community: they can be put back, never removed or renamed
+ * (owner, 26/12/2026).
+ */
 export async function operatePostTag(
   context: CommunityContext,
   operation: string,
@@ -129,75 +134,80 @@ export async function operatePostTag(
   capacity: ContentCapacity,
 ): Promise<TagPage | null> {
   await requireCommunityManager(context);
-  if (operation === 'tag-list') {
-    keys(data, ['id', 'after']);
-    return communityTagPage(context.client, {
-      community: context.row.id,
-      after: communityCursor(data['after']),
-      all: true,
-    });
+  switch (operation) {
+    case 'tag-list':
+      keys(data, ['id', 'after']);
+      return communityTagPage(context.client, {
+        community: context.row.id,
+        after: communityCursor(data['after']),
+      });
+    case 'tag-create':
+      await createTag(context, data);
+      await assertContentCapacity(context.client, capacity);
+      return null;
+    case 'tag-remove':
+      await removeTag(context, data);
+      return null;
+    default:
+      throw new AccountError(404, 'Tag operation unavailable.');
   }
+}
+async function createTag(
+  context: CommunityContext,
+  data: Record<string, unknown>,
+): Promise<void> {
+  keys(data, ['id', 'tag', 'label']);
   const id = uuid(data['tag']),
     label = postTagLabel(data['label']);
-  if (operation === 'tag-create') {
-    keys(data, ['id', 'tag', 'label']);
-    const previous = await context.client.query<PostTag>(
-      'SELECT id,label,active,revision FROM hash_talk.community_tags WHERE id=$1',
-      [id],
-    );
-    if (previous.rows[0]) {
-      const same = await context.client.query(
-        'SELECT 1 FROM hash_talk.community_tags WHERE id=$1 AND community_id=$2 AND label=$3',
-        [id, context.row.id, label],
-      );
-      if (!same.rowCount)
-        throw new AccountError(409, 'Tag identifier already used.');
-      return null;
-    }
-    await uniqueLabel(context, id, label);
-    await context.client.query(
-      'INSERT INTO hash_talk.community_tags(id,community_id,label) VALUES($1,$2,$3)',
-      [id, context.row.id, label],
-    );
-  } else {
-    if (operation !== 'tag-edit')
-      throw new AccountError(404, 'Tag operation unavailable.');
-    keys(data, ['id', 'tag', 'revision', 'label', 'active']);
-    const active = communityBoolean(data['active']),
-      revision = communityRevision(data['revision']);
-    await uniqueLabel(context, id, label);
-    const updated = await context.client.query(
-      'UPDATE hash_talk.community_tags SET label=$3,active=$4,revision=revision+1 WHERE id=$1 AND community_id=$2 AND revision=$5 AND (label<>$3 OR active<>$4)',
-      [id, context.row.id, label, active, revision],
-    );
-    if (!updated.rowCount) {
-      const unchanged = await context.client.query(
-        'SELECT 1 FROM hash_talk.community_tags WHERE id=$1 AND community_id=$2 AND revision=$3 AND label=$4 AND active=$5',
-        [id, context.row.id, revision, label, active],
-      );
-      if (!unchanged.rowCount)
-        throw new AccountError(
-          409,
-          'The tag changed. Reload before continuing.',
-        );
-      return null;
-    }
-  }
-  await assertContentCapacity(context.client, capacity);
-  return null;
-}
-async function uniqueLabel(
-  context: CommunityContext,
-  id: string,
-  label: string,
-): Promise<void> {
-  const found = await context.client.query(
-    'SELECT 1 FROM hash_talk.community_tags WHERE community_id=$1 AND lower(label)=lower($2) AND id<>$3',
-    [context.row.id, label, id],
+  const previous = await context.client.query<{ same: boolean }>(
+    'SELECT community_id=$2 AND label=$3 AS same FROM hash_talk.community_tags WHERE id=$1',
+    [id, context.row.id, label],
   );
-  if (found.rowCount)
+  if (previous.rows[0]) {
+    if (!previous.rows[0].same)
+      throw new AccountError(409, 'Tag identifier already used.');
+    return;
+  }
+  const named = await context.client.query<PostTag>(
+    'SELECT id,label,active,revision FROM hash_talk.community_tags WHERE community_id=$1 AND lower(label)=ANY($2::text[]) ORDER BY active DESC,id LIMIT 1',
+    [context.row.id, samePostTagLabels(label)],
+  );
+  const old = named.rows[0];
+  if (old?.active)
     throw new AccountError(
       409,
       'This community already has a tag with this name.',
     );
+  if (old) {
+    // A removed tag returns with its posts instead of gaining a twin.
+    await context.client.query(
+      'UPDATE hash_talk.community_tags SET active=true,label=$2,revision=revision+1 WHERE id=$1',
+      [old.id, defaultPostTag(label) ? old.label : label],
+    );
+    return;
+  }
+  await context.client.query(
+    'INSERT INTO hash_talk.community_tags(id,community_id,label) VALUES($1,$2,$3)',
+    [id, context.row.id, label],
+  );
+}
+/** Posts that already carry the tag keep it; new posts no longer see it. */
+async function removeTag(
+  context: CommunityContext,
+  data: Record<string, unknown>,
+): Promise<void> {
+  keys(data, ['id', 'tag']);
+  const id = uuid(data['tag']);
+  const found = await context.client.query<PostTag>(
+    'SELECT id,label,active,revision FROM hash_talk.community_tags WHERE id=$1 AND community_id=$2',
+    [id, context.row.id],
+  );
+  const tag = found.rows[0];
+  if (!tag) throw new AccountError(404, 'Tag unavailable in this community.');
+  if (defaultPostTag(tag.label))
+    throw new AccountError(403, 'App tags cannot be removed.');
+  await context.client.query(
+    'UPDATE hash_talk.community_tags SET active=false,revision=revision+1 WHERE id=$1 AND active',
+    [id],
+  );
 }

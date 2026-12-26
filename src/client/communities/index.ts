@@ -349,7 +349,13 @@ export function startCommunities(
         communityElement('summary', t('Participation and reports')),
       );
       panel.append(management);
-      editor.governance(management, own);
+      // Read on demand: most visits never open this part of the page.
+      let opened = false;
+      management.addEventListener('toggle', () => {
+        if (opened) return;
+        opened = true;
+        editor.participation(management, own, abort.signal);
+      });
     }
     return panel;
   }
@@ -424,6 +430,7 @@ export function startCommunities(
   function manageScreen(value: Community, own: CommunityState): void {
     if (!mounted) return;
     mounted.dataset['communityLayout'] = 'manage';
+    posts.leave();
     const back = detail.backHeader(value, communityHref(value), abort.signal);
     const management = communityElement('section', '', 'community-manage');
     management.append(communityElement('h1', t('Manage community')));

@@ -93,12 +93,61 @@ await test('tag creation retains its operation ID after failure and replaces it 
   };
   posts.manageTags(fixture.host as unknown as HTMLElement, groupId);
   await setImmediate();
-  const create = button(fixture.host, fixture.t('Create tag'));
+  const create = button(fixture.host, fixture.t('Add tag'));
   for (let attempt = 0; attempt < 3; attempt++) {
+    // A failed answer keeps the text; a confirmed one clears it.
+    fixture.host.querySelector('input')!.value = 'Research';
     create.click();
     await setImmediate();
   }
   assert.equal(operations.length, 3);
   assert.equal(operations[0]!['tag'], operations[1]!['tag']);
   assert.notEqual(operations[1]!['tag'], operations[2]!['tag']);
+});
+
+await test('app tags have no removal; a community removes only its own and can turn a missing app tag back on', async (t) => {
+  const fixture = discoveryFixture();
+  const posts = fixture.posts();
+  t.after(() => {
+    posts.leave();
+    fixture.ui.leave();
+  });
+  await settled(fixture);
+  fixture.ui.leave();
+  fixture.host.replaceChildren();
+  const tag = (label: string) => ({
+    id: crypto.randomUUID(),
+    label,
+    active: true,
+    revision: 1,
+  });
+  const created: unknown[] = [];
+  fixture.state.request = (operation, data) => {
+    if (operation === 'tag-create') {
+      created.push(data['label']);
+      return Promise.resolve({ saved: true });
+    }
+    // "Discussão" is how older communities stored an app tag.
+    return Promise.resolve(
+      data['after'] === null
+        ? { items: [tag('Discuss\u00e3o'), tag('Memes')], next: groupId }
+        : { items: [tag('Research')], next: null },
+    );
+  };
+  posts.manageTags(fixture.host as unknown as HTMLElement, groupId);
+  await setImmediate();
+  const removals = fixture.host
+    .querySelectorAll('button')
+    .flatMap((node) => node.getAttribute('aria-label') ?? [])
+    .filter((label) => label.startsWith('Remove'));
+  assert.deepEqual(removals, ['Remove the tag Research']);
+  assert.deepEqual(
+    fixture.host
+      .querySelectorAll('.manage-tag')
+      .map((node) => node.textContent),
+    ['Discussion', 'Memes'],
+  );
+  button(fixture.host, 'Turn on Alpha').click();
+  await setImmediate();
+  assert.deepEqual(created, ['Alpha']);
 });

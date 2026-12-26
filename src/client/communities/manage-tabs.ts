@@ -14,39 +14,39 @@ const titles: Record<ManageGroup, string> = {
 let openGroup: ManageGroup = 'general';
 
 /**
- * Community settings as tabs: one group of cards at a time instead of one
- * long page. Returns the container of each requested group.
+ * Community settings as tabs. Each group is built, and reads what it lists,
+ * the first time its tab opens; groups this role cannot use are left out.
  */
 export function manageGroups(
   host: HTMLElement,
-  groups: readonly ManageGroup[],
-): Record<ManageGroup, HTMLElement> {
-  const tabs = el('nav', '', 'community-manage-tabs'),
-    panels = {} as Record<ManageGroup, HTMLElement>;
+  groups: Partial<Record<ManageGroup, (panel: HTMLElement) => void>>,
+): void {
+  const tabs = el('nav', '', 'community-manage-tabs');
   tabs.setAttribute('aria-label', t('Settings sections'));
-  if (!groups.includes(openGroup)) openGroup = 'general';
-  const buttons = groups.map((group) => {
+  if (!groups[openGroup]) openGroup = 'general';
+  const entries = (Object.keys(titles) as ManageGroup[]).flatMap((group) => {
+    const mount = groups[group];
+    if (!mount) return [];
     const button = el('button', titles[group]),
       panel = el('div', '', 'community-manage-panel');
     button.type = 'button';
-    panels[group] = panel;
     button.addEventListener('click', () => {
       openGroup = group;
       show();
     });
     tabs.append(button);
-    return [group, button, panel] as const;
+    return [{ group, button, panel, mount, mounted: false }];
   });
   function show(): void {
-    for (const [group, button, panel] of buttons) {
-      button.setAttribute('aria-pressed', String(group === openGroup));
-      panel.hidden = group !== openGroup;
+    for (const entry of entries) {
+      const open = entry.group === openGroup;
+      entry.button.setAttribute('aria-pressed', String(open));
+      entry.panel.hidden = !open;
+      if (!open || entry.mounted) continue;
+      entry.mounted = true;
+      entry.mount(entry.panel);
     }
   }
-  host.append(tabs, ...buttons.map(([, , panel]) => panel));
+  host.append(tabs, ...entries.map((entry) => entry.panel));
   show();
-  // Groups not offered to this role still get a detached container.
-  for (const group of Object.keys(titles) as ManageGroup[])
-    panels[group] ??= el('div');
-  return panels;
 }

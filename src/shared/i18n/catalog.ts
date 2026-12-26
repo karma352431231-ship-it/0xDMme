@@ -572,7 +572,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Enable this if your community will contain sexually explicit content, including AI-generated images or drawings.',
     '如果社区将包含露骨色情内容（包括 AI 生成的图片或绘画），请启用此选项。',
   ],
-  'community.nsfw.save': ['Save NSFW designation', '保存 NSFW 标记'],
   'community.topics.title': [
     'What is this community about?',
     '这个社区的主题是什么？',
@@ -753,7 +752,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     '{0}{1} · 已保存到联系人',
   ],
   '{0}{1} on this page': ['{0}{1} on this page', '此页面上的 {0}{1}'],
-  'Public profile handle': ['Public profile handle', '公开个人资料用户名'],
   'Public handle': ['Public handle', '公开用户名'],
   '@{0} {1}': ['@{0} {1}', '@{0} {1}'],
   '@{0} mentioned you': ['@{0} mentioned you', '@{0} 提到了你'],
@@ -898,11 +896,6 @@ export const catalog: Record<string, readonly [string, string]> = {
       'The saved copy is outside the vault and personal cleanup. Only open files from sources you trust.',
       '保存的副本不在保险库内，也不受个人清理机制影响。请仅打开来自可信来源的文件。',
     ],
-  'Community managers review the local report. Your identity is not shown in the response delivered to them. You can track the review below.':
-    [
-      'Community managers review the local report. Your identity is not shown in the response delivered to them. You can track the review below.',
-      '社区管理员会审核本地举报。发送给他们的响应不会显示你的身份。你可以在下方查看审核进度。',
-    ],
   'public profile editing in Profile → Public profile': [
     'public profile editing in Profile → Public profile',
     '“个人资料 → 公开个人资料”中的编辑',
@@ -1001,11 +994,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     'The connection request was rejected in the wallet.',
     '钱包已拒绝连接请求。',
   ],
-  'The recipient must accept the transfer. After acceptance, you become a participant and lose management access.':
-    [
-      'The recipient must accept the transfer. After acceptance, you become a participant and lose management access.',
-      '转让需要接收者接受。接受后，你将成为普通成员并失去管理权限。',
-    ],
   'The previous version was removed. Create a new version explicitly.': [
     'The previous version was removed. Create a new version explicitly.',
     '先前的版本已移除。如需新版本，请主动创建。',
@@ -1443,11 +1431,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     '标注与案例不匹配。',
   ],
   Previous: ['Previous', '上一页'],
-  'By accepting, you take ownership and management of this community. Check its rules and current owner.':
-    [
-      'By accepting, you take ownership and management of this community. Check its rules and current owner.',
-      '接受后，你将获得此社区的所有权与管理权。请先核对规则和当前所有者。',
-    ],
   'When searching for or loading GIFs, your device connects to KLIPY, which receives your IP and may collect your searches, accessed GIFs and browser data. The app does not send your wallet, keys or conversation history to KLIPY.':
     [
       'When searching for or loading GIFs, your device connects to KLIPY, which receives your IP and may collect your searches, accessed GIFs and browser data. The app does not send your wallet, keys or conversation history to KLIPY.',
@@ -1490,7 +1473,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     '读取期间设备已更改。请重试。',
   ],
   Appearance: ['Appearance', '外观'],
-  'Apply sanction': ['Apply sanction', '施加处罚'],
   'Present authorization': ['Present authorization', '出示授权'],
   'Present an accepted authorization or send a representation invitation.': [
     'Present an accepted authorization or send a representation invitation.',
@@ -1510,7 +1492,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   ],
   Archived: ['Archived', '已归档'],
   Archive: ['Archive', '归档'],
-  'Archive community': ['Archive community', '归档社区'],
   'Mark as read': ['Mark as read', '标记为已读'],
   'File still being prepared.': [
     'File still being prepared.',
@@ -1633,12 +1614,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   Activity: ['Activity', '活动'],
   'Activity updated.': ['Activity updated.', '活动已更新。'],
   'Public profile activity': ['Public profile activity', '公开个人资料动态'],
-  'Manually assigned, without management powers. Up to 20 badges and three per person.':
-    [
-      'Manually assigned, without management powers. Up to 20 badges and three per person.',
-      '手动分配，不授予管理权限。最多 20 个徽章，每人最多 3 个。',
-    ],
-  'Assign badge': ['Assign badge', '分配徽章'],
   'Group update pending': ['Group update pending', '群组更新待完成'],
   'Update in progress. Keep the app open and connected.': [
     'Update in progress. Keep the app open and connected.',
@@ -1791,11 +1766,8 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Backup empty or larger than 4 GiB.',
     '备份为空或超过 4 GiB。',
   ],
-  'Badge updated.': ['Badge updated.', '徽章已更新。'],
-  'Custom badges': ['Custom badges', '自定义徽章'],
   'Download original file': ['Download original file', '下载原始文件'],
   Flags: ['Flags', '旗帜'],
-  'Reversible ban': ['Reversible ban', '可撤销封禁'],
   'Community banner': ['Community banner', '社区横幅'],
   'Profile banner': ['Profile banner', '个人资料横幅'],
   'Public sticker': ['Public sticker', '公开贴纸'],
@@ -1848,11 +1820,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   'Invalid post search.': ['Invalid post search.', '帖子搜索内容无效。'],
   'Clear search': ['Clear search', '清除搜索'],
   'Search messages': ['Search messages', '搜索消息'],
-  'Find profile': ['Find profile', '查找个人资料'],
-  'Find and check the profile before continuing.': [
-    'Find and check the profile before continuing.',
-    '请查找并核对个人资料后继续。',
-  ],
   'Enter between 1 and 128 characters.': [
     'Enter between 1 and 128 characters.',
     '请输入 1–128 个字符。',
@@ -1901,11 +1868,7 @@ export const catalog: Record<string, readonly [string, string]> = {
   'Loading followers…': ['Loading followers…', '正在加载关注者…'],
   'Loading your analysis…': ['Loading your analysis…', '正在加载你的分析结果…'],
   'Loading video…': ['Loading video…', '正在加载视频…'],
-  'Load badges': ['Load badges', '加载徽章'],
-  'Load received reports': ['Load received reports', '加载收到的举报'],
   'Load image': ['Load image', '加载图片'],
-  'Load my reports': ['Load my reports', '加载我的举报'],
-  'Load sanctions': ['Load sanctions', '加载处罚'],
   'Load this version first.': ['Load this version first.', '请先加载此版本。'],
   'Invalid authorization card.': [
     'Invalid authorization card.',
@@ -2312,10 +2275,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Confirm account opening in your wallet.',
     '请在钱包中确认打开账户。',
   ],
-  'Confirm the membership change.': [
-    'Confirm the membership change.',
-    '确认成员变更。',
-  ],
   'Confirm the signature for the request started in your browser.': [
     'Confirm the signature for the request started in your browser.',
     '请确认在你浏览器中发起的请求签名。',
@@ -2347,7 +2306,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     '确认创建公开个人资料。',
   ],
   'Confirm post deletion.': ['Confirm post deletion.', '确认删除帖子。'],
-  'Confirm badge deletion.': ['Confirm badge deletion.', '确认删除徽章。'],
   'Confirm the wallet for the account already open on this device.': [
     'Confirm the wallet for the account already open on this device.',
     '请确认此设备上已打开账户的钱包。',
@@ -2453,7 +2411,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   'Appeal: {0}': ['Appeal: {0}', '申诉：{0}'],
   'Appeal analysis': ['Appeal analysis', '对分析结果申诉'],
   'Appeal removal': ['Appeal removal', '对移除决定申诉'],
-  'Appeal sanction': ['Appeal sanction', '对处罚申诉'],
   'Analyzed content': ['Analyzed content', '已分析内容'],
   'Group content exceeds the limit.': [
     'Group content exceeds the limit.',
@@ -2711,7 +2668,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     '创建个人资料以关注',
   ],
   'Create post': ['Create post', '创建帖子'],
-  'Create tag': ['Create tag', '创建标签'],
   'Create another contact for a different wallet.': [
     'Create another contact for a different wallet.',
     '请为其他钱包创建新的联系人。',
@@ -2752,7 +2708,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     ],
   'Report post': ['Report post', '举报帖子'],
   'Report user': ['Report user', '举报用户'],
-  'Community reports': ['Community reports', '社区举报'],
   Unpin: ['Unpin', '取消置顶'],
   Unarchive: ['Unarchive', '取消归档'],
   'Unarchive the conversation before changing or resuming alerts.': [
@@ -2954,7 +2909,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   ],
   'Post discussion': ['Post discussion', '帖子讨论'],
   'Available in this browser': ['Available in this browser', '此浏览器中可用'],
-  'Available for new posts': ['Available for new posts', '可用于新帖子'],
   'Device missing: sending remains blocked.': [
     'Device missing: sending remains blocked.',
     '缺少设备：发送仍被阻止。',
@@ -3028,10 +2982,8 @@ export const catalog: Record<string, readonly [string, string]> = {
   Emoji: ['Emoji', '表情'],
   Forwarded: ['Forwarded', '已转发'],
   Forward: ['Forward', '转发'],
-  'Ended: {0}': ['Ended: {0}', '已结束：{0}'],
   'Signing out…': ['Signing out…', '正在退出登录…'],
   End: ['End', '结束'],
-  'Close report': ['Close report', '结束举报'],
   'End the current call first.': [
     'End the current call first.',
     '请先结束当前通话。',
@@ -3418,10 +3370,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     '事件属于另一个群组。',
   ],
   Delete: ['Delete', '删除'],
-  'Delete this badge definition when it has no assignments': [
-    'Delete this badge definition when it has no assignments',
-    '在没有分配记录时删除此徽章定义',
-  ],
   'Delete badge': ['Delete badge', '删除徽章'],
   'Delete this status?': ['Delete this status?', '删除此状态？'],
   'Delete my post': ['Delete my post', '删除我的帖子'],
@@ -4055,7 +4003,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   'More conversations': ['More conversations', '更多对话'],
   'More local copies': ['More local copies', '更多本地副本'],
   'More filters': ['More filters', '更多筛选'],
-  'More moderators': ['More moderators', '更多管理员'],
   'More options': ['More options', '更多选项'],
   'More post options': ['More post options', '更多帖子选项'],
   'More organizations and authorizations': [
@@ -4077,7 +4024,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Keep removal and respond',
     '保留移除决定并回复',
   ],
-  'Keep sanction and respond': ['Keep sanction and respond', '保留处罚并回复'],
   'Keep links only': ['Keep links only', '仅保留链接'],
   'Annotation corrected.': ['Annotation corrected.', '标注已修正。'],
   'Invalid annotation received from collection.': [
@@ -4295,10 +4241,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   'Automated moderation': ['Automated moderation', '自动审核'],
   Moderator: ['Moderator', '管理员'],
   Moderators: ['Moderators', '管理员'],
-  'Moderators currently unavailable.': [
-    'Moderators currently unavailable.',
-    '管理员暂时不可用。',
-  ],
   'Invalid group mode.': ['Invalid group mode.', '群组模式无效。'],
   'Show GIF': ['Show GIF', '显示 GIF'],
   Reason: ['Reason', '原因'],
@@ -4613,7 +4555,6 @@ export const catalog: Record<string, readonly [string, string]> = {
       'No items in this export are eligible for cleanup. Attachments must be complete in the file.',
       '此导出没有符合清理条件的项目。文件中的附件必须完整。',
     ],
-  'No moderators.': ['No moderators.', '没有管理员。'],
   'No active package for recovery.': [
     'No active package for recovery.',
     '没有可恢复的当前数据包。',
@@ -4691,7 +4632,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     'No public publications in this tab.',
     '此标签页没有公开发布内容。',
   ],
-  'No tags created.': ['No tags created.', '尚未创建标签。'],
   'No test wallet available.': [
     'No test wallet available.',
     '没有可用测试钱包。',
@@ -4705,7 +4645,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   'Community name': ['Community name', '社区名称'],
   'New tag name': ['New tag name', '新标签名称'],
   'Organization name': ['Organization name', '组织名称'],
-  'Tag name': ['Tag name', '标签名称'],
   Discussion: ['Discussion', '讨论'],
   Opinion: ['Opinion', '观点'],
   Memes: ['Memes', '梗图'],
@@ -4725,7 +4664,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Badge name (text or emoji)',
     '徽章名称（文字或表情）',
   ],
-  'Appoint moderator': ['Appoint moderator', '任命管理员'],
   Notifications: ['Notifications', '通知'],
   'Earlier notifications': ['Earlier notifications', '更早的通知'],
   'Notifications off': ['Notifications off', '通知已关闭'],
@@ -4887,11 +4825,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     [
       'Minimal exposure: invitation only, no presence, GIFs as links and no push.',
       '最低曝光：仅通过邀请联系，不显示在线状态，GIF 仅保留链接，不启用推送。',
-    ],
-  'The reason is visible to the participant and managers. Managers must lose their role before being sanctioned.':
-    [
-      'The reason is visible to the participant and managers. Managers must lose their role before being sanctioned.',
-      '原因对成员和管理员可见。管理员必须先解除职务，才能受到处罚。',
     ],
   'The browser interrupted recording. Check the preserved excerpt when you return.':
     [
@@ -5456,10 +5389,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     '恢复的群组个人资料不匹配。',
   ],
   'Profile saved.': ['Profile saved.', '个人资料已保存。'],
-  'Selected profile: @{0}. Check before confirming.': [
-    'Selected profile: @{0}. Check before confirming.',
-    '已选择个人资料：@{0}。确认前请核对。',
-  ],
   'Mutual profiles currently unavailable.': [
     'Mutual profiles currently unavailable.',
     '共同关注资料暂时不可用。',
@@ -5675,7 +5604,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Group ownership updated.',
     '群组所有权已更新。',
   ],
-  'Ownership and archiving': ['Ownership and archiving', '所有权与归档'],
   'Proof missing or expired.': [
     'Proof missing or expired.',
     '证明缺失或已过期。',
@@ -5753,14 +5681,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   'Wants to chat · {0} · {1}': [
     'Wants to chat · {0} · {1}',
     '想与你聊天 · {0} · {1}',
-  ],
-  'I want to archive, preserving content and records.': [
-    'I want to archive, preserving content and records.',
-    '我要归档，并保留内容与记录。',
-  ],
-  'I want to reopen participation.': [
-    'I want to reopen participation.',
-    '我要重新开放参与。',
   ],
   'Local root changed.': ['Local root changed.', '本地根已更改。'],
   Ranking: ['Ranking', '排行榜'],
@@ -5972,7 +5892,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     '将 {0} 移出群组？',
   ],
   'Remove current media': ['Remove current media', '移除当前媒体'],
-  'Remove badge from member': ['Remove badge from member', '移除成员徽章'],
   'Remove banner': ['Remove banner', '移除横幅'],
   'Remove contact': ['Remove contact', '移除联系人'],
   'Remove from favorites': ['Remove from favorites', '从收藏中移除'],
@@ -6030,7 +5949,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   Replying: ['Replying', '正在回复'],
   Reply: ['Reply', '回复'],
   'Reply to post': ['Reply to post', '回复帖子'],
-  'Response / review reason': ['Response / review reason', '回复/复核原因'],
   'Reply missing.': ['Reply missing.', '缺少回复。'],
   'Moderation response': ['Moderation response', '审核回复'],
   'Invalid signing response.': ['Invalid signing response.', '签名响应无效。'],
@@ -6101,7 +6019,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Remove share from my profile',
     '取消在个人资料中分享',
   ],
-  'Lift sanction': ['Lift sanction', '撤销处罚'],
   Resume: ['Resume', '恢复'],
   'Resume the pending creation with the same name or discard that request before creating another group.':
     [
@@ -6180,14 +6097,11 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Saving preserves previous versions and resolves the selected branches.',
     '保存会保留先前版本，并解决所选分支的冲突。',
   ],
-  'Save tag': ['Save tag', '保存标签'],
   'Save a full backup to keep your own copy.': [
     'Save a full backup to keep your own copy.',
     '保存完整备份，以保留自己的副本。',
   ],
   Saved: ['Saved', '已保存'],
-  'Sanction lifted': ['Sanction lifted', '处罚已撤销'],
-  'Sanctions and appeals': ['Sanctions and appeals', '处罚与申诉'],
   'Settings sections': ['Settings sections', '设置分区'],
   'DM secret missing from the vault. Restore your vault before continuing.': [
     'DM secret missing from the vault. Restore your vault before continuing.',
@@ -6614,20 +6528,14 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Invalid profile suggestions.',
     '个人资料建议无效。',
   ],
-  'Suspend participant': ['Suspend participant', '暂停成员资格'],
   Suspensa: ['Suspended', '已暂停'],
   'Previous tag': ['Previous tag', '上一个标签'],
   'Previous tag or from link': [
     'Previous tag or from link',
     '之前的标签或链接中的标签',
   ],
-  'Tag saved. Reload the community to update selectors and revisions.': [
-    'Tag saved. Reload the community to update selectors and revisions.',
-    '标签已保存。请重新加载社区以更新选择器和修订版本。',
-  ],
   Tags: ['Tags', '标签'],
   'Tags (choose 1 to {0})': ['Tags (choose 1 to {0})', '标签（选择 1–{0} 个）'],
-  'Community tags': ['Community tags', '社区标签'],
   'Tags currently unavailable.': [
     'Tags currently unavailable.',
     '标签暂时不可用。',
@@ -6710,10 +6618,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     ],
   'Make administrator': ['Make administrator', '设为管理员'],
   'Make member': ['Make member', '设为普通成员'],
-  'Transfer awaiting @{0}.': [
-    'Transfer awaiting @{0}.',
-    '转让等待 @{0} 接受。',
-  ],
   'Community transfer awaiting you': [
     'Community transfer awaiting you',
     '社区转让等待你接受',
@@ -6746,10 +6650,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   'A contact still needs to open Conversations to prepare their account.': [
     'A contact still needs to open Conversations to prepare their account.',
     '有联系人仍需打开“对话”以准备账户。',
-  ],
-  'One appeal per sanction, visible to managers.': [
-    'One appeal per sanction, visible to managers.',
-    '每项处罚可申诉一次，管理员可见。',
   ],
   'Video upload is not available yet.': [
     'Video upload is not available yet.',
@@ -8430,10 +8330,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Review must preserve the global ban on explicit content.',
     '复核必须保留对露骨内容的全局禁止规则。',
   ],
-  'The tag changed. Reload before continuing.': [
-    'The tag changed. Reload before continuing.',
-    '标签已更改。请刷新后继续。',
-  ],
   'The wallet has not finished opening the keys.': [
     'The wallet has not finished opening the keys.',
     '钱包尚未完成打开密钥。',
@@ -9019,10 +8915,11 @@ export const catalog: Record<string, readonly [string, string]> = {
     'This handle is already in use. Choose another.',
     '此用户名已被使用。请选择其他用户名。',
   ],
-  'This badge is in use. Remove assignments before deleting its definition.': [
-    'This badge is in use. Remove assignments before deleting its definition.',
-    '此徽章正在使用中。请先移除分配记录，再删除定义。',
-  ],
+  'People still have this badge. Take it from them in People, then delete it.':
+    [
+      'People still have this badge. Take it from them in People, then delete it.',
+      '仍有人拥有此徽章。请先在“成员”中收回，再删除。',
+    ],
   'This request already received a return.': [
     'This request already received a return.',
     '此请求已收到返回结果。',
@@ -11323,7 +11220,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   'Manage stickers': ['Manage stickers', '管理贴纸'],
   'Sticker pack': ['Sticker pack', '贴纸包'],
   'Add sticker': ['Add sticker', '添加贴纸'],
-  '{0} of {1} stickers': ['{0} of {1} stickers', '{0}/{1} 个贴纸'],
   'Under review': ['Under review', '审核中'],
   'Followers can add this pack to their stickers. Owners and moderators choose up to 30 pictures, GIFs or short videos.':
     [
@@ -11384,4 +11280,202 @@ export const catalog: Record<string, readonly [string, string]> = {
   ],
   'Start: {0} s': ['Start: {0} s', '开始：{0} 秒'],
   'Length: {0} s': ['Length: {0} s', '时长：{0} 秒'],
+  'A label next to a person’s name in this community. It gives no powers. Up to 20 badges, three per person.':
+    [
+      'A label next to a person’s name in this community. It gives no powers. Up to 20 badges, three per person.',
+      '显示在成员名字旁的社区标识，不带任何权限。最多 20 个徽章，每人最多三个。',
+    ],
+  'Add moderator': ['Add moderator', '添加管理员'],
+  'Add tag': ['Add tag', '添加标签'],
+  'Answer appeal': ['Answer appeal', '回复申诉'],
+  'Answer report': ['Answer report', '回复举报'],
+  'Answered reports': ['Answered reports', '已回复的举报'],
+  'App tags': ['App tags', '应用标签'],
+  'App tags cannot be removed.': [
+    'App tags cannot be removed.',
+    '应用标签无法移除。',
+  ],
+  Appeal: ['Appeal', '申诉'],
+  'Appeal suspension': ['Appeal suspension', '对暂停申诉'],
+  'Appeal waiting': ['Appeal waiting', '申诉待处理'],
+  Badges: ['Badges', '徽章'],
+  'By accepting, you become its owner and manage it.': [
+    'By accepting, you become its owner and manage it.',
+    '接受后，你将成为所有者并管理该社区。',
+  ],
+  Change: ['Change', '更换'],
+  'Choose person': ['Choose person', '选择用户'],
+  'Communities cannot be archived.': [
+    'Communities cannot be archived.',
+    '社区无法归档。',
+  ],
+  'Community page': ['Community page', '社区页面'],
+  Content: ['Content', '内容'],
+  'Could not load this list.': [
+    'Could not load this list.',
+    '无法加载此列表。',
+  ],
+  'Delete the badge {0}?': ['Delete the badge {0}?', '删除徽章“{0}”？'],
+  'Delete {0}': ['Delete {0}', '删除 {0}'],
+  'End suspension': ['End suspension', '结束暂停'],
+  Ended: ['Ended', '已结束'],
+  'Every community has these tags. They cannot be removed.': [
+    'Every community has these tags. They cannot be removed.',
+    '每个社区都有这些标签，无法移除。',
+  ],
+  'For how long': ['For how long', '时长'],
+  'Give badge': ['Give badge', '授予徽章'],
+  'Give this community to someone else': [
+    'Give this community to someone else',
+    '将此社区交给他人',
+  ],
+  'If someone has this badge, take it back under People first.': [
+    'If someone has this badge, take it back under People first.',
+    '如果有人拥有此徽章，请先在“成员”中收回。',
+  ],
+  'Keep suspension': ['Keep suspension', '维持暂停'],
+  'Moderators edit the community page, tags and stickers, remove posts, suspend people and answer reports.':
+    [
+      'Moderators edit the community page, tags and stickers, remove posts, suspend people and answer reports.',
+      '管理员可以编辑社区页面、标签和贴纸，移除帖子，暂停成员并回复举报。',
+    ],
+  'New badge': ['New badge', '新建徽章'],
+  'New posts can no longer use it. Posts that already have it keep it.': [
+    'New posts can no longer use it. Posts that already have it keep it.',
+    '新帖子将无法使用此标签，已使用的帖子会保留。',
+  ],
+  'No badges yet. Create one to highlight people.': [
+    'No badges yet. Create one to highlight people.',
+    '还没有徽章。创建一个来突出成员。',
+  ],
+  'No moderators yet.': ['No moderators yet.', '还没有管理员。'],
+  'No one found with this name.': [
+    'No one found with this name.',
+    '未找到使用此名称的用户。',
+  ],
+  'No one has this badge yet.': [
+    'No one has this badge yet.',
+    '还没有人拥有此徽章。',
+  ],
+  'No one is suspended.': ['No one is suspended.', '没有被暂停的成员。'],
+  'No reports waiting.': ['No reports waiting.', '没有待处理的举报。'],
+  'No stickers yet.': ['No stickers yet.', '还没有贴纸。'],
+  'No tags of your own yet.': [
+    'No tags of your own yet.',
+    '还没有自己的标签。',
+  ],
+  'Only this community has these tags. Removing one keeps it on posts that already use it.':
+    [
+      'Only this community has these tags. Removing one keeps it on posts that already use it.',
+      '只有此社区拥有这些标签。移除后，已使用的帖子仍会保留。',
+    ],
+  'Past suspensions': ['Past suspensions', '过往暂停'],
+  People: ['People', '成员'],
+  'People who help you run this community. Only the owner adds them.': [
+    'People who help you run this community. Only the owner adds them.',
+    '协助你管理此社区的人。只有所有者可以添加。',
+  ],
+  'People with {0}': ['People with {0}', '拥有“{0}”的成员'],
+  Person: ['Person', '用户'],
+  'Reason (the person and the moderators see it)': [
+    'Reason (the person and the moderators see it)',
+    '原因（该用户和管理员可见）',
+  ],
+  'Remove @{0} as moderator?': [
+    'Remove @{0} as moderator?',
+    '移除 @{0} 的管理员身份？',
+  ],
+  'Remove tag': ['Remove tag', '移除标签'],
+  'Remove the tag {0}': ['Remove the tag {0}', '移除标签 {0}'],
+  'Remove the tag {0}?': ['Remove the tag {0}?', '移除标签“{0}”？'],
+  'Rename badge': ['Rename badge', '重命名徽章'],
+  'Reopen it so people can post again.': [
+    'Reopen it so people can post again.',
+    '重新开放后，大家可以再次发帖。',
+  ],
+  'Reply (the person sees it)': [
+    'Reply (the person sees it)',
+    '回复（该用户可见）',
+  ],
+  'Report a problem': ['Report a problem', '举报问题'],
+  Reports: ['Reports', '举报'],
+  'Search by @name': ['Search by @name', '按 @名称搜索'],
+  'Send and close report': ['Send and close report', '发送并关闭举报'],
+  Suspend: ['Suspend', '暂停'],
+  'Suspend someone': ['Suspend someone', '暂停成员'],
+  'Suspended people can read the community but cannot post, reply or vote. They see the reason and can appeal once.':
+    [
+      'Suspended people can read the community but cannot post, reply or vote. They see the reason and can appeal once.',
+      '被暂停的成员可以阅读社区，但不能发帖、回复或投票。他们能看到原因，并可申诉一次。',
+    ],
+  'Suspended people': ['Suspended people', '被暂停的成员'],
+  'The owner and moderators read it without seeing who sent it.': [
+    'The owner and moderators read it without seeing who sent it.',
+    '所有者和管理员会阅读，但看不到是谁发送的。',
+  ],
+  'The owner and moderators read your report without seeing who sent it. Their answer appears here.':
+    [
+      'The owner and moderators read your report without seeing who sent it. Their answer appears here.',
+      '所有者和管理员会阅读你的举报，但看不到是谁发送的。他们的回复会显示在这里。',
+    ],
+  'They become the owner after accepting.': [
+    'They become the owner after accepting.',
+    '对方接受后将成为所有者。',
+  ],
+  'They stay in the community as a regular member.': [
+    'They stay in the community as a regular member.',
+    '对方仍会以普通成员身份留在社区。',
+  ],
+  'This community is archived': ['This community is archived', '此社区已归档'],
+  Topics: ['Topics', '主题'],
+  'Topics are chosen when the community is created and cannot be changed.': [
+    'Topics are chosen when the community is created and cannot be changed.',
+    '主题在创建社区时选定，之后无法更改。',
+  ],
+  'Transfer ownership': ['Transfer ownership', '转让所有权'],
+  'Turn on {0}': ['Turn on {0}', '启用 {0}'],
+  'Until someone ends it': ['Until someone ends it', '直到有人结束'],
+  'Waiting for @{0} to accept': [
+    'Waiting for @{0} to accept',
+    '等待 @{0} 接受',
+  ],
+  'Waiting for an answer': ['Waiting for an answer', '等待回复'],
+  'What happened?': ['What happened?', '发生了什么？'],
+  'What members reported about this community. You do not see who sent each report; they read your answer.':
+    [
+      'What members reported about this community. You do not see who sent each report; they read your answer.',
+      '成员对此社区的举报。你看不到是谁发送的；对方会看到你的回复。',
+    ],
+  'When this person accepts, they become the owner and you become a regular member, without access to these settings.':
+    [
+      'When this person accepts, they become the owner and you become a regular member, without access to these settings.',
+      '对方接受后将成为所有者，你将成为普通成员，无法再访问这些设置。',
+    ],
+  'You can appeal each suspension once. The moderators read it.': [
+    'You can appeal each suspension once. The moderators read it.',
+    '每次暂停可申诉一次，管理员会阅读。',
+  ],
+  'You have not reported anything.': [
+    'You have not reported anything.',
+    '你还没有举报过任何内容。',
+  ],
+  'You stay the owner until they accept.': [
+    'You stay the owner until they accept.',
+    '在对方接受之前，你仍是所有者。',
+  ],
+  'You were never suspended here.': [
+    'You were never suspended here.',
+    '你从未在这里被暂停。',
+  ],
+  'You were offered this community': [
+    'You were offered this community',
+    '有人想把此社区交给你',
+  ],
+  'Your answer (who reported sees it)': [
+    'Your answer (who reported sees it)',
+    '你的回复（举报者可见）',
+  ],
+  'Your community’s tags': ['Your community’s tags', '你的社区标签'],
+  'Your reports': ['Your reports', '你的举报'],
+  'Your suspensions': ['Your suspensions', '你的暂停记录'],
 };

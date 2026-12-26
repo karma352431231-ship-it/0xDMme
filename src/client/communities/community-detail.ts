@@ -153,7 +153,7 @@ export class CommunityDetailView {
             ? t('Until {0}', [
                 new Date(s.until).toLocaleString(currentLanguage()),
               ])
-            : t('Reversible ban'),
+            : t('Until someone ends it'),
         ),
       );
       if (s.appeal)

@@ -161,6 +161,14 @@ const seededPostTags = new Map<string, DefaultPostTag>([
 export function defaultPostTag(label: string): DefaultPostTag | null {
   return seededPostTags.get(label.trim().toLowerCase()) ?? null;
 }
+/** Lowercase labels that name the same tag, including a default's older spelling. */
+export function samePostTagLabels(label: string): string[] {
+  const tag = defaultPostTag(label);
+  if (!tag) return [label.toLowerCase()];
+  return [...seededPostTags].flatMap(([stored, name]) =>
+    name === tag ? [stored] : [],
+  );
+}
 export function postTagLabel(value: unknown): string {
   const label = communityText(value, 36);
   if (/[\n\t]/u.test(label))

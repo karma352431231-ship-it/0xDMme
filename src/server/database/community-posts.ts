@@ -471,7 +471,7 @@ export class CommunityPostStore {
     return this.upvotes.voters(community, post, after);
   }
   async tags(community: string, after: string | null) {
-    return communityTagPage(this.pool, { community, after, all: false });
+    return communityTagPage(this.pool, { community, after });
   }
   private async rows(
     client: Pick<pg.PoolClient, 'query'>,

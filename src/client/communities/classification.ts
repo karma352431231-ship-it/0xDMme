@@ -8,11 +8,7 @@ import type {
   CommunityClassification,
   CommunityTopic,
 } from '../../shared/community-classification/index.ts';
-import type { CommunityState } from '../../shared/communities/index.ts';
-import {
-  communityElement as el,
-  communityButton as button,
-} from './elements.ts';
+import { communityElement as el } from './elements.ts';
 
 export function classificationBadges(
   value: CommunityClassification | undefined,
@@ -130,22 +126,6 @@ export function classificationForm(
     return communityCreationClassification(value);
   };
 }
-export function classificationSettings(
-  host: HTMLElement,
-  state: CommunityState,
-  save: (nsfw: boolean) => Promise<void>,
-): void {
-  if (state.role !== 'owner' || !state.community.classification) return;
-  const section = el('section', '', 'community-classification-settings');
-  section.append(
-    classificationBadges(state.community.classification),
-    el('p', t('community.topics.fixed-hint')),
-  );
-  const nsfw = nsfwChoice(section, state.community.classification.nsfw);
-  button(section, t('community.nsfw.save'), () => save(nsfw.checked));
-  host.append(section);
-}
-
 export function rankingTopicFilter(
   host: HTMLElement,
   options: {

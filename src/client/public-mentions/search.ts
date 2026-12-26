@@ -1,5 +1,6 @@
 import { fetchApi, readApiJson } from '../api-response/index.ts';
 import { publicProfile } from '../../shared/public-profile/index.ts';
+import type { PublicProfile } from '../../shared/public-profile/index.ts';
 import { communityPage } from '../../shared/communities/index.ts';
 import { mentionQuery } from '../../shared/public-mentions/index.ts';
 import type { PublicMention } from '../../shared/public-mentions/index.ts';
@@ -13,20 +14,34 @@ async function read(path: string, signal: AbortSignal): Promise<unknown> {
   });
   return readApiJson(response, 'public-profile/read');
 }
+/** Up to eight public profiles whose name starts with the text. */
+export async function searchProfiles(
+  query: string,
+  signal: AbortSignal,
+): Promise<PublicProfile[]> {
+  const key = encodeURIComponent(mentionQuery(query));
+  const users = await read(
+    `/api/public-profiles/_/suggestions?q=${key}`,
+    signal,
+  );
+  if (!Array.isArray(users) || users.length > 8)
+    throw new Error('Invalid profile suggestions.');
+  return users.map(publicProfile);
+}
 export async function searchMentions(
   query: string,
   signal: AbortSignal,
 ): Promise<MentionChoice[]> {
   const key = encodeURIComponent(mentionQuery(query));
   const [users, groups] = await Promise.all([
-    read(`/api/public-profiles/_/suggestions?q=${key}`, signal),
+    searchProfiles(query, signal),
     read(`/api/communities/suggestions?q=${key}`, signal),
   ]);
   const communities = communityPage(groups);
-  if (!Array.isArray(users) || users.length > 8 || communities.items.length > 8)
+  if (communities.items.length > 8)
     throw new Error('Invalid profile suggestions.');
   return [
-    ...users.map(publicProfile).map((profile) => ({
+    ...users.map((profile) => ({
       kind: 'user' as const,
       id: profile.id,
       label: profile.handle,

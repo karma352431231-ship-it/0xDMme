@@ -103,18 +103,23 @@ async function accept(
     [context.row.id, context.actor.id],
   );
 }
-async function archive(
+/**
+ * Communities cannot be archived by their owner (26/12/2026). The operation
+ * only reopens one that was archived before that decision.
+ */
+async function reopen(
   context: CommunityContext,
   data: Record<string, unknown>,
 ): Promise<void> {
   keys(data, ['id', 'revision', 'archived']);
   await requireCommunityManager(context, true);
   currentCommunity(context, communityRevision(data['revision']));
-  const archived = communityBoolean(data['archived']);
-  if (archived === context.row.archived) return;
+  if (communityBoolean(data['archived']))
+    throw new AccountError(403, 'Communities cannot be archived.');
+  if (!context.row.archived) return;
   await context.client.query(
-    'UPDATE hash_talk.communities SET archived=$2,revision=revision+1 WHERE id=$1',
-    [context.row.id, archived],
+    'UPDATE hash_talk.communities SET archived=false,revision=revision+1 WHERE id=$1',
+    [context.row.id],
   );
 }
 async function staff(context: CommunityContext, data: Record<string, unknown>) {
@@ -156,7 +161,7 @@ export async function communityGovernance(
       await assertContentCapacity(context.client, capacity);
       return true;
     case 'archive':
-      await archive(context, data);
+      await reopen(context, data);
       return true;
     default:
       return false;

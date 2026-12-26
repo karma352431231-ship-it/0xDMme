@@ -1061,7 +1061,7 @@ await test('saving community presentation accepts the revision without remountin
   );
   const confirm = form
     .querySelectorAll('button')
-    .find((button) => button.textContent === 'Confirm changes')!;
+    .find((button) => button.textContent === 'Save changes')!;
   confirm.click();
   await setImmediate();
   await settled(f.ui);

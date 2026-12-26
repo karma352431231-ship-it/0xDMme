@@ -10,9 +10,15 @@ import { communityPresentationEditor } from './presentation-editor.ts';
 import { mountCommunityCreation } from './community-create.ts';
 import { mountCommunityBadges } from './badges.ts';
 import { mountCommunityStickerEditor } from './community-stickers.ts';
-import { classificationSettings } from './classification.ts';
+import { mountCommunityContent } from './manage-content.ts';
 import { manageGroups } from './manage-tabs.ts';
-import { mountCommunityGovernance } from './governance.ts';
+import { manageDialogOpen } from './manage-dialog.ts';
+import { mountCommunityOwnership } from './manage-ownership.ts';
+import {
+  mountCommunityModeration,
+  mountCommunityParticipation,
+} from './governance.ts';
+import type { CommunityActions } from './actions.ts';
 interface EditorOptions {
   controller: Pick<Communities, 'request'>;
   participation: Pick<PublicActionGate, 'allow'>;
@@ -39,7 +45,7 @@ export class CommunityEditor {
     this.presentation = null;
   }
   dirty(): boolean {
-    return this.presentation?.dirty() ?? false;
+    return manageDialogOpen() || (this.presentation?.dirty() ?? false);
   }
   retainDraft(next: CommunityState | null): boolean {
     return this.presentation?.retainDraft(next) ?? false;
@@ -50,45 +56,59 @@ export class CommunityEditor {
     return true;
   }
   manage(host: HTMLElement, own: CommunityState, signal: AbortSignal): void {
-    const groups = manageGroups(
-      host,
-      own.role === 'owner'
-        ? ['general', 'tags', 'stickers', 'moderation', 'ownership']
-        : ['general', 'tags', 'stickers', 'moderation'],
-    );
-    this.presentation = communityPresentationEditor(groups.general, own, {
-      signal,
-      run: this.options.run,
-      prepare: (work) => this.options.run(work, { quiet: true }),
-      save: (data) => this.options.save('presentation', data),
+    const id = own.community.id,
+      actions = this.actions(signal);
+    manageGroups(host, {
+      general: (panel) => {
+        this.presentation = communityPresentationEditor(panel, own, {
+          signal,
+          run: this.options.run,
+          prepare: (work) => this.options.run(work, { quiet: true }),
+          save: (data) => this.options.save('presentation', data),
+        });
+        mountCommunityBadges(panel, id, actions);
+        mountCommunityContent(panel, own, (nsfw) =>
+          actions.mutate('nsfw', {
+            id,
+            revision: own.community.revision,
+            nsfw,
+          }),
+        );
+      },
+      tags: (panel) => this.options.tags(panel, id),
+      stickers: (panel) =>
+        mountCommunityStickerEditor(panel, {
+          community: id,
+          request: actions.request,
+          signal,
+        }),
+      moderation: (panel) => mountCommunityModeration(panel, own, actions),
+      ...(own.role === 'owner'
+        ? {
+            ownership: (panel: HTMLElement) =>
+              mountCommunityOwnership(panel, own, actions),
+          }
+        : {}),
     });
-    mountCommunityBadges(groups.general, own.community.id, {
-      mutate: (operation, data) => this.mutate(operation, data),
+  }
+  /** A member's own suspensions, reports and ownership offers. */
+  participation(
+    host: HTMLElement,
+    own: CommunityState,
+    signal: AbortSignal,
+  ): void {
+    mountCommunityParticipation(host, own, this.actions(signal));
+  }
+  private actions(signal: AbortSignal): CommunityActions {
+    return {
+      mutate: (operation, data) =>
+        this.options.run(() => this.options.save(operation, data)),
+      save: this.options.save,
       query: this.options.run,
       request: (operation, data) =>
         this.options.controller.request(operation, data),
-    });
-    classificationSettings(groups.general, own, (nsfw) =>
-      this.mutate('nsfw', {
-        id: own.community.id,
-        revision: own.community.revision,
-        nsfw,
-      }),
-    );
-    this.options.tags(groups.tags, own.community.id);
-    mountCommunityStickerEditor(groups.stickers, {
-      community: own.community.id,
-      request: (operation, data) =>
-        this.options.controller.request(operation, data),
       signal,
-    });
-    this.governance(groups.moderation, own, groups.ownership);
-  }
-  private mutate(
-    operation: string,
-    data: Record<string, unknown>,
-  ): Promise<void> {
-    return this.options.run(() => this.options.save(operation, data));
+    };
   }
   private metaForm(
     screen: CommunityScreen,
@@ -143,18 +163,6 @@ export class CommunityEditor {
       open: (id) => {
         followCommunityLink(screen.host, `#communities?id=${id}`);
       },
-    });
-  }
-  governance(
-    container: HTMLElement,
-    own: CommunityState,
-    ownership: HTMLElement = container,
-  ): void {
-    mountCommunityGovernance({ container, ownership }, own, {
-      mutate: (operation, data) => this.mutate(operation, data),
-      query: this.options.run,
-      request: (operation, data) =>
-        this.options.controller.request(operation, data),
     });
   }
 }

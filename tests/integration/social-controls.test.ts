@@ -210,6 +210,14 @@ await test('social controls: authority, badges, confirmation, editing, blocking,
         target: readerId.id,
         enabled: true,
       });
+      assert.deepEqual(
+        await author.operate('badge-members', { id, badge, after: null }),
+        { items: [readerId], next: null },
+      );
+      await assert.rejects(
+        reader.operate('badge-members', { id, badge, after: null }),
+        bad(403),
+      );
       const contribution = await create(reader, 'Minha contribuição');
       assert.equal(contribution.authorBadges?.[0]?.kind, 'custom');
       await assert.rejects(
