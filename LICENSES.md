@@ -10,6 +10,10 @@ artwork is granted from that version on. Commits published before that date
 offered the frontend code under GPL-3.0-only; copies people already received
 keep that license.
 
+`src/shared/community-media/index.ts` still carries its earlier license header:
+the file is part of the reviewed image-analysis identity, which covers its exact
+bytes. The header changes with the next reviewed revision of that pipeline.
+
 Third-party components keep their own licenses, listed below. Their notices and
 the original sources that must be offered are served by the app, as described in
 [third-party licenses](docs/THIRD_PARTY_LICENSES.md). Before adding a component,
