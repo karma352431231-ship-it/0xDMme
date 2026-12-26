@@ -76,34 +76,41 @@
   stroke-linecap: round;
   filter: drop-shadow(0 1px 3px var(--shadow));
 }
-/* Gallery arrows and position (owner, 25/11/2026). */
+/* Gallery arrows and position (owner, 25/11/2026). The dark disc keeps the
+ * arrows visible over light pictures (owner, 26/12/2026). */
 .public-image-step {
   position: fixed;
   top: 50%;
   display: grid;
   place-items: center;
   width: 44px;
-  height: 64px;
+  height: 44px;
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 12px;
-  background: transparent;
+  border-radius: 50%;
+  background: var(--media-control-bg);
   color: var(--media-control-ink);
-  font-size: 44px;
-  line-height: 1;
   cursor: pointer;
   transform: translateY(-50%);
-  text-shadow: 0 1px 3px var(--shadow);
+}
+.public-image-step svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .public-image-step[hidden] {
   display: none;
 }
 .public-image-step.is-previous {
-  left: max(8px, env(safe-area-inset-left));
+  left: max(24px, env(safe-area-inset-left));
 }
 .public-image-step.is-next {
-  right: max(8px, env(safe-area-inset-right));
+  right: max(24px, env(safe-area-inset-right));
 }
 .public-image-position {
   position: fixed;

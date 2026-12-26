@@ -10,12 +10,12 @@ export { bindSwipe } from './swipe.ts';
 export type { SwipeSteps } from './swipe.ts';
 
 const svgNs = 'http://www.w3.org/2000/svg';
-function closeIcon(): SVGSVGElement {
+function viewerIcon(shape: string): SVGSVGElement {
   const icon = document.createElementNS(svgNs, 'svg'),
     path = document.createElementNS(svgNs, 'path');
   icon.setAttribute('viewBox', '0 0 24 24');
   icon.setAttribute('aria-hidden', 'true');
-  path.setAttribute('d', 'M6 6l12 12M18 6L6 18');
+  path.setAttribute('d', shape);
   icon.append(path);
   return icon;
 }
@@ -130,7 +130,9 @@ function stepButton(
   button.type = 'button';
   button.className = `public-image-step is-${side}`;
   button.setAttribute('aria-label', label);
-  button.textContent = side === 'previous' ? '‹' : '›';
+  button.append(
+    viewerIcon(side === 'previous' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'),
+  );
   button.hidden = !run;
   button.addEventListener('click', (event) => {
     event.stopPropagation();
@@ -261,7 +263,7 @@ export function openImageViewer(input: {
   close.type = 'button';
   close.className = 'public-image-close';
   close.setAttribute('aria-label', t('Close'));
-  close.append(closeIcon());
+  close.append(viewerIcon('M6 6l12 12M18 6L6 18'));
   const zoom = zoomableImage({ dialog, frame, image });
   input.gesture?.(zoom.surface);
   const swipe = bindSwipe(frame, image, {

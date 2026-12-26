@@ -426,27 +426,29 @@ function fillRow(node: HTMLElement, row: Row, rank: number, tab: RankingTab) {
   const topic = communityTopics.find(
     (entry) => entry.id === row.community.classification?.topics[0],
   );
+  const followers = t(
+    row.community.followers === 1
+      ? 'ranking.follower {0}'
+      : 'ranking.followers {0}',
+    [
+      new Intl.NumberFormat(currentLanguage(), {
+        notation: 'compact',
+      }).format(row.community.followers),
+    ],
+  );
+  // The numbers column is for activity; followers sit beside the topic
+  // (owner, 26/12/2026).
   const detail = el(
     'small',
-    topic ? t(topic.label) : row.community.description,
+    topic
+      ? `${t(topic.label)} · ${followers}`
+      : [followers, row.community.description].filter(Boolean).join(' · '),
   );
   if (topic) detail.prepend(topicDot(topic.id));
   copy!.replaceChildren(el('strong', row.community.name), detail);
-  const followers = new Intl.NumberFormat(currentLanguage(), {
-    notation: 'compact',
-  }).format(row.community.followers);
   numbers!.replaceChildren(
-    el(
-      'strong',
-      t(
-        row.community.followers === 1
-          ? 'ranking.follower {0}'
-          : 'ranking.followers {0}',
-        [followers],
-      ),
-    ),
-    tab === 'following'
-      ? el('small')
-      : growthLabel({ ...row, title: 'ranking.growth-title' }),
+    ...(tab === 'following'
+      ? []
+      : [growthLabel({ ...row, title: 'ranking.growth-title' })]),
   );
 }
