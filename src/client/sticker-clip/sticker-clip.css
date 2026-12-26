@@ -58,3 +58,14 @@
 .sticker-clip-status:empty {
   display: none;
 }
+@media (max-width: 700px) {
+  .sticker-clip-dialog.image-crop-dialog {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .sticker-clip-dialog > header {
+    gap: 8px;
+  }
+  .sticker-clip-dialog .image-crop-apply {
+    padding: 8px 14px;
+  }
+}

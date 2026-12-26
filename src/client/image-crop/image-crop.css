@@ -133,4 +133,8 @@
     border: 0;
     border-radius: 0;
   }
+  /* Below the status bar, where the buttons can be tapped. */
+  .image-crop-dialog > header {
+    padding-top: max(10px, env(safe-area-inset-top));
+  }
 }
