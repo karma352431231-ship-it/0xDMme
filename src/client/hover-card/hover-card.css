@@ -1,11 +1,16 @@
-/* Preview card shown while the mouse rests on a profile or community link. */
+/*
+ * Preview card shown while the mouse rests on a profile or community link.
+ * As on X (owner, 26/12/2026): the banner fills the top from edge to edge and
+ * the photo overlaps its lower edge.
+ */
 .hover-card {
   position: fixed;
   z-index: 60;
   display: grid;
   gap: 8px;
-  width: min(300px, calc(var(--viewport-width, 100vw) - 16px));
-  padding: 16px;
+  box-sizing: border-box;
+  width: min(320px, calc(var(--viewport-width, 100vw) - 16px));
+  padding: 0 16px 16px;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--surface);
@@ -14,21 +19,25 @@
   font-size: 14px;
 }
 .hover-card-head {
+  position: relative;
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
+  /* The grid gap, plus the part of the photo that lies over the banner. */
+  margin-top: calc(-8px - 32px);
 }
 .hover-card .hover-card-avatar {
   display: grid;
   flex: none;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: 72px;
+  height: 72px;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: 20px;
   background: var(--surface-3);
-  font-size: 20px;
+  box-shadow: 0 0 0 4px var(--surface);
+  font-size: 24px;
   font-weight: 700;
 }
 .hover-card .hover-card-avatar.person {
@@ -41,6 +50,11 @@
   border: 0;
   border-radius: inherit;
   object-fit: cover;
+}
+.hover-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .hover-card-actions:empty {
   display: none;
@@ -66,7 +80,6 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-right: 8px;
 }
 .hover-card-actions .profile-message svg {
   width: 14px;
@@ -108,14 +121,15 @@
 }
 
 .hover-card .hover-card-banner {
-  width: 100%;
+  width: auto;
   height: auto;
   min-height: 0;
   aspect-ratio: 3 / 1;
   position: relative;
-  margin-bottom: 12px;
+  margin: 0 -16px;
   overflow: hidden;
-  border-radius: 8px;
+  /* The card's corner without its 1px border. */
+  border-radius: 15px 15px 0 0;
 }
 
 .hover-card .hover-card-banner > .public-avatar-preview {
