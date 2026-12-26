@@ -61,8 +61,10 @@
     max-width: 900px;
     margin: 0 auto;
   }
-  /* Title, feed choice, order and Postar share one row; "⋯" closes it. */
-  #app-shell[data-page='comunidades'] :has(> .community-feed-filters) {
+  /* Title, feed choice, order and Postar share one row; "⋯" closes it. The
+     ranking that is not chosen stays hidden. */
+  #app-shell[data-page='comunidades']
+    :has(> .community-feed-filters):not([hidden]) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
