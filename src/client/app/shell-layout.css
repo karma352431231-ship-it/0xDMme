@@ -134,9 +134,8 @@
      The whole workspace stops at --shell-max and is centered (owner,
      26/12/2026), so spare width sits at the window edges, not between the
      columns. 1728px = 64 rail + 300 navigation + 964 feed with its padding +
-     400 ranking, which is also 64 + 320 contacts + 944 feed + 400 chat. The
-     shadow draws the edge lines without taking width; when the workspace
-     fills the window they fall outside it. */
+     400 ranking, which is also 64 + 320 contacts + 944 feed + 400 chat. No
+     line marks its outer edges (owner, 26/12/2026). */
   #app-shell {
     --shell-max: 1728px;
     --shell-width: min(var(--viewport-width, 100vw), var(--shell-max));
@@ -146,7 +145,6 @@
     width: 100%;
     max-width: var(--shell-max);
     margin-inline: auto;
-    box-shadow: 0 0 0 1px var(--line);
     --contacts-col: clamp(272px, 16vw, 320px);
     /* Both right columns fit "48K followers" beside "1.8K interactions"
        (26/12/2026). */

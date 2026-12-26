@@ -14,9 +14,7 @@
   display: none;
 }
 /* The server has not answered yet: only Ping, waiting. */
-#app-shell[data-welcome='checking']
-  .welcome
-  :is(.account-card > :not(.ping), .enrollment-login) {
+#app-shell[data-welcome='checking'] .welcome .account-card > :not(.ping) {
   visibility: hidden;
 }
 
@@ -26,7 +24,6 @@
   display: flex;
   flex-direction: column;
   max-width: none;
-  box-shadow: none;
 }
 #app-shell[data-welcome='shown']
   > :is(
@@ -216,20 +213,12 @@
   max-width: 460px;
 }
 [data-welcome='shown']
-  .welcome-sign-in:is(
-    :has([data-wallet-picker-toggle][aria-expanded='true']),
-    :has(.enrollment-login[open]),
-    :has([data-wallet-return]:not([hidden]))
-  ) {
+  .welcome-sign-in:has([data-wallet-return]:not([hidden])) {
   flex: 1 0 100%;
 }
 /* The bar still leads to Communities while someone signs in. */
 #app-shell[data-welcome='shown']
-  .welcome-sign-in:is(
-    :has([data-wallet-picker-toggle][aria-expanded='true']),
-    :has(.enrollment-login[open]),
-    :has([data-wallet-return]:not([hidden]))
-  )
+  .welcome-sign-in:has([data-wallet-return]:not([hidden]))
   ~ .welcome-browse {
   display: none;
 }
@@ -273,17 +262,6 @@
   border-radius: 999px;
   font-size: 17px;
   font-weight: 600;
-}
-#app-shell[data-welcome='shown'] .welcome-sign-in .enrollment-login {
-  margin-top: 14px;
-  padding: 0;
-  border: 0;
-  color: var(--text-muted);
-}
-#app-shell[data-welcome='shown'] .welcome-sign-in .enrollment-login summary {
-  justify-content: flex-start;
-  gap: 8px;
-  min-height: 44px;
 }
 
 /* The title is two short clauses: break at the comma, not inside a word. */

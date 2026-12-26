@@ -142,10 +142,11 @@ export function startCommunityDiscovery(
           scopes.lastElementChild?.setAttribute('aria-current', 'page');
       }
       filterRow.append(scopes);
+      if (!inSidePanel) mountPublicSearchToolbar(filterRow, abort.signal);
     }
     if (view === 'explore') rankingMenus(filterRow);
     else feedMenus(filterRow);
-    feedSearch(toolbar);
+    appendFeedSearchSummary(toolbar, search, view);
     postShortcut(filterRow);
     rankingTopicFilter(filterRow, {
       active: view === 'explore',
@@ -227,12 +228,6 @@ export function startCommunityDiscovery(
         },
       },
     ]);
-  }
-  /** The ranking has no search; feeds show theirs with its current summary. */
-  function feedSearch(toolbar: HTMLElement): void {
-    if (view !== 'explore' && !inSidePanel)
-      mountPublicSearchToolbar(toolbar, abort.signal);
-    appendFeedSearchSummary(toolbar, search, view);
   }
   /** Posting moved to the floating "+" menu; the toolbar keeps the own-profile shortcut. */
   function postShortcut(toolbar: HTMLElement): void {
@@ -465,11 +460,7 @@ export function startCommunityDiscovery(
       });
       const text = feedHeading(mounted, view);
       if (!signedIn && view !== 'feed' && view !== 'explore') {
-        link(
-          mounted,
-          t('Sign in through Profile to access your list'),
-          '#settings',
-        );
+        link(mounted, t('Sign in to access your list'), '#settings');
         return;
       }
       const label = el(

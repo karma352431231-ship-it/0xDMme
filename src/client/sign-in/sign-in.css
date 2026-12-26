@@ -1,0 +1,91 @@
+/*
+ * The sign-in window: wallets first, then a code from another device.
+ */
+#app-shell .sign-in-window {
+  width: min(420px, calc(var(--viewport-width, 100vw) - 24px));
+  max-height: calc(var(--viewport-height, 100dvh) - 32px);
+  margin: auto;
+  padding: 28px 24px 20px;
+  box-sizing: border-box;
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text);
+}
+#app-shell .sign-in-window:focus {
+  outline: none;
+}
+#app-shell .sign-in-window::backdrop {
+  background: var(--overlay);
+}
+#app-shell .sign-in-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+}
+#app-shell[data-page] .sign-in-window .account-section[data-connected] {
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+#app-shell .sign-in-window .account-card {
+  margin: 0;
+  padding: 0;
+}
+#app-shell
+  .sign-in-window
+  :is(
+    .account-card > .eyebrow,
+    [data-wallet-brands] > h3,
+    .account-section[data-idle='true'] [data-account-status]
+  ) {
+  display: none;
+}
+#app-shell .sign-in-window .account-card > .ping {
+  width: auto;
+  height: 64px;
+  margin: 0 0 14px;
+}
+#app-shell .sign-in-window [data-account-title] {
+  margin: 0 0 6px;
+  font: 700 22px/1.25 var(--font-display);
+}
+#app-shell .sign-in-window [data-account-intro] {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+#app-shell .sign-in-window .wallet-picker {
+  margin-top: 18px;
+  padding: 0;
+  border: 0;
+}
+#app-shell .sign-in-window .wallet-option {
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+/* Leaving for the wallet app is explained with the choice that does it, and
+   only on phones: on a computer the wallet opens beside the page. */
+#app-shell
+  .sign-in-window
+  [data-wallet-brands]:not([hidden])
+  ~ [data-wallet-mobile-instructions] {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  #app-shell .sign-in-window [data-wallet-mobile-instructions] {
+    display: none;
+  }
+}
+#app-shell .sign-in-window .enrollment-login {
+  margin-top: 16px;
+  padding: 12px 0 0;
+  border-bottom: 0;
+}
+#app-shell .sign-in-window .enrollment-login summary {
+  min-height: 40px;
+}

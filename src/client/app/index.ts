@@ -17,6 +17,7 @@ import {
 import { t, currentLanguage } from '../../shared/i18n/index.ts';
 import {
   canonicalAppHash,
+  appHref,
   routeParams,
 } from '../../shared/app-routes/index.ts';
 import {
@@ -71,6 +72,7 @@ import {
 } from './pages.ts';
 import { startPanels } from './panels.ts';
 import { plainWorkspace } from './panel-route.ts';
+import { SignInWindow } from '../sign-in/index.ts';
 import { Welcome } from '../welcome/index.ts';
 import { startFocusModality } from '../focus-modality/index.ts';
 import {
@@ -132,11 +134,6 @@ document
   .forEach((host) => mountPublicSearch(host, new AbortController().signal));
 const topBar = document.querySelector<HTMLElement>('.sidebar > .brand-bar');
 if (topBar) startHeaderSearch(topBar);
-// The Communities side menu has its own search toggle beside the profile photo.
-const sideAccount = document.querySelector<HTMLElement>(
-  '[data-community-side-account]',
-);
-if (sideAccount) startHeaderSearch(sideAccount);
 const publicChatBody = publicChat.lastElementChild as HTMLElement;
 let currentPage = '';
 const navigationVisits = new NavigationVisits();
@@ -269,12 +266,20 @@ const statuses = startStatus(devices, vault.sync, openMls?.status);
 const representatives = startRepresentatives(devices, vault.sync, (message) =>
   account.signStatement(message),
 );
+const signIn = new SignInWindow({
+  shell: () => document.getElementById('app-shell'),
+  mount: (host) => {
+    account.mount(host, 'window');
+    mountEnrollmentLogin(host, devices);
+  },
+});
 const welcome = new Welcome({
   shell: () => document.getElementById('app-shell'),
   firstVisit: !signInStarted(),
   // A visitor has no account yet, so this page never started protected.
   protectedMessaging: protectionIncluded(),
   changed: () => panels?.coverChanged(),
+  signIn: () => signIn.open(),
 });
 const messages = startMessages(devices, vault.sync, {
   ...(openMls
@@ -428,7 +433,12 @@ function renderAccountLabel(session: AccountSession | null): void {
 }
 const account = startAccount({
   mobileOpening: true,
-  signedOut: (answered) => welcome.sessionRead(answered),
+  signedOut: (answered) => {
+    welcome.sessionRead(answered);
+    signIn.sessionRead(answered);
+    if (currentPage === 'perfil') route();
+  },
+  signIn: () => signIn.open(),
   deviceKeysLost: () => devices.keysLost(),
   privacyChanged: (preferences) => messages.applyPrivacy(preferences),
   privateKey: async (session, walletOpening) => {
@@ -445,6 +455,7 @@ const account = startAccount({
     sessionBoot.setSession(session);
     renderAccountShell(session);
     welcome.sessionChanged(!!session);
+    signIn.sessionChanged(!!session);
     devices.setSession(session);
     openMls?.linkedHistory.setSession(session);
     vault.setSession(session);
@@ -578,11 +589,18 @@ function updateMountedPage(key: PageKey): boolean {
   }
   return currentHash === appAddress();
 }
+/** Settings belong to an account; without one the home page is the way in. */
+function leaveAccountPages(): void {
+  if (!signIn.signedOut || account.approving()) return;
+  if (pageKey(appAddress()) === 'perfil')
+    history.replaceState(null, '', appHref('split'));
+}
 function route(): void {
   if (account.approvalPage) {
     renderApprovalPage();
     return;
   }
+  leaveAccountPages();
   canonicalizePublicConversation();
   canonicalizeRoute();
   keepProfileInCommunities();
@@ -808,12 +826,9 @@ function mountAccountPanels(key: PageKey): void {
   const container = document.createElement('div');
   container.className = 'account-section';
   element('page-content').prepend(container);
-  account.mount(
-    container,
-    key === 'perfil' && connectedAccount ? 'settings' : 'login',
-  );
+  const mode = key === 'perfil' && connectedAccount ? 'settings' : 'login';
+  signIn.place(() => account.mount(container, mode));
   if (!connectedAccount) {
-    mountEnrollmentLogin(container, devices);
     if (key === 'conversas') welcome.mount(element('page-content'), container);
     return;
   }
@@ -965,6 +980,7 @@ if (communitiesTab && !account.approvalPage)
 window.addEventListener(networkOnlineEvent, connection);
 window.addEventListener(networkOfflineEvent, connection);
 startEnrollmentEntry(devices);
+if (!account.approvalPage) signIn.bind(document, window);
 route();
 if (!account.approvalPage)
   startPullRefresh({

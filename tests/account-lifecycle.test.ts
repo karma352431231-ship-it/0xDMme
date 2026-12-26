@@ -49,7 +49,7 @@ function deferred<T>() {
 function optionalAccountOptions(
   options: Pick<
     Parameters<typeof scope>[0],
-    'privateKey' | 'deviceKeysLost' | 'mobileOpening' | 'saveProfile'
+    'privateKey' | 'deviceKeysLost' | 'mobileOpening' | 'saveProfile' | 'signIn'
   >,
 ) {
   return {
@@ -59,9 +59,11 @@ function optionalAccountOptions(
       : {}),
     ...(options.mobileOpening ? { mobileOpening: options.mobileOpening } : {}),
     ...(options.saveProfile ? { saveProfile: options.saveProfile } : {}),
+    ...(options.signIn ? { signIn: options.signIn } : {}),
   };
 }
 function scope(options: {
+  signIn?: () => void;
   accounts?: Promise<unknown>;
   signature?: Promise<unknown>;
   login?: Promise<unknown>;
@@ -199,6 +201,7 @@ function scope(options: {
     setAttribute: () => {},
     focus: () => {},
   });
+  const walletList = { hidden: true };
   const status = { textContent: '' };
   const diagnostic = { textContent: '' };
   const intro = { hidden: false, textContent: '' };
@@ -214,6 +217,7 @@ function scope(options: {
   const nodes = new Map<string, unknown>([
     ['[data-wallet-approve]', approve],
     ['[data-wallet-picker-toggle]', picker],
+    ['[data-wallet-picker]', walletList],
     ['[data-account-status]', status],
     ['[data-wallet-diagnostic]', diagnostic],
     ['[data-account-intro]', intro],
@@ -400,6 +404,7 @@ function scope(options: {
     diagnostic,
     approve,
     picker,
+    walletList,
     intro,
     manual,
     purpose,
@@ -610,6 +615,46 @@ await test('previous session preserves the signed request and its confirmation w
     false,
   );
   assert.deepEqual(browser.navigated, []);
+  browser.dispose();
+});
+
+await test('a visitor chooses the wallet in the sign-in window, and the page only opens it', async () => {
+  let opened = 0;
+  const browser = scope({ signIn: () => opened++ });
+  const view = browser.view as unknown as HTMLElement;
+  await tick();
+  assert.equal(opened, 0, 'nothing waits for a confirmation');
+  browser.picker.dispatchEvent(new Event('click'));
+  assert.equal(opened, 1);
+  assert.equal(browser.walletList.hidden, true);
+  browser.account.mount(view, 'window');
+  assert.equal(browser.walletList.hidden, false);
+  assert.equal(browser.picker.hidden, true);
+  browser.account.mount(view, 'login');
+  assert.equal(browser.walletList.hidden, true);
+  assert.equal(browser.picker.hidden, false);
+  browser.dispose();
+});
+
+await test('returning from the wallet app without a session opens the window on the address to confirm', async () => {
+  let opened = 0;
+  const browser = scope({
+    signIn: () => opened++,
+    handoffStatus: Promise.resolve(
+      Response.json({
+        address: '0x' + '1'.repeat(40),
+        ecosystem: 'evm',
+        expiresAt: new Date(Date.now() + 300000).toISOString(),
+        serverTime: new Date().toISOString(),
+      }),
+    ),
+  });
+  await tick();
+  assert.equal(opened, 1);
+  browser.account.mount(browser.view as unknown as HTMLElement, 'window');
+  assert.equal(browser.returnPanel.hidden, false);
+  assert.equal(browser.returnConfirm.hidden, false);
+  assert.equal(browser.walletList.hidden, true);
   browser.dispose();
 });
 

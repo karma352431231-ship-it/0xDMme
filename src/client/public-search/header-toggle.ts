@@ -1,9 +1,13 @@
 /**
- * Phones open the public search from the fixed top bar (13/11/2026), so it is
- * reachable anywhere in a long feed. The field itself is a regular public
- * search mount; this only opens it over the title and closes it again.
+ * A magnifier that opens a public search in place and closes it again. The
+ * field itself is a regular public search mount. Phones have it in the fixed
+ * top bar (13/11/2026), reachable anywhere in a long feed; wider screens in
+ * the Communities feed heading (26/12/2026).
  */
-export function startHeaderSearch(bar: HTMLElement): void {
+export function startHeaderSearch(
+  bar: HTMLElement,
+  signal?: AbortSignal,
+): void {
   const open = bar.querySelector<HTMLButtonElement>(
     '[data-header-search-open]',
   );
@@ -38,5 +42,5 @@ export function startHeaderSearch(bar: HTMLElement): void {
     if (event.key === 'Escape' && !input()?.value) hide();
   });
   // A chosen result or any other navigation ends the search.
-  window.addEventListener('hashchange', hide);
+  window.addEventListener('hashchange', hide, signal ? { signal } : {});
 }

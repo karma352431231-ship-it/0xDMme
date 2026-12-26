@@ -47,10 +47,16 @@ function account(): void {
   host.innerHTML = accountTemplate;
   page.replaceChildren(host);
   const wallets = discoverWallets();
-  const picker = new WalletPicker(
+  const picker: WalletPicker = new WalletPicker(
     { read: () => ({ mounted: host, busy: false }), request: () => {} },
     wallets,
-    { visible: () => true, choose: () => {}, render: () => picker.render() },
+    {
+      visible: () => true,
+      choose: () => {},
+      render: () => picker.render(),
+      pinned: () => false,
+      openWindow: () => false,
+    },
   );
   picker.mount(host);
   if (phone)

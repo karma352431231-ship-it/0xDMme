@@ -6,7 +6,8 @@ import { avatarInitials, avatarTone } from '../appearance/index.ts';
 import { showPublicAvatar } from '../public-media/index.ts';
 import { PublicSearchRequests, publicSearchQuery } from './query.ts';
 import { appendPostSearch } from './posts.ts';
-export { startHeaderSearch } from './header-toggle.ts';
+import { startHeaderSearch } from './header-toggle.ts';
+export { startHeaderSearch };
 
 const searchIcon =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>';
@@ -203,13 +204,54 @@ function renderResults(
     for (const item of items) list.append(searchChoice(item, signal));
   }
 }
-/** The side panel already owns a header field; the standalone toolbar mounts its own. */
+/**
+ * The Communities feed keeps its search beside Discover | Following (owner,
+ * 26/12/2026): a magnifier that opens the field in place. The side panel
+ * already owns a field in its heading.
+ */
 export function mountPublicSearchToolbar(
   toolbar: HTMLElement,
   signal: AbortSignal,
 ): void {
   if (toolbar.closest('.feed-panel')) return;
-  const host = document.createElement('div');
-  toolbar.append(host);
+  const bar = document.createElement('div'),
+    panel = document.createElement('div'),
+    host = document.createElement('div');
+  bar.className = 'feed-search';
+  panel.className = 'feed-search-field';
+  panel.dataset['headerSearch'] = '';
+  panel.hidden = true;
+  panel.append(
+    host,
+    searchControl(
+      'headerSearchClose',
+      t('Close search'),
+      '<path d="M6 6l12 12M18 6 6 18"/>',
+    ),
+  );
+  const open = searchControl(
+    'headerSearchOpen',
+    t('Search posts, users and communities'),
+    '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
+  );
+  open.setAttribute('aria-expanded', 'false');
+  bar.append(open, panel);
+  toolbar.append(bar);
   mountPublicSearch(host, signal);
+  startHeaderSearch(bar, signal);
+}
+/** `icon` is authored markup only. */
+function searchControl(
+  name: string,
+  label: string,
+  icon: string,
+): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'icon-button';
+  button.dataset[name] = '';
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`;
+  return button;
 }

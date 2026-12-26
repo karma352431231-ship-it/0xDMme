@@ -1,6 +1,7 @@
 import { measuredLoad, timedLoad } from '../chat-sync-diagnostics/index.ts';
 import type { LoadTrace } from '../chat-sync-diagnostics/index.ts';
 import { t, translatedError } from '../../shared/i18n/index.ts';
+import { navigateApp } from '../app-navigation/index.ts';
 import { fetchApi, readApiJson } from '../api-response/index.ts';
 import { AccountError, accountSession } from '../../shared/account/index.ts';
 import type { AccountSession } from '../../shared/account/index.ts';
@@ -21,6 +22,7 @@ import {
   loginDeviceId,
   node,
 } from './core.ts';
+import type { AccountPlace } from './core.ts';
 import { WalletLogin } from './login.ts';
 import { AccountPrivateProfile } from './private-profile.ts';
 import type { ProfileOptions } from './private-profile.ts';
@@ -56,6 +58,8 @@ export function startAccount(
     /** The first session read ended without a session; false means no answer. */
     signedOut?: (answered: boolean) => void;
     changed: (session: AccountSession | null) => void;
+    /** Opens the sign-in window. Without it the page itself lists wallets. */
+    signIn?: () => void;
   } & ProfileOptions,
 ) {
   const core = createCore();
@@ -178,9 +182,17 @@ export function startAccount(
       visible: () =>
         (core.session === null || core.forcePicker) &&
         !approval.only &&
-        !restoreRetry.waiting,
+        !restoreRetry.waiting &&
+        // One thing at a time: the request already in a wallet comes first.
+        !(core.mountMode === 'window' && walletReturn.state()),
       choose: (id) => void operation(() => login.login(id)),
       render,
+      pinned: () => core.mountMode === 'window',
+      openWindow: () => {
+        if (core.session || !options.signIn) return false;
+        options.signIn();
+        return true;
+      },
     },
   );
   const view = new AccountView({
@@ -197,6 +209,7 @@ export function startAccount(
     copied: (message) => {
       core.status = core.profileStatus = message;
     },
+    signIn: () => (options.signIn ?? (() => navigateApp('#settings')))(),
     picker,
     approval,
     profile,
@@ -304,6 +317,12 @@ export function startAccount(
     if (approval.only) return approval.restore();
     return measuredLoad('account-restore', restoreAccount);
   }
+  /** Back from the wallet app, the address waits for a confirmation. */
+  async function resumeWalletReturn(): Promise<void> {
+    if (approval.incoming) return;
+    await walletReturn.refresh();
+    if (walletReturn.state()) options.signIn?.();
+  }
   async function restoreAccount(trace: LoadTrace | undefined): Promise<void> {
     const current = core.epoch;
     try {
@@ -320,7 +339,7 @@ export function startAccount(
       if (response.status === 401) {
         trace?.point('complete', { loadOutcome: 'unavailable' });
         restoredSignedOut();
-        if (!approval.incoming) await walletReturn.refresh();
+        await resumeWalletReturn();
         return;
       }
       const restored = accountSession(
@@ -399,7 +418,7 @@ export function startAccount(
   }
   function mount(
     container: HTMLElement,
-    mode: 'settings' | 'login' = 'settings',
+    mode: AccountPlace = 'settings',
   ): void {
     core.mountMode = mode;
     core.mounted = container;
@@ -477,6 +496,8 @@ export function startAccount(
     privacyPreferences: () => profile.privacyPreferences(),
     sharedProfile: () => profile.shared(),
     approvalPage: approval.page,
+    /** This tab is confirming a request of another browser. */
+    approving: () => approval.only,
     refreshPrivate: () => profile.refresh(),
     canActivate: () =>
       !core.busy &&

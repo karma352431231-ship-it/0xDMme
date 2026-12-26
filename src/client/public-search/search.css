@@ -152,11 +152,6 @@
   display: none;
 }
 @media (max-width: 700px) {
-  #app-shell[data-page='comunidades'] .community-feed-filters .public-search {
-    flex: 1 0 100%;
-    width: 100%;
-    order: 5;
-  }
   .public-search-results {
     left: 0;
     right: auto;
@@ -211,5 +206,63 @@
     left: 0;
     right: 0;
     width: auto;
+  }
+}
+
+/* Beside Discover | Following: a magnifier that opens the field in place. The
+   phone has the same search in its fixed top bar. */
+.feed-search {
+  display: none;
+}
+@media (min-width: 701px) {
+  .feed-search {
+    display: flex;
+    flex: 0 1 auto;
+    order: -1;
+    min-width: 0;
+    margin-right: auto;
+  }
+  .feed-search[data-header-search='open'] {
+    flex: 1 1 150px;
+    max-width: 300px;
+  }
+  #app-shell .feed-search .icon-button {
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-muted);
+  }
+  #app-shell .feed-search .icon-button:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  #app-shell .feed-search .icon-button svg {
+    width: 19px;
+    height: 19px;
+  }
+  .feed-search[data-header-search='open'] > [data-header-search-open],
+  .feed-search-field[hidden] {
+    display: none;
+  }
+  .feed-search-field {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .feed-search-field > .public-search {
+    flex: 1;
+    width: auto;
+  }
+  /* The closing control beside the field already clears it. */
+  .feed-search-field input::-webkit-search-cancel-button {
+    display: none;
+  }
+  .feed-search-field .public-search-results {
+    right: auto;
+    left: 0;
   }
 }

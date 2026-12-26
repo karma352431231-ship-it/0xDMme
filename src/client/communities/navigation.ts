@@ -90,7 +90,7 @@ function moreChoices(options: {
     manage.classList.add('community-more-manage');
   }
   if (!options.signedIn) {
-    link(choices, t('Sign in through Profile'), '#settings').classList.add(
+    link(choices, t('Sign in'), '#settings').classList.add(
       'community-more-list',
     );
     return choices;

@@ -76,6 +76,7 @@
 @import '../account-settings/profile-forms.css';
 @import '../contacts/contact-settings.css';
 @import '../wallet/wallet-picker.css';
+@import '../sign-in/sign-in.css';
 @import '../devices/device-cards.css';
 @import '../contacts/add-contact.css';
 @import './card-forms.css';

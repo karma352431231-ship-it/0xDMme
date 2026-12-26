@@ -26,6 +26,7 @@ export class Welcome {
     /** The page may promise post-quantum protection only when this build has it. */
     protectedMessaging: boolean;
     changed: (state: WelcomeState) => void;
+    signIn: () => void;
   };
   constructor(options: Welcome['options']) {
     this.options = options;
@@ -69,12 +70,7 @@ export class Welcome {
     page.querySelector('[data-welcome-sign-in]')?.append(signIn);
     page
       .querySelector('[data-welcome-enter]')
-      ?.addEventListener('click', () => {
-        page.scrollIntoView({ block: 'start' });
-        signIn
-          .querySelector<HTMLElement>('[data-wallet-picker-toggle]')
-          ?.focus({ preventScroll: true });
-      });
+      ?.addEventListener('click', () => this.options.signIn());
     host.prepend(page);
     this.stopScenes();
     this.page = page;

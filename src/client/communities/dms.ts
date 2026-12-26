@@ -1031,7 +1031,7 @@ export function startSocialDmUi(
         node.replaceChildren(
           communityElement(
             'p',
-            t('Sign in through Profile to open your handle messages.'),
+            t('Sign in to open your handle messages.'),
             'chat-gate',
           ),
         );

@@ -78,6 +78,7 @@ const bundle = await build({
           [
             '../app-navigation/index.ts',
             '../application-origin/index.ts',
+            '../sign-in/index.ts',
           ].includes(path)
             ? undefined
             : {
@@ -159,6 +160,7 @@ async function page(
   const promises: boolean[] = [];
   let directorySettled: (session: AccountSession | null) => void = () => {};
   let changed: (session: AccountSession | null) => void = () => {};
+  let signedOut: (answered: boolean) => void = () => {};
   const feature = {
     sync: {},
     setSession: () => {},
@@ -202,10 +204,15 @@ async function page(
     networkOnlineEvent: '0xdmme-network-online',
     networkOfflineEvent: '0xdmme-network-offline',
     mountEnrollmentLogin: (node: Node) => enrollments.push(node),
-    startAccount: (options: { changed: typeof changed }) => {
+    startAccount: (options: {
+      changed: typeof changed;
+      signedOut: typeof signedOut;
+    }) => {
       changed = options.changed;
+      signedOut = options.signedOut;
       return {
         approvalPage: approval,
+        approving: () => approval,
         mount: (node: Node, mode?: string) => {
           mounted.push(node);
           modes.push(mode);
@@ -238,6 +245,7 @@ async function page(
       }
       routed(): void {}
       sessionChanged(): void {}
+      sessionRead(): void {}
       mount(): void {}
     },
     VoicePlayback: class {},
@@ -305,6 +313,8 @@ async function page(
     document,
     pwaStarts,
     changed,
+    signedOut,
+    location,
     readied,
     promises,
     directorySettled,
@@ -374,8 +384,8 @@ await test('full app preserves panels and desktop PWA initialization', async () 
   assert.equal(view.nodes.get('app-shell')?.dataset['layout'], 'all');
   assert.equal(view.nodes.get('app-shell')?.dataset['contactScope'], 'private');
   assert.equal(view.mounted.length, 1);
-  assert.equal(view.enrollments.length, 1);
-  assert.equal(view.enrollments[0], view.mounted[0]);
+  // Signing in, by wallet or device code, happens in the sign-in window.
+  assert.equal(view.enrollments.length, 0);
   assert.equal(view.pwaStarts, 1);
   view.changed(null);
   assert.match(
@@ -394,7 +404,6 @@ await test('mobile Profile mounts settings only after login and removes them on 
   const content = view.nodes.get('page-content')!;
   assert.equal(content.innerHTML, '');
   assert.equal(view.modes.at(-1), 'login');
-  assert.equal(view.enrollments.length, 1);
   view.changed({
     accountId: crypto.randomUUID(),
     deviceId: crypto.randomUUID(),
@@ -410,6 +419,16 @@ await test('mobile Profile mounts settings only after login and removes them on 
   assert.match(content.innerHTML, /profile-settings/u);
   assert.equal(view.modes.at(-1), 'settings');
   view.changed(null);
-  assert.equal(content.innerHTML, '');
+  assert.doesNotMatch(content.innerHTML, /profile-settings/u);
   assert.equal(view.modes.at(-1), 'login');
+});
+
+await test('a visitor who opens the settings address lands on the home page once the server answers', async () => {
+  const view = await page(false, 'Macintosh', '#settings');
+  // Without an answer nobody is known to be signed out.
+  view.signedOut(false);
+  assert.equal(view.nodes.get('app-shell')?.dataset['page'], 'perfil');
+  view.signedOut(true);
+  assert.equal(view.nodes.get('app-shell')?.dataset['page'], 'conversas');
+  assert.match(view.location.pathname, /^\/split/u);
 });

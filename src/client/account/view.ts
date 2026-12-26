@@ -23,6 +23,7 @@ export class AccountView {
     | 'mountMode'
   > & { readonly reconnecting: boolean };
   private readonly copied: (message: string) => void;
+  private readonly signIn: () => void;
   private readonly picker: WalletPicker;
   private readonly approval: ApprovalFlow;
   private readonly profile: AccountPrivateProfile;
@@ -30,6 +31,8 @@ export class AccountView {
   constructor(input: {
     read: AccountView['read'];
     copied: (message: string) => void;
+    /** Leads a visitor to the sign-in form. */
+    signIn: () => void;
     picker: WalletPicker;
     approval: ApprovalFlow;
     profile: AccountPrivateProfile;
@@ -37,6 +40,7 @@ export class AccountView {
   }) {
     this.read = input.read;
     this.copied = input.copied;
+    this.signIn = input.signIn;
     this.picker = input.picker;
     this.approval = input.approval;
     this.profile = input.profile;
@@ -101,7 +105,11 @@ export class AccountView {
   }
   bindSidebar(): void {
     document.getElementById('account-avatar')?.addEventListener('click', () => {
-      if (!this.state.session || !this.profile.loaded) {
+      if (!this.state.session) {
+        this.signIn();
+        return;
+      }
+      if (!this.profile.loaded) {
         navigateApp('#settings');
         return;
       }

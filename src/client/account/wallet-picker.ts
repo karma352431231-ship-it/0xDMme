@@ -25,6 +25,7 @@ interface PickerAccount {
 /** The two-step wallet and ecosystem chooser of the account card. */
 export class WalletPicker {
   private open = false;
+  private inWindow = false;
   private selected: string | null = null;
   private readonly account: PickerAccount;
   private offWallets: (() => void) | null = null;
@@ -34,6 +35,10 @@ export class WalletPicker {
     visible: () => boolean;
     choose: (id: string) => void;
     render: () => void;
+    /** In the sign-in window the wallets are always listed. */
+    pinned: () => boolean;
+    /** Opens the sign-in window; false when the page lists wallets itself. */
+    openWindow: () => boolean;
   };
   constructor(
     account: PickerAccount,
@@ -67,6 +72,7 @@ export class WalletPicker {
     this.selected = null;
   }
   mount(container: HTMLElement): void {
+    this.place(this.host.pinned());
     const instructions = container.querySelector<HTMLElement>(
       '[data-wallet-mobile-instructions]',
     );
@@ -116,7 +122,7 @@ export class WalletPicker {
     const panel = this.find('[data-wallet-picker]');
     const visible = this.host.visible();
     if (trigger) {
-      trigger.hidden = !visible;
+      trigger.hidden = !visible || this.host.pinned();
       trigger.setAttribute('aria-expanded', String(this.open && visible));
     }
     if (panel) panel.hidden = !this.open || !visible;
@@ -126,6 +132,14 @@ export class WalletPicker {
     if (brands) brands.hidden = this.selected !== null;
     if (networks) networks.hidden = this.selected === null;
     if (title) title.textContent = this.selected ?? '';
+  }
+  /** The list opened by the window does not follow the form to the page. */
+  private place(pinned: boolean): void {
+    if (pinned || this.inWindow) {
+      this.open = pinned;
+      this.selected = null;
+    }
+    this.inWindow = pinned;
   }
   private find<T extends HTMLElement>(selector: string): T | null {
     return node<T>(this.state, selector);
@@ -140,8 +154,10 @@ export class WalletPicker {
     button.addEventListener('click', () => {
       const id = button.dataset['wallet'];
       if (!id || this.state.busy) return;
-      this.open = false;
-      this.find<HTMLButtonElement>('[data-wallet-picker-toggle]')?.focus();
+      if (!this.host.pinned()) {
+        this.open = false;
+        this.find<HTMLButtonElement>('[data-wallet-picker-toggle]')?.focus();
+      }
       this.host.choose(id);
     });
   }
@@ -190,7 +206,7 @@ export class WalletPicker {
     this.find<HTMLButtonElement>('[data-wallet-brand]')?.focus();
   }
   private toggle(): void {
-    if (this.state.busy) return;
+    if (this.host.openWindow() || this.state.busy) return;
     this.open = !this.open;
     this.selected = null;
     this.renderWallets();
@@ -199,6 +215,8 @@ export class WalletPicker {
   }
   private escape(event: KeyboardEvent): void {
     if (event.key !== 'Escape' || !this.open) return;
+    // On the first step the key closes the sign-in window.
+    if (this.selected === null && this.host.pinned()) return;
     event.preventDefault();
     if (this.selected !== null) {
       this.back();

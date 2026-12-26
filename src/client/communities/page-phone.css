@@ -89,10 +89,6 @@
     width: 168px;
     min-width: 0;
   }
-  /* The search lives in the fixed top bar (13/11/2026). */
-  #app-shell[data-page='comunidades'] .community-feed-filters > .public-search {
-    display: none;
-  }
   #app-shell[data-page='comunidades'] .community-feed-filters > p {
     flex-basis: 100%;
     order: 6;

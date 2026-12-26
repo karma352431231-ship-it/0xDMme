@@ -3,6 +3,10 @@ import { fetchApi, readApiJson } from '../api-response/index.ts';
 import { uuid } from '../../shared/account/index.ts';
 import type { AccountSession } from '../../shared/account/index.ts';
 
+/** Where the account form is: the settings of an open account, a page that
+ * offers to sign in, or the sign-in window. */
+export type AccountPlace = 'settings' | 'login' | 'window';
+
 /** Mutable account lifecycle state, owned only by startAccount. Feature owners
  * receive narrow immutable snapshots and explicit operations, never this object. */
 export interface AccountCore {
@@ -18,7 +22,7 @@ export interface AccountCore {
   /** Keeps the picker open with a session, to confirm the account's wallet. */
   forcePicker: boolean;
   mounted: HTMLElement | null;
-  mountMode: 'settings' | 'login';
+  mountMode: AccountPlace;
 }
 
 export type AccountSnapshot = Readonly<Omit<AccountCore, 'session'>> & {

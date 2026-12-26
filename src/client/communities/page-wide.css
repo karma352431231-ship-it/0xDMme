@@ -95,10 +95,7 @@
     justify-content: flex-end;
     margin: 0;
   }
-  /* The profile photo sits after the search, beside "⋯" (owner, 06/11/2026). */
-  #app-shell[data-page='comunidades'] .community-feed-filters > .public-search {
-    order: 1;
-  }
+  /* The profile photo sits beside "⋯" (owner, 06/11/2026). */
   #app-shell[data-page='comunidades']
     .community-feed-filters
     .community-own-profile-shortcut {

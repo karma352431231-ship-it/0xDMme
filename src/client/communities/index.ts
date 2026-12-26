@@ -301,11 +301,7 @@ export function startCommunities(
     if (!host) return;
     navigation();
     if (!session || !options.profileSafety) {
-      communityLink(
-        host.host,
-        t('Sign in through Profile to access your list'),
-        '#settings',
-      );
+      communityLink(host.host, t('Sign in to access your list'), '#settings');
       return;
     }
     mountSafetyPage(host.host, {
