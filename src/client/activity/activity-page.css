@@ -20,6 +20,11 @@
   margin: 0;
   font-size: var(--fs-title);
 }
+.activity-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .activity-heading button,
 .activity-actions button {
   min-height: 36px;
@@ -35,6 +40,26 @@
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-ink);
+}
+/* In the title row on wide screens; phones show it in the top bar. */
+.activity-header-actions {
+  display: none;
+}
+.activity-mark-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.activity-mark-all svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .activity-feedback:empty {
   display: none;

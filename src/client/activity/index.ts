@@ -6,6 +6,7 @@ import {
 } from '../../shared/i18n/index.ts';
 export { noticeLink, bindNoticeRow } from './notice-link.ts';
 import { ActivitySeen } from './seen.ts';
+import { activityReceipts, hasUnseenNotices, markAllSeen } from './receipts.ts';
 import { mentionRows } from './mentions.ts';
 import { PublicationPreview } from './publication-preview.ts';
 import type { ExternalMediaConsent } from '../external-media/index.ts';
@@ -76,13 +77,27 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** Two overlapping checks, the usual sign of something seen. */
+function checksIcon(): SVGSVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'm2 12.5 4.5 4.5L16 7M11 16l1 1 9.5-10');
+  svg.append(path);
+  return svg;
+}
+
 export function startActivity(
   sources: ActivitySources,
   options: {
     countChanged: (count: number) => void;
     externalMedia?: ExternalMediaConsent;
+    /** Place for the page's action in the phone top bar. */
+    headerActions?: HTMLElement | null;
   },
 ) {
+  const receipts = activityReceipts(sources);
   const seen = new ActivitySeen();
   const publicationPreview = new PublicationPreview(options.externalMedia);
   let session: AccountSession | null = null;
@@ -324,21 +339,6 @@ export function startActivity(
       }),
     );
   }
-  function contentReads() {
-    return {
-      replies: (ids: readonly string[]) => sources.markRepliesRead(ids),
-      upvotes: async (ids: readonly string[]) => {
-        if (!sources.markUpvotesRead)
-          throw new Error('Upvote read unavailable.');
-        await sources.markUpvotesRead(ids);
-      },
-      follows: async (ids: readonly string[]) => {
-        if (!sources.markFollowsRead)
-          throw new Error('Follower notice read unavailable.');
-        await sources.markFollowsRead(ids);
-      },
-    };
-  }
   function transferRows(): HTMLElement[] {
     return snapshot.transfers.items.map((community) =>
       row({
@@ -361,18 +361,49 @@ export function startActivity(
       }),
     );
   }
+  function markAllButton(): HTMLButtonElement {
+    const node = button(
+      t('Mark all as seen'),
+      () => markAllSeen(snapshot, receipts),
+      t('All marked as seen.'),
+    );
+    node.classList.add('activity-mark-all');
+    node.prepend(checksIcon());
+    return node;
+  }
+  /** Beside the title on wide screens and in the top bar on phones. */
+  function drawMarkAll(): void {
+    const offered = host && session && hasUnseenNotices(snapshot);
+    for (const place of [
+      options.headerActions,
+      host?.querySelector<HTMLElement>('[data-activity-mark-all]'),
+    ])
+      place?.replaceChildren(...(offered ? [markAllButton()] : []));
+  }
+  function noticeRead(): void {
+    options.countChanged(count());
+    drawMarkAll();
+  }
+  function headingActions(): HTMLElement {
+    const actions = element('div', '', 'activity-heading-actions');
+    const markAll = element('span');
+    markAll.dataset['activityMarkAll'] = '';
+    actions.append(
+      markAll,
+      button(t('Refresh'), () => Promise.resolve(), t('Activity updated.')),
+    );
+    return actions;
+  }
   function render(): void {
     publicationPreview.clear();
     if (!host) return;
     const heading = element('header', '', 'activity-heading');
     heading.append(element('h2', t('Activity')));
-    if (session)
-      heading.append(
-        button(t('Refresh'), () => Promise.resolve(), t('Activity updated.')),
-      );
+    if (session) heading.append(headingActions());
     const status = element('p', feedback, 'activity-feedback');
     status.setAttribute('role', 'status');
     host.replaceChildren(heading, status);
+    drawMarkAll();
     if (!session) {
       host.append(
         element(
@@ -444,12 +475,12 @@ export function startActivity(
           snapshot.moderation,
           moderationRows(snapshot.moderation.items, {
             acknowledge: async (id) => {
-              await sources.markModerationRead?.([id]);
+              await receipts.moderation([id]);
               const item = snapshot.moderation.items.find(
                 (notice) => notice.id === id,
               );
               if (item) item.read = true;
-              options.countChanged(count());
+              noticeRead();
             },
             current: () =>
               current === generation && host !== null && session !== null,
@@ -464,11 +495,7 @@ export function startActivity(
           mentionRows(snapshot.mentions.items, {
             preview: (text) => publicationPreview.text(text),
             signal: publicationPreview.signal,
-            open: async (id) => {
-              if (!sources.markMentionsRead)
-                throw new Error('Mention read unavailable.');
-              await sources.markMentionsRead([id]);
-            },
+            open: (id) => receipts.mentions([id]),
             current: () =>
               current === generation && host !== null && session !== null,
           }),
@@ -500,8 +527,8 @@ export function startActivity(
               quote: (text) => publicationPreview.text(text),
               current: () =>
                 current === generation && host !== null && session !== null,
-              changed: () => options.countChanged(count()),
-              read: contentReads(),
+              changed: noticeRead,
+              read: receipts,
               expanded,
             },
           ),
@@ -530,6 +557,7 @@ export function startActivity(
       publicationPreview.clear();
       host = null;
       feedback = '';
+      drawMarkAll();
     },
     setSession(value: AccountSession | null): void {
       if (

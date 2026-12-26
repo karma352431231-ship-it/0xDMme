@@ -11,11 +11,25 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  /* No empty row where the wide title is. */
   #app-shell .activity-heading {
-    justify-content: flex-end;
+    display: contents;
   }
   /* Pulling the page down refreshes every tab on phones (06/11/2026). */
-  #app-shell .activity-heading button {
+  #app-shell .activity-heading-actions {
     display: none;
+  }
+  #app-shell[data-page='atividade'] .activity-header-actions {
+    display: flex;
+    flex: none;
+  }
+  #app-shell .activity-header-actions .activity-mark-all {
+    min-height: 40px;
+    padding: 6px 0 6px 8px;
+    border: 0;
+    background: transparent;
+    color: var(--accent-text);
+    font-size: 13px;
+    font-weight: 600;
   }
 }

@@ -6,6 +6,13 @@ import {
   startActivity,
 } from '../src/client/activity/index.ts';
 import type { ActivitySources } from '../src/client/activity/index.ts';
+import {
+  activityReceipts,
+  hasUnseenNotices,
+  markAllSeen,
+} from '../src/client/activity/receipts.ts';
+import { empty } from '../src/client/activity/sources.ts';
+import type { Snapshot } from '../src/client/activity/sources.ts';
 import type { AccountSession } from '../src/shared/account/index.ts';
 
 const session = { accountId: 'a', deviceId: 'd', csrf: 'c' } as AccountSession;
@@ -178,4 +185,67 @@ await test('grouped upvotes count each unread arrival and deduplicate repeated r
   await activity.refresh();
   assert.equal(counts.at(-1), 1);
   activity.setSession(null);
+});
+
+const loaded = (...items: unknown[]) => ({ items, problem: '' });
+/** One new and one seen notice per kind, beside items that wait for an answer. */
+function mixedNotices(): Snapshot {
+  const pair = [{ id: 'new' }, { id: 'old', read: true }];
+  return {
+    ...empty(),
+    requests: loaded(peer),
+    calls: loaded({ id: 'call' }),
+    replies: loaded({ reply: 'new' }, { reply: 'old', read: true }),
+    upvotes: loaded(...pair),
+    follows: loaded(...pair),
+    mentions: loaded(...pair),
+    moderation: loaded(...pair),
+  } as Snapshot;
+}
+
+await test('mark all sends only new notices, and one failed kind does not stop the others', async () => {
+  const marked: string[] = [];
+  const mark = (kind: string) => (ids: readonly string[]) => {
+    marked.push(`${kind}:${ids.join()}`);
+    return Promise.resolve();
+  };
+  const all = {
+    markRepliesRead: mark('replies'),
+    markUpvotesRead: mark('upvotes'),
+    markFollowsRead: mark('follows'),
+    markMentionsRead: mark('mentions'),
+    markModerationRead: mark('moderation'),
+  };
+  await markAllSeen(mixedNotices(), activityReceipts(all));
+  assert.deepEqual(marked, [
+    'replies:new',
+    'upvotes:new',
+    'follows:new',
+    'mentions:new',
+    'moderation:new',
+  ]);
+  marked.length = 0;
+  await assert.rejects(
+    markAllSeen(
+      mixedNotices(),
+      activityReceipts({
+        ...all,
+        markRepliesRead: () => Promise.reject(new Error('Offline')),
+      }),
+    ),
+    /Offline/,
+  );
+  assert.equal(marked.length, 4);
+});
+
+await test('mark all is offered for new notices, not for items that wait for an answer', () => {
+  assert.equal(hasUnseenNotices(mixedNotices()), true);
+  assert.equal(
+    hasUnseenNotices({
+      ...empty(),
+      requests: loaded(peer),
+      calls: loaded({ id: 'call' }),
+    } as Snapshot),
+    false,
+  );
 });

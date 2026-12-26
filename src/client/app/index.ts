@@ -354,6 +354,9 @@ const activity = startActivity(
   },
   {
     externalMedia,
+    headerActions: document.querySelector<HTMLElement>(
+      '[data-activity-actions]',
+    ),
     countChanged: (count) => {
       document
         .querySelectorAll<HTMLElement>('[data-activity-count]')
