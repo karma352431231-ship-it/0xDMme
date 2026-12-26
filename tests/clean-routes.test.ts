@@ -25,6 +25,9 @@ await test('clean paths restore public targets and preserve explicit layout and 
     assert.equal(canonicalAppHash(old), expected);
   assert.equal(splitTarget('/split/profile/karma')?.target.kind, 'profile');
   assert.equal(splitTarget('/split/feed?layout=feed')?.layout, 'nochat');
+  // Mine: the view shares its name with the prefix of community addresses.
+  const mine = splitTarget('/split/communities')?.target;
+  assert.equal(mine?.kind === 'feed' && mine.params.get('view'), 'communities');
   const route = appRoute(
     '/split/communities/minha-comunidade/posts/public-post?tag=public-tag&layout=feed',
   )!;

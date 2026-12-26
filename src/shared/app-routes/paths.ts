@@ -102,7 +102,8 @@ function readPath(
   return false;
 }
 function readSplitPath(parts: string[], params: URLSearchParams): boolean {
-  if (parts[0] === 'communities')
+  // Alone it is the Mine list, handled as a view below.
+  if (parts[0] === 'communities' && parts.length > 1)
     return readCommunityPath(parts.slice(1), params);
   if (parts[0] === 'profile' && parts.length === 2) {
     params.set('profile', parts[1]!);

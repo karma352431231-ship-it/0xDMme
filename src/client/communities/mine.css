@@ -1,0 +1,133 @@
+/*
+ * Mine: the reader's lists as plain rows, then their communities (owner,
+ * 26/12/2026). No card around them; on phones the rows reach both edges.
+ */
+.community-mine {
+  max-width: 640px;
+}
+#app-shell .community-mine :is(.community-mine-links a, .community-row-link) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  padding: 6px 40px 6px 12px;
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+#app-shell
+  .community-mine
+  :is(.community-mine-links a, .community-row-link):hover {
+  background: var(--surface-2);
+}
+#app-shell
+  .community-mine
+  :is(.community-mine-links a, .community-row-link):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+/* A quiet arrow at the end of every row that opens another screen. */
+#app-shell
+  .community-mine
+  :is(
+    .community-mine-links a,
+    .community-row-link:not(.community-mine-new)
+  )::after {
+  position: absolute;
+  top: 50%;
+  right: 18px;
+  width: 7px;
+  height: 7px;
+  border: solid var(--text-faint);
+  border-width: 1.8px 1.8px 0 0;
+  transform: translateY(-50%) rotate(45deg);
+  content: '';
+}
+#app-shell .community-mine-links svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0 9px;
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#app-shell .community-mine h2 {
+  margin: 10px 0 4px;
+  padding: 18px 12px 4px;
+  border-top: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+#app-shell .community-mine .community-row {
+  padding: 0;
+}
+#app-shell .community-mine .community-row-link {
+  min-height: 60px;
+}
+#app-shell .community-mine .community-avatar {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+}
+#app-shell .community-mine strong {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#app-shell .community-mine small {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+#app-shell .community-mine-new .community-avatar {
+  background: var(--surface-2);
+  color: var(--text);
+}
+#app-shell .community-mine-new svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.community-mine-list > p {
+  margin: 0;
+  padding: 8px 12px 12px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+#app-shell .community-mine-list > button {
+  min-height: 40px;
+  margin: 4px 12px 8px;
+  padding: 6px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+@media (max-width: 700px) {
+  /* Cancels the page's side padding (page-phone.css). */
+  .community-mine {
+    margin-inline: -12px;
+  }
+  #app-shell .community-mine :is(.community-mine-links a, .community-row-link) {
+    padding-left: 16px;
+    border-radius: 0;
+  }
+  #app-shell .community-mine h2 {
+    padding-inline: 16px;
+  }
+  #app-shell .community-mine-list > button {
+    margin-inline: 16px;
+  }
+}

@@ -28,8 +28,7 @@ export function communityNavigation(
       if (current) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     });
-  // Creating has its own back arrow and no list menu.
-  if (options.view === 'create') return;
+  if (withoutTools(options)) return;
   const tools = el('nav', '', 'community-tools');
   tools.setAttribute('aria-label', t('Community access'));
   if (options.selected) {
@@ -54,6 +53,21 @@ export function communityNavigation(
     options.page ? composeHereButton(options.page.id) : createCommunityButton(),
   );
   container.append(tools);
+}
+
+/**
+ * Creating has its own back arrow and no list menu; Mine lists the same
+ * destinations as rows (community-directory.ts).
+ */
+function withoutTools(options: {
+  view: string;
+  selected: string | null;
+  signedIn: boolean;
+}): boolean {
+  if (options.view === 'create') return true;
+  return (
+    options.signedIn && !options.selected && options.view === 'communities'
+  );
 }
 
 /** Inside a community the "+" writes there at once; creating stays in the feed. */

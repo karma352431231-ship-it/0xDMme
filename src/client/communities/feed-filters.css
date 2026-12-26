@@ -1,5 +1,5 @@
 /*
- * Feed filters, scopes and personal links.
+ * Feed filters and scopes.
  */
 .community-feed-filters {
   align-items: center;
@@ -19,8 +19,7 @@
   display: flex;
   gap: 8px;
 }
-.community-feed-scopes a,
-.community-personal-links a {
+.community-feed-scopes a {
   display: inline-flex;
   align-items: center;
   min-height: 40px;
@@ -33,12 +32,6 @@
   background: var(--accent-soft);
   color: var(--accent);
   border-color: var(--accent);
-}
-.community-personal-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 14px;
 }
 /*
  * Discover | Following is the title of the Communities feed (owner,

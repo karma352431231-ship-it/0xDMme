@@ -1004,11 +1004,13 @@ await test('personal community lists advance explicitly and reset their page on 
   assert.match(f.host.textContent, /My communities/);
   const next = f.host
     .querySelectorAll('button')
-    .find((node) => node.textContent === 'Next page');
+    .find((node) => node.textContent === 'Show more');
   assert.ok(next);
   next.click();
   await setImmediate();
   await settled(f.ui);
+  // The second page joins the first instead of replacing it.
+  assert.equal(f.host.querySelectorAll('.community-row').length, 2);
   f.ui.mount(
     f.host as unknown as HTMLElement,
     null,
