@@ -30,7 +30,7 @@ function protection(): AppTopic {
             'Your device encrypts each message before sending it. Only the devices in the chat can open it. We cannot read it.',
           ),
           t(
-            'This covers private chats, groups, status, files, voice messages and @ messages.',
+            'This covers private chats, groups, files, voice messages and @ messages.',
           ),
           t(
             'Posts, comments and public profiles are different: they are public.',
@@ -134,7 +134,6 @@ function privacy(): AppTopic {
       {
         title: t('How long things stay'),
         points: [
-          t('Status: 24 hours.'),
           t(
             'Private messages and files: until you delete them. Deleting your own message for everyone also removes it from the vaults of the chat, but not from backups people saved.',
           ),

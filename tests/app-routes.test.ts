@@ -23,6 +23,8 @@ await test('English destinations and legacy links resolve the same pages without
     ['atividade', 'activity', 'atividade'],
     ['cofre', 'vault', 'cofre'],
     ['analise', 'review', 'analise'],
+    // Stories are out of the interface: their address opens the conversations.
+    ['status', 'status', 'conversas'],
   ]) {
     assert.equal(canonicalAppHash('#' + legacy), '/' + current);
     assert.equal(pageKey('/' + current), page);

@@ -163,7 +163,6 @@ function chatFeatures(protectedMessaging: boolean): string {
     ],
     ['people', t('Groups'), t('Up to 200 people.')],
     ['once', t('View once'), t('Messages and photos that open a single time.')],
-    ['status', t('Status'), t('Gone after 24 hours.')],
     ['voice', t('Voice, stickers and GIFs'), t('In every chat and group.')],
     ['devices', t('All your devices'), t('Link them with a QR code.')],
   ];

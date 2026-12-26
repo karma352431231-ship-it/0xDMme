@@ -80,6 +80,7 @@ const bundle = await build({
             '../app-navigation/index.ts',
             '../application-origin/index.ts',
             '../sign-in/index.ts',
+            '../story-availability/index.ts',
           ].includes(path)
             ? undefined
             : {

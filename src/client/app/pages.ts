@@ -1,3 +1,4 @@
+import { storiesAvailable } from '../story-availability/index.ts';
 import { appInformationMarkup } from '../app-information/index.ts';
 import { appAddress, navigateApp } from '../app-navigation/index.ts';
 import { menuIconMarkup } from '../menu-icons/index.ts';
@@ -302,6 +303,7 @@ export function pageKey(hash: string): PageKey | null {
   const selected = hash.slice(1).split('?')[0] ?? '';
   if (selected === 'workspace') return null;
   const route = appRoute(hash);
+  if (route?.page === 'status' && !storiesAvailable) return 'conversas';
   const keys = {
     chats: 'conversas',
     split: 'conversas',

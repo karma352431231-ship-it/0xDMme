@@ -3,7 +3,7 @@
  */
 @media (max-width: 700px) {
   /* Status row: "Seu status" and contacts with an active status. */
-  #app-shell .status-strip {
+  #app-shell .status-strip:not([hidden]) {
     display: flex;
     gap: 14px;
     padding: 2px 16px 12px;
@@ -13,7 +13,7 @@
   #app-shell .status-strip::-webkit-scrollbar {
     display: none;
   }
-  #app-shell[data-contact-scope='public'] .status-strip {
+  #app-shell[data-contact-scope='public'] .status-strip:not([hidden]) {
     display: none;
   }
   .status-tile {

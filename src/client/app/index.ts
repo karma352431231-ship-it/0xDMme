@@ -45,6 +45,7 @@ import { startVault } from '../vault-ui/index.ts';
 import { startDeviceLabels } from '../device-labels/index.ts';
 import { bindSettingTips } from '../settings-ui/index.ts';
 import { startMessages } from '../messages/index.ts';
+import { storiesAvailable } from '../story-availability/index.ts';
 import { startStatus } from '../status/index.ts';
 import { startRepresentatives } from '../representatives/index.ts';
 import { startAccountWallets } from '../account-wallets/index.ts';
@@ -881,6 +882,7 @@ function loadSessionExtras(accountId: string): void {
 let statusAuthorsAt = 0;
 /** Rings and the status row; at most once a minute when returning to Chats. */
 function refreshStatusAuthors(force = false): void {
+  if (!storiesAvailable) return;
   if (!connectedAccount || !devices.authorized()) return;
   if (!force && Date.now() - statusAuthorsAt < 60_000) return;
   statusAuthorsAt = Date.now();
@@ -895,6 +897,9 @@ function refreshStatusAuthors(force = false): void {
     });
 }
 
+document
+  .querySelector('[data-status-strip]')
+  ?.toggleAttribute('hidden', !storiesAvailable);
 if (!account.approvalPage) {
   conversationContent.dataset['messagesContainer'] = '';
   messages.mount(conversationContent, element('chat-directory'));
