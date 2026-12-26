@@ -1,0 +1,271 @@
+/*
+ * Summary beside the home page and light at its edges (26/12/2026). Both sit
+ * in rows without height that stick to the top, so the wheel over the summary
+ * scrolls the page and the text keeps its place.
+ */
+@property --light-left {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --light-right {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+#app-shell[data-welcome='shown'][data-page='conversas'] > main {
+  position: relative;
+  z-index: 0;
+}
+
+/* Light */
+@media (min-width: 1001px) {
+  #app-shell[data-welcome='shown'] .welcome-light {
+    --light-left: var(--ping-blue);
+    --light-right: var(--light-deep);
+    display: block;
+    position: sticky;
+    z-index: -1;
+    top: 0;
+    height: 0;
+    pointer-events: none;
+    transition:
+      --light-left 1.1s ease,
+      --light-right 1.1s ease;
+  }
+  #app-shell .welcome[data-reading='climb'] .welcome-light {
+    --light-left: var(--ping-cyan);
+    --light-right: var(--ping-blue);
+  }
+  #app-shell .welcome[data-reading='communities'] .welcome-light {
+    --light-left: var(--ping-blue);
+    --light-right: var(--light-indigo);
+  }
+  #app-shell .welcome[data-reading='identity'] .welcome-light {
+    --light-left: var(--ping-violet);
+    --light-right: var(--light-purple);
+  }
+  #app-shell .welcome[data-reading='private'] .welcome-light {
+    --light-left: var(--light-indigo);
+    --light-right: var(--ping-blue);
+  }
+  #app-shell .welcome[data-reading='quantum'] .welcome-light {
+    --light-left: var(--light-teal);
+    --light-right: var(--ping-cyan);
+  }
+  #app-shell .welcome[data-reading='create'] .welcome-light {
+    --light-left: var(--ping-cyan);
+    --light-right: var(--ping-violet);
+  }
+  /* The bar lets the light through at the edges and still covers the text. */
+  #app-shell[data-welcome='shown'] .welcome-bar {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      var(--bg) max(0px, 50% - 640px),
+      var(--bg) min(100%, 50% + 640px),
+      transparent
+    );
+  }
+}
+.welcome-light > div {
+  position: relative;
+  height: var(--viewport-height, 100dvh);
+  overflow: hidden;
+}
+.welcome-light i {
+  --light: var(--light-left);
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: clamp(280px, 30vw, 760px);
+  height: 130%;
+  transform: translateY(-50%);
+  background: radial-gradient(
+    ellipse 100% 50% at 0 50%,
+    color-mix(in srgb, var(--light) 34%, transparent),
+    color-mix(in srgb, var(--light) 17%, transparent) 32%,
+    color-mix(in srgb, var(--light) 5%, transparent) 66%,
+    transparent 100%
+  );
+  animation: welcome-breathe 9s ease-in-out infinite alternate;
+}
+.welcome-light i:last-child {
+  --light: var(--light-right);
+  right: 0;
+  left: auto;
+  scale: -1 1;
+  animation-delay: -4s;
+}
+@keyframes welcome-breathe {
+  from {
+    transform: translateY(-56%);
+    opacity: 0.82;
+  }
+  to {
+    transform: translateY(-44%);
+    opacity: 1;
+  }
+}
+
+/* Summary: beside the text, or only dots and Ping in a narrower window */
+@media (min-width: 1400px) {
+  #app-shell[data-welcome='shown'] .welcome-guide {
+    display: block;
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    height: 0;
+  }
+}
+.welcome-guide nav {
+  --step: 54px;
+  position: absolute;
+  top: calc(var(--viewport-height, 100dvh) / 2);
+  left: calc(75% + 245px);
+  width: 190px;
+  transform: translateY(-50%);
+}
+.welcome-guide ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.welcome-guide li {
+  position: relative;
+  height: var(--step);
+}
+#app-shell .welcome-guide button {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 14.5px;
+  font-weight: 600;
+  text-align: left;
+  transition: color 0.25s;
+}
+#app-shell .welcome-guide button:is(:hover, [aria-current]) {
+  color: var(--text);
+}
+.welcome-guide button > i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-left: 23px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  box-shadow: 0 0 0 1px var(--line-strong);
+  transition:
+    background 0.3s,
+    transform 0.2s;
+}
+.welcome-guide button:hover > i {
+  transform: scale(1.3);
+}
+.welcome-guide button[data-read] > i {
+  background: var(--accent);
+  box-shadow: none;
+}
+.welcome-guide button[aria-current] > i {
+  opacity: 0;
+}
+.welcome-guide button > span {
+  transition: transform 0.3s;
+}
+.welcome-guide button[aria-current] > span {
+  transform: translateX(14px);
+}
+.welcome-guide-line {
+  position: absolute;
+  top: calc(var(--step) / 2);
+  bottom: calc(var(--step) / 2);
+  left: 27px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.welcome-guide-line > i {
+  position: absolute;
+  inset: 0;
+  transform: scaleY(var(--read, 0));
+  transform-origin: top;
+  border-radius: 2px;
+  background: linear-gradient(
+    var(--ping-cyan),
+    var(--ping-blue) 55%,
+    var(--ping-violet)
+  );
+}
+.welcome-guide-ping {
+  position: absolute;
+  top: 0;
+  left: -8px;
+  width: 72px;
+  height: var(--step);
+  transform: translateY(calc(var(--place, 0) * var(--step)));
+  pointer-events: none;
+}
+/* Hides the line behind Ping. */
+.welcome-guide-ping::before {
+  content: '';
+  position: absolute;
+  inset: 6px 16px;
+  border-radius: 50%;
+  background: radial-gradient(var(--bg) 45%, transparent 72%);
+}
+.welcome-guide-ping > svg {
+  position: absolute;
+  top: -7px;
+  left: 0;
+  width: 72px;
+  height: 68px;
+  transform: scale(0.7);
+  opacity: 0;
+  transition:
+    opacity 0.22s,
+    transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.welcome-guide-ping > svg[data-shown] {
+  transform: none;
+  opacity: 1;
+}
+@media (max-width: 1719px) {
+  .welcome-guide nav {
+    right: 18px;
+    left: auto;
+    width: 56px;
+  }
+  .welcome-guide button > span {
+    position: absolute;
+    right: 64px;
+    padding: 6px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--text);
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .welcome-guide button[aria-current] > span {
+    transform: none;
+  }
+  .welcome-guide button:is(:hover, :focus-visible) > span {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-light i {
+    animation: none;
+  }
+  #app-shell[data-welcome='shown'] .welcome-light,
+  .welcome-guide-ping > svg {
+    transition: none;
+  }
+}

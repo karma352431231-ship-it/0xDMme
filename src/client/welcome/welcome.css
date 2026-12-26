@@ -25,6 +25,8 @@
 #app-shell[data-welcome='shown'] {
   display: flex;
   flex-direction: column;
+  max-width: none;
+  box-shadow: none;
 }
 #app-shell[data-welcome='shown']
   > :is(
@@ -45,7 +47,8 @@
   top: 0;
   margin: 0;
 }
-#app-shell[data-welcome='shown'][data-page='conversas'] > main {
+/* `.app` outweighs the padding visitors get around the workspace. */
+#app-shell.app[data-welcome='shown'][data-page='conversas'] > main {
   display: block;
   flex: 1;
   padding: 0;
@@ -603,76 +606,6 @@
 .welcome-closing h2 {
   font-size: clamp(36px, 5.1vw, 74px);
 }
-/* Ping rises behind the footer line, with the communities around it. */
-.welcome-crowd {
-  display: flow-root;
-  max-width: 1040px;
-  margin: 48px auto 0;
-  overflow: clip;
-  overflow-clip-margin: 0;
-}
-.welcome-crowd > .welcome-ping {
-  width: min(62%, 560px);
-  margin: 0 auto -4.5%;
-}
-.welcome-ping-cheer-left {
-  transform-origin: 215px 480px;
-  animation: welcome-cheer 1.6s ease-in-out infinite alternate;
-}
-.welcome-ping-cheer-right {
-  transform-origin: 880px 540px;
-  animation: welcome-cheer 1.6s ease-in-out -0.5s infinite alternate-reverse;
-}
-@keyframes welcome-cheer {
-  from {
-    transform: rotate(-7deg);
-  }
-  to {
-    transform: rotate(7deg);
-  }
-}
-.welcome-crowd > .welcome-rank-photo {
-  position: absolute;
-  scale: var(--size);
-  animation: welcome-drift 5s ease-in-out var(--late, 0s) infinite alternate;
-}
-.welcome-crowd > :nth-child(1) {
-  --size: 1.9;
-  top: 22%;
-  left: 8%;
-}
-.welcome-crowd > :nth-child(2) {
-  --size: 1.45;
-  --late: -2s;
-  top: 64%;
-  left: 14%;
-}
-.welcome-crowd > :nth-child(3) {
-  --size: 1.6;
-  --late: -3.5s;
-  top: 8%;
-  right: 3%;
-}
-.welcome-crowd > :nth-child(4) {
-  --size: 1.45;
-  --late: -1s;
-  top: 74%;
-  right: 2%;
-}
-.welcome-crowd > :nth-child(5) {
-  --size: 1.8;
-  --late: -4.2s;
-  top: 42%;
-  right: 10%;
-}
-@keyframes welcome-drift {
-  from {
-    translate: 0 -7px;
-  }
-  to {
-    translate: 0 9px;
-  }
-}
 #app-shell .welcome-browse[data-strong] {
   border-color: transparent;
   background: var(--accent);
@@ -1183,38 +1116,6 @@
   }
 }
 @media (max-width: 600px) {
-  /* The communities make an arc over Ping instead of standing beside. */
-  .welcome-crowd {
-    padding-top: 104px;
-  }
-  .welcome-crowd > .welcome-ping {
-    width: min(92%, 400px);
-  }
-  .welcome .welcome-crowd > .welcome-rank-photo {
-    --size: 1.1;
-    right: auto;
-    margin-left: -22px;
-  }
-  .welcome-crowd > :nth-child(1) {
-    top: 56px;
-    left: 10%;
-  }
-  .welcome-crowd > :nth-child(2) {
-    top: 24px;
-    left: 30%;
-  }
-  .welcome-crowd > :nth-child(3) {
-    top: 12px;
-    left: 50%;
-  }
-  .welcome-crowd > :nth-child(4) {
-    top: 24px;
-    left: 70%;
-  }
-  .welcome-crowd > :nth-child(5) {
-    top: 56px;
-    left: 90%;
-  }
   /* One column: the two headings become the legend of the shaded rows. */
   .welcome-sealed {
     margin-top: 32px;
@@ -1288,8 +1189,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .welcome-ping g,
-  .welcome-crowd > .welcome-rank-photo {
+  .welcome-ping g {
     animation: none;
   }
   .welcome-rank-row,

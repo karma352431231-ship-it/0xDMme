@@ -145,6 +145,11 @@
   /* Ping sticker props (24/11/2026): hearts and tears. */
   --ping-heart: #ff5c8a;
   --ping-tear: #7dd3fc;
+  /* Light at the edges of the home page, beside Ping's own colors. */
+  --light-deep: #2563eb;
+  --light-indigo: #6366f1;
+  --light-purple: #a855f7;
+  --light-teal: #06b6d4;
   /* Community topic dots (16/10/2026), the same in every theme. */
   --topic-ai: #22d3ee;
   --topic-cat: #fb923c;

@@ -152,11 +152,11 @@
     --fab-left-col: var(--contacts-col);
     --fab-right-col: 0px;
     right: calc(
-      var(--fab-right-col) +
+      var(--shell-gutter) + var(--fab-right-col) +
         max(
           0px,
           (
-              var(--viewport-width, 100vw) - 64px - var(--fab-left-col) -
+              var(--shell-width) - 64px - var(--fab-left-col) -
                 var(--fab-right-col) - 944px
             ) /
             2
@@ -183,11 +183,11 @@
   #app-shell[data-page='comunidades'] .community-create-menu {
     --fab-right-col: var(--ranking-col);
     right: calc(
-      var(--fab-right-col) + 32px +
+      var(--shell-gutter) + var(--fab-right-col) + 32px +
         max(
           0px,
           (
-              var(--viewport-width, 100vw) - 64px - var(--community-nav-col) -
+              var(--shell-width) - 64px - var(--community-nav-col) -
                 var(--fab-right-col) - 64px - 900px
             ) /
             2
