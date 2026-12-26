@@ -1,7 +1,7 @@
 /*
  * Ranking on phones: what is ranked, centered, with the options at the end of
- * the row; then every filter on one row of equal pills; then the list, which
- * reaches both screen edges (owner, 26/12/2026).
+ * the row; then every filter on one centered row of equal pills; then the
+ * list, which reaches both screen edges (owner, 26/12/2026).
  */
 @media (max-width: 700px) {
   #app-shell[data-page='comunidades'] :has(> .ranking-scopes) {
@@ -47,10 +47,13 @@
     background: var(--surface-3);
     color: var(--text);
   }
-  /* Three short pills fit, so nothing scrolls and the topic list can float. */
+  /* Three short pills fit, so nothing scrolls and the topic list can float.
+     They sit centered below the switch, on a row of their own. */
   #app-shell[data-page='comunidades']
     .community-ranking-filters
     .community-feed-filter-row {
+    flex-basis: 100%;
+    justify-content: center;
     height: auto;
     overflow: visible;
   }
