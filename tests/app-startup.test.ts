@@ -155,6 +155,7 @@ async function page(
   const modes: (string | undefined)[] = [];
   let pwaStarts = 0;
   const readied: string[] = [];
+  const promises: boolean[] = [];
   let directorySettled: (session: AccountSession | null) => void = () => {};
   let changed: (session: AccountSession | null) => void = () => {};
   const feature = {
@@ -215,7 +216,7 @@ async function page(
       return { render: () => {} };
     },
     pageProtection: () => false,
-    protectionIncluded: () => false,
+    protectionIncluded: () => true,
     rememberProtection: () => true,
     startOpenMlsRecovery: () => undefined,
     mountOpenMlsRecovery: () => {},
@@ -231,6 +232,9 @@ async function page(
     signInStarted: () => false,
     Welcome: class {
       shown = false;
+      constructor(options: { protectedMessaging: boolean }) {
+        promises.push(options.protectedMessaging);
+      }
       routed(): void {}
       sessionChanged(): void {}
       mount(): void {}
@@ -301,6 +305,7 @@ async function page(
     pwaStarts,
     changed,
     readied,
+    promises,
     directorySettled,
   };
 }
@@ -376,6 +381,11 @@ await test('full app preserves panels and desktop PWA initialization', async () 
     view.nodes.get('connection')?.textContent ?? '',
     /Connection available/u,
   );
+});
+
+await test('a build with the protection announces it to visitors before any account opens', async () => {
+  const view = await page(false, 'Macintosh');
+  assert.deepEqual(view.promises, [true]);
 });
 
 await test('mobile Profile mounts settings only after login and removes them on logout', async () => {

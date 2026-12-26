@@ -22,7 +22,7 @@ export class Welcome {
   private readonly options: {
     shell: () => HTMLElement | null;
     firstVisit: boolean;
-    /** The page may promise post-quantum protection only when this app uses it. */
+    /** The page may promise post-quantum protection only when this build has it. */
     protectedMessaging: boolean;
     changed: (state: WelcomeState) => void;
   };

@@ -42,6 +42,9 @@ export function assetPath(value: string): boolean {
       '/wallet-metamask.svg',
       '/wallet-phantom.svg',
       '/wallet-backpack.png',
+      '/ping-welcome.webp',
+      '/ping-scenes.webp',
+      '/example-communities.webp',
     ].includes(name)
   )
     return true;

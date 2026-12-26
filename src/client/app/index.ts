@@ -267,7 +267,8 @@ const representatives = startRepresentatives(devices, vault.sync, (message) =>
 const welcome = new Welcome({
   shell: () => document.getElementById('app-shell'),
   firstVisit: !signInStarted(),
-  protectedMessaging: !!openMls,
+  // A visitor has no account yet, so this page never started protected.
+  protectedMessaging: protectionIncluded(),
   changed: () => panels?.coverChanged(),
 });
 const messages = startMessages(devices, vault.sync, {
