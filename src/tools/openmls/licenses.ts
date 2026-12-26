@@ -8,7 +8,7 @@ import {
 } from './provenance.ts';
 import type { OpenMlsProvenance } from './provenance.ts';
 
-/** License expressions compatible with the GPL-3.0-only application. */
+/** License expressions reviewed for a closed-source application. */
 const reviewed = new Set([
   'MIT',
   'Apache-2.0',

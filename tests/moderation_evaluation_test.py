@@ -24,7 +24,7 @@ class ExperimentalEvaluationTest(unittest.TestCase):
             if self.failure:
                 raise RuntimeError('Synthetic unavailable detector.')
             return {'safe': 0.1, 'hentai': 0.1, 'porn': 0.1, 'sexy': 0.1, 'drawing': 0.6}
-        self.server = module.EvaluationServer(('127.0.0.1', 0), assets={'index.html': b'own-page', 'client.js': b'own-code', 'style.css': b'own-style', 'source.tar.gz': b'own-source'}, origin=self.origin, token='a' * 64, detector=classify, preview=lambda payload: b'own-thumbnail-' + payload)
+        self.server = module.EvaluationServer(('127.0.0.1', 0), assets={'index.html': b'own-page', 'client.js': b'own-code', 'style.css': b'own-style'}, origin=self.origin, token='a' * 64, detector=classify, preview=lambda payload: b'own-thumbnail-' + payload)
         self.thread = threading.Thread(target=lambda: self.server.serve_forever(poll_interval=0.01))
         self.thread.start()
 
@@ -54,7 +54,7 @@ class ExperimentalEvaluationTest(unittest.TestCase):
         self.assertEqual((status, body), (200, b'own-page'))
         self.assertEqual(headers['Cache-Control'], 'no-store')
         self.assertIn("frame-ancestors 'none'", headers['Content-Security-Policy'])
-        self.assertEqual(self.request(method='GET', path='/source.tar.gz', body=None)[::2], (200, b'own-source'))
+        self.assertEqual(self.request(method='GET', path='/source.tar.gz', body=None)[0], 404)
         self.assertEqual(self.request(method='GET', path='/anything', body=None)[0], 404)
 
     def test_image_envelope_budget_type_and_transfer_encoding(self):

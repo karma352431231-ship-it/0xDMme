@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-0xDMme-Proprietary
 import { communityMediaState } from '../../shared/community-media/index.ts';
 import type {
   CommunityMediaSource,

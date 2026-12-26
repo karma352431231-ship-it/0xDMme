@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-0xDMme-Proprietary
 import { AccountError, keys, object, uuid } from '../account/index.ts';
 import { fingerprint } from '../devices/index.ts';
 import { integer } from '../vault/index.ts';

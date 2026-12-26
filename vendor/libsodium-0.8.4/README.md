@@ -11,7 +11,7 @@ This directory accompanies the local Phantom/Solana proof. The library keeps its
 
 ## Rebuilding the frontend
 
-The main **Source code and licenses** archive includes this README and the npm packages, while the complete preferred sources are a separate download on the same origin. Download the `.tar.xz` named above and copy it to `vendor/libsodium-0.8.4/preferred-source.tar.xz` in the tree extracted from the main archive. The build checks version and SHA-256 before copying it as a public asset; it downloads no code. Then follow [docs/FRONTEND_SOURCES.md](../../docs/FRONTEND_SOURCES.md): Node 24.14 in the 24 series, npm 11, `npm ci` and `npm run build`. This path runs no C, Bun or Emscripten, and needs no wallet or server access.
+The complete preferred sources are a separate download on the same origin, linked from the licenses page, and `vendor/libsodium-0.8.4/preferred-source.tar.xz` in this repository. The build checks version and SHA-256 before copying it as a public asset; it downloads no code. Then use Node 24.14 in the 24 series, npm 11, `npm ci` and `npm run build`. This path runs no C, Bun or Emscripten, and needs no wallet or server access.
 
 ## Optional library regeneration
 

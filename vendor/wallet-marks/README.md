@@ -2,7 +2,7 @@
 
 Owner-approved source selection on 14/10/2026. These marks identify wallet
 choices only; they do not imply sponsorship or endorsement. Do not redraw,
-recolor or relicense the artwork as app-authored GPL code. No wallet SDK is
+recolor or relicense the artwork as app-authored work. No wallet SDK is
 installed. Browser requests remain same-origin, including offline PWA assets.
 
 Website icons were excluded after the Phantom website's terms required written
@@ -25,6 +25,5 @@ authored app logic. Original licenses are the three `LICENSE-*.txt` files.
 
 `src/tools/frontend-wallet-marks.ts` verifies graphics hashes and publishes
 `/wallet-metamask.svg`, `/wallet-phantom.svg` and `/wallet-backpack.png`.
-`frontend-source.ts` includes this directory and its originals/notices in the
-same-origin corresponding-source download. Updating an asset requires a new
+The licenses page (`src/tools/frontend-licenses.ts`) shows the three notices. Updating an asset requires a new
 provenance/license review and hash update, never a runtime CDN fallback.

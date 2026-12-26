@@ -6,8 +6,8 @@ const noticesAsset = `openmls-${version}-notices.txt`;
 
 interface OpenMlsAssets {
   files: ReadonlyMap<string, Uint8Array>;
-  /** Offers for the page that lists the application's sources. */
-  links: string;
+  /** Entries for the page that lists third-party licenses and sources. */
+  sources: readonly { name: string; href: string }[];
 }
 
 /** Only a build with message protection enabled carries the library. */
@@ -17,7 +17,7 @@ export function protectionAssets(
 ): Promise<OpenMlsAssets> {
   return defines['OPENMLS_RECOVERY_TEST'] === 'true'
     ? openMlsAssets(root)
-    : Promise.resolve({ files: new Map(), links: '' });
+    : Promise.resolve({ files: new Map(), sources: [] });
 }
 
 /** The library, its notices and the sources of every package inside it. */
@@ -34,7 +34,10 @@ export async function openMlsAssets(root: URL): Promise<OpenMlsAssets> {
       [noticesAsset, await read('THIRD-PARTY-NOTICES.txt')],
       [sources, await read('preferred-source.tar.gz')],
     ]),
-    links: `<a href="/${noticesAsset}">Message protection licenses</a><a href="/${sources}" download>Message protection sources</a>`,
+    sources: [
+      { name: `OpenMLS ${version} (licenses)`, href: `/${noticesAsset}` },
+      { name: `OpenMLS ${version}`, href: `/${sources}` },
+    ],
   };
 }
 

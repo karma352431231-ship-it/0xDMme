@@ -559,7 +559,7 @@ Consulted on 2026-11-01; recheck current terms and platform requirements before 
 - [FSF historical App Store GPL enforcement explanation](https://www.fsf.org/blogs/licensing/more-about-the-app-store-gpl-enforcement)
 - [Google Play distribution agreement](https://play.google/developer-distribution-agreement.html)
 - [Google Play new personal-account testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465)
-- [Current project GPL text](../LICENSE-GPL-3.0.txt)
+- [Current project license](../LICENSES.md)
 
 ## Historical implementation and execution records
 

@@ -14,8 +14,8 @@ lists of 3,963 sequences, keeping categories, skin tones and graphic keys.
 - [`annotations-zh.json`](https://raw.githubusercontent.com/unicode-org/cldr-json/48.2.3/cldr-json/cldr-annotations-full/annotations/zh/annotations.json): 420,265 bytes; SHA-256 `8d2dfe9bf41894bd17c9c1a1906a31bf0ccc06204bf4b77c2ab2b0d8f79a5fdf`.
 - [`annotationsDerived-zh.json`](https://raw.githubusercontent.com/unicode-org/cldr-json/48.2.3/cldr-json/cldr-annotations-derived-full/annotationsDerived/zh/annotations.json): 682,370 bytes; SHA-256 `1ff96249af6fc69067f2dfabc26b450786a93d8048f2764ecfad53fd64953f92`.
 
-These originals and `src/tools/frontend-emoji-locales.ts` are part of the main
-source download. `src/tools/frontend-emoji.ts` keeps the Unicode catalog of the
+These originals and `src/tools/frontend-emoji-locales.ts` stay in the
+repository. `src/tools/frontend-emoji.ts` keeps the Unicode catalog of the
 original package as the inventory; new names without an annotation get an
 explicit local complement, and a missing Chinese entry never silently falls
 back to English. The public module `emoji-catalog-<hash>.js` contains both
@@ -30,6 +30,6 @@ added.
 
 Twemoji: graphics by Twitter, Inc. and other contributors, **CC-BY-4.0**; the project's README and notices are preserved. The SVGs were not redrawn, only gathered into an `svg` JSON map whose key is the original file name without `.svg`. To recover the originals, decompress with gzip, read that map and write each value to `<key>.svg`. Catalog and annotations: **Unicode-3.0**, with complete notices in the `licenses` fields and in the files of this directory. The MIT Twemoji parser code is not used or incorporated. Nineteen Emoji 18 sequences have no Twemoji 17 artwork; they remain Unicode and use the native rendering.
 
-The public asset is `/emoji-d7a2c1166a29ac85.json.gz`, served from the same origin. The **Emoji artwork and licenses** link downloads the complete package without authentication. No chosen emoji, search term or recent is sent with that request: the package is static, identical for everyone and also part of the shell's public cache.
+The public asset is `/emoji-d7a2c1166a29ac85.json.gz`, served from the same origin. The licenses page links the complete package without authentication. No chosen emoji, search term or recent is sent with that request: the package is static, identical for everyone and also part of the shell's public cache.
 
-To rebuild the frontend from **Source code and licenses**, download that asset, verify its SHA-256 and copy it to `vendor/emoji/assets.json.gz`. Then run the build described in [docs/FRONTEND_SOURCES.md](../../docs/FRONTEND_SOURCES.md); it validates hash, size and repertoire before deriving the catalog. Nothing is downloaded during the build. To update data or artwork, review versions and licenses, regenerate the map from the originals, compress whitespace-free UTF-8 JSON with gzip level 9 and mtime zero, record the new hash and validate coverage and sizes. The originals and the derivation logic ship with the sources; a different gzip tool is not promised to produce identical bytes.
+The original artwork is offered on the licenses page, as described in [docs/THIRD_PARTY_LICENSES.md](../../docs/THIRD_PARTY_LICENSES.md). The build validates hash, size and repertoire before deriving the catalog. Nothing is downloaded during the build. To update data or artwork, review versions and licenses, regenerate the map from the originals, compress whitespace-free UTF-8 JSON with gzip level 9 and mtime zero, record the new hash and validate coverage and sizes. The originals and the derivation logic stay in the repository; a different gzip tool is not promised to produce identical bytes.

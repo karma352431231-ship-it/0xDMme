@@ -2039,7 +2039,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     "Code differs from the account's known identity.",
     '代码与账户的已知身份不一致。',
   ],
-  'Source code and licenses': ['Source code and licenses', '源代码与许可证'],
   'Code exceeds the limit.': ['Code exceeds the limit.', '代码超过限制。'],
   'Code expired.': ['Code expired.', '代码已过期。'],
   'Code expired. Generate a new linking code.': [
@@ -6876,8 +6875,8 @@ export const catalog: Record<string, readonly [string, string]> = {
     '<section class="profile-settings" aria-label="账户设置"><h2>设置</h2><p class="settings-intro">打开需要调整的设置类别。</p>\n{0}\n{1}\n<div class="profile-content-links"><a href="#contacts"><span class="settings-icon" aria-hidden="true">{7}</span><span>联系人</span></a></div>\n{2}\n{3}\n{4}\n{5}\n{6}\n</section>',
   ],
   'html.33d7dbf67efc': [
-    '<section class="set-group"><div class="set-card"><div class="set-row"><span class="set-main"><span class="set-tile">{0}</span><span class="set-text"><span class="set-label">Updates</span><span class="set-meta" id="pwa-state" role="status">Checking for updates…</span></span></span><span class="set-fill"></span><button class="set-btn" id="check-updates" type="button">Check now</button></div></div></section><nav class="about-app-links" aria-label="Source code and licenses" data-about-links></nav>',
-    '<section class="set-group"><div class="set-card"><div class="set-row"><span class="set-main"><span class="set-tile">{0}</span><span class="set-text"><span class="set-label">更新</span><span class="set-meta" id="pwa-state" role="status">正在检查更新…</span></span></span><span class="set-fill"></span><button class="set-btn" id="check-updates" type="button">立即检查</button></div></div></section><nav class="about-app-links" aria-label="源代码与许可证" data-about-links></nav>',
+    '<section class="set-group"><div class="set-card"><div class="set-row"><span class="set-main"><span class="set-tile">{0}</span><span class="set-text"><span class="set-label">Updates</span><span class="set-meta" id="pwa-state" role="status">Checking for updates…</span></span></span><span class="set-fill"></span><button class="set-btn" id="check-updates" type="button">Check now</button></div></div></section>',
+    '<section class="set-group"><div class="set-card"><div class="set-row"><span class="set-main"><span class="set-tile">{0}</span><span class="set-text"><span class="set-label">更新</span><span class="set-meta" id="pwa-state" role="status">正在检查更新…</span></span></span><span class="set-fill"></span><button class="set-btn" id="check-updates" type="button">立即检查</button></div></div></section>',
   ],
   'html.422549a13d64': [
     '<section class="set-group"><h3 class="set-group-title"><span>Theme</span>{1}</h3><div class="appearance-options" role="radiogroup" aria-label="Theme">{0}</div><p class="appearance-feedback set-status" role="status"></p></section>',
@@ -7344,10 +7343,6 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Contacts, conversation and communities',
     '联系人、对话与社区',
   ],
-  'Content and secrets belong to your devices.': [
-    'Content and secrets belong to your devices.',
-    '内容和密钥属于你的设备。',
-  ],
   'Copy full wallet address': ['Copy full wallet address', '复制完整钱包地址'],
   'Create the test. Check that both requests contain exactly the same message.':
     [
@@ -7359,10 +7354,6 @@ export const catalog: Record<string, readonly [string, string]> = {
       'Then return to the original browser to finish. Choose which devices to revoke there.',
       '然后返回原浏览器完成流程，并在那里选择撤销哪些设备。',
     ],
-  'Emoji artwork and licenses': [
-    'Emoji artwork and licenses',
-    '表情图案与许可证',
-  ],
   'Local recovery test': ['Local recovery test', '本地恢复测试'],
   'Test ready; no real wallet needed.': [
     'Test ready; no real wallet needed.',
@@ -7379,19 +7370,6 @@ export const catalog: Record<string, readonly [string, string]> = {
       "This session is temporary: restarting the laboratory discards messages and keys. It is not yet the product's chat.",
       '此会话为临时会话：重启实验环境会丢弃消息和密钥。它尚不是产品聊天功能。',
     ],
-  'Messaging engine sources': ['Messaging engine sources', '消息引擎源代码'],
-  'Message protection licenses': [
-    'Message protection licenses',
-    '消息保护许可证',
-  ],
-  'Message protection sources': [
-    'Message protection sources',
-    '消息保护源代码',
-  ],
-  'Sources and licenses for this version': [
-    'Sources and licenses for this version',
-    '此版本的源代码与许可证',
-  ],
   'Sources and licenses: local repository. Local use; publication of this test has not been approved.':
     [
       'Sources and licenses: local repository. Local use; publication of this test has not been approved.',
@@ -10028,13 +10006,9 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Download the parts in the order below and concatenate them into one file:',
     '按以下顺序下载各部分，并合并为一个文件：',
   ],
-  'Before rebuilding the frontend, put the file in this directory:': [
-    'Before rebuilding the frontend, put the file in this directory:',
-    '重新构建前端之前，请将文件放在此目录：',
-  ],
-  'The archive includes the official tag, Cargo.lock, the 323 pinned registry source packages and their notices. Full instructions are in the main source package README.':
+  'The archive includes the official tag, Cargo.lock, the 323 pinned registry source packages and their notices.':
     [
-      'The archive includes the official tag, Cargo.lock, the 323 pinned registry source packages and their notices. Full instructions are in the main source package README.',
+      'The archive includes the official tag, Cargo.lock, the 323 pinned registry source packages and their notices.',
       '存档包含官方标签、Cargo.lock、323 个已固定版本的注册表源码包及其声明。完整说明见主要源码包的 README。',
     ],
   '0xDMme — restricted evaluation': [
@@ -10091,10 +10065,6 @@ export const catalog: Record<string, readonly [string, string]> = {
   'Refresh gallery': ['Refresh gallery', '刷新图库'],
   'Export images + results': ['Export images + results', '导出图片和结果'],
   'Delete this round': ['Delete this round', '删除本批次'],
-  'Corresponding interface source code (GPL-3.0-only)': [
-    'Corresponding interface source code (GPL-3.0-only)',
-    '界面的对应源代码（GPL-3.0-only）',
-  ],
   '0xDMme — calibration collection': [
     '0xDMme — calibration collection',
     '0xDMme：校准收集',
@@ -10126,10 +10096,6 @@ export const catalog: Record<string, readonly [string, string]> = {
       "Originals are preserved in this local process's memory for up to 24 hours, without training or external analysis. Labels do not feed the detector. Saved images survive tab reloads; the unlabelled queue must be selected again. Keep the Mac on and awake during calibration.",
       '原件保留在此本地进程的内存中，最长 24 小时，不用于训练或外部分析。标注不会输入检测器。已保存的图片在刷新标签页后仍保留；未标注的队列需要重新选择。校准期间请让 Mac 保持开机且不进入睡眠。',
     ],
-  'Corresponding source code for this interface (GPL-3.0-only)': [
-    'Corresponding source code for this interface (GPL-3.0-only)',
-    '此界面的对应源代码（GPL-3.0-only）',
-  ],
   '0xDMme — restricted review': [
     '0xDMme — restricted review',
     '0xDMme：受限复核',
@@ -11391,6 +11357,323 @@ export const catalog: Record<string, readonly [string, string]> = {
     'Reply (the person sees it)',
     '回复（该用户可见）',
   ],
+  'How your chats are protected': [
+    'How your chats are protected',
+    '你的聊天如何受到保护',
+  ],
+  'Only the people in the chat can read it': [
+    'Only the people in the chat can read it',
+    '只有聊天中的人才能阅读',
+  ],
+  'Your device encrypts each message before sending it. Only the devices in the chat can open it. We cannot read it.':
+    [
+      'Your device encrypts each message before sending it. Only the devices in the chat can open it. We cannot read it.',
+      '消息发送前，你的设备会先加密。只有聊天中的设备才能打开，我们无法阅读。',
+    ],
+  'This covers private chats, groups, status, files, voice messages and @ messages.':
+    [
+      'This covers private chats, groups, status, files, voice messages and @ messages.',
+      '适用于私聊、群组、状态、文件、语音消息和 @ 消息。',
+    ],
+  'Posts, comments and public profiles are different: they are public.': [
+    'Posts, comments and public profiles are different: they are public.',
+    '帖子、评论和公开资料则不同：它们是公开的。',
+  ],
+  'Two protections together': ['Two protections together', '双重保护'],
+  'Each message combines X25519, trusted across the internet today, with ML-KEM-768, designed to resist quantum computers. Someone would have to break both.':
+    [
+      'Each message combines X25519, trusted across the internet today, with ML-KEM-768, designed to resist quantum computers. Someone would have to break both.',
+      '每条消息都结合了如今互联网普遍信赖的 X25519，以及为抵御量子计算机而设计的 ML-KEM-768。攻击者必须同时破解两者。',
+    ],
+  'Voice calls': ['Voice calls', '语音通话'],
+  'Calls are encrypted and always go through a relay server, so the other person does not see your IP address. The relay cannot hear the call.':
+    [
+      'Calls are encrypted and always go through a relay server, so the other person does not see your IP address. The relay cannot hear the call.',
+      '通话经过加密，并始终通过中继服务器，因此对方看不到你的 IP 地址。中继服务器无法听到通话内容。',
+    ],
+  'Your recovery code': ['Your recovery code', '你的恢复码'],
+  'It opens your messages on a new device.': [
+    'It opens your messages on a new device.',
+    '它可以在新设备上打开你的消息。',
+  ],
+  'We do not have a copy. If you lose the code and all your devices, nobody can recover your messages, including us.':
+    [
+      'We do not have a copy. If you lose the code and all your devices, nobody can recover your messages, including us.',
+      '我们没有副本。如果你丢失恢复码和所有设备，包括我们在内，没有人能恢复你的消息。',
+    ],
+  'What this does not protect against': [
+    'What this does not protect against',
+    '这些保护无法防范的情况',
+  ],
+  'A device that was hacked or left unlocked.': [
+    'A device that was hacked or left unlocked.',
+    '被入侵或未锁定的设备。',
+  ],
+  'Someone in the chat copying or showing what they received.': [
+    'Someone in the chat copying or showing what they received.',
+    '聊天中的人复制或展示收到的内容。',
+  ],
+  'The app has not had an independent security audit. No app can promise absolute security.':
+    [
+      'The app has not had an independent security audit. No app can promise absolute security.',
+      '应用尚未经过独立安全审计。没有任何应用能保证绝对安全。',
+    ],
+  'Privacy policy': ['Privacy policy', '隐私政策'],
+  'What we do not ask for': ['What we do not ask for', '我们不会索取的信息'],
+  'Your email, phone number or real name.': [
+    'Your email, phone number or real name.',
+    '你的邮箱、电话号码或真实姓名。',
+  ],
+  'We do not sell your data and we do not show ads.': [
+    'We do not sell your data and we do not show ads.',
+    '我们不出售你的数据，也不展示广告。',
+  ],
+  'What we store': ['What we store', '我们存储的内容'],
+  'Your wallet addresses, your linked devices and their public keys, and your sign-ins.':
+    [
+      'Your wallet addresses, your linked devices and their public keys, and your sign-ins.',
+      '你的钱包地址、已关联设备及其公钥，以及登录记录。',
+    ],
+  'Your contacts, requests, blocks and groups, and the name you show in contact requests.':
+    [
+      'Your contacts, requests, blocks and groups, and the name you show in contact requests.',
+      '你的联系人、请求、屏蔽和群组，以及你在联系人请求中显示的名称。',
+    ],
+  'Your messages, files and vault, encrypted. We store them but cannot open them.':
+    [
+      'Your messages, files and vault, encrypted. We store them but cannot open them.',
+      '你的消息、文件和保险库，均已加密。我们负责存储，但无法打开。',
+    ],
+  'Everything you publish in communities and on your @ profile.': [
+    'Everything you publish in communities and on your @ profile.',
+    '你在社区和 @ 资料中发布的所有内容。',
+  ],
+  'What the server can see': ['What the server can see', '服务器能看到的信息'],
+  'Who talks to whom, when, and the size of what is sent, but not the content.':
+    [
+      'Who talks to whom, when, and the size of what is sent, but not the content.',
+      '谁与谁联系、何时联系以及发送内容的大小，但看不到内容本身。',
+    ],
+  'Your IP address while you are connected. We use it to limit abuse and do not keep an access log of the site.':
+    [
+      'Your IP address while you are connected. We use it to limit abuse and do not keep an access log of the site.',
+      '你连接期间的 IP 地址。我们用它来限制滥用，不保留网站访问日志。',
+    ],
+  'What other people can see': [
+    'What other people can see',
+    '其他人能看到的信息',
+  ],
+  'Anyone: your @ profile, followers, communities, posts, comments, shares and public stickers.':
+    [
+      'Anyone: your @ profile, followers, communities, posts, comments, shares and public stickers.',
+      '任何人：你的 @ 资料、关注者、社区、帖子、评论、分享和公开贴纸。',
+    ],
+  'The author of a post can see who upvoted it.': [
+    'The author of a post can see who upvoted it.',
+    '帖子作者可以看到谁点了赞。',
+  ],
+  'Your public profile does not show your wallet.': [
+    'Your public profile does not show your wallet.',
+    '你的公开资料不会显示你的钱包。',
+  ],
+  'People in your private chats and groups may see your wallet address and the name and photo you chose.':
+    [
+      'People in your private chats and groups may see your wallet address and the name and photo you chose.',
+      '私聊和群组中的人可能会看到你的钱包地址，以及你选择的名称和照片。',
+    ],
+  'You choose whether others see that you are online and that you read a message.':
+    [
+      'You choose whether others see that you are online and that you read a message.',
+      '你可以选择是否让他人看到你在线，以及你已读消息。',
+    ],
+  'How long things stay': ['How long things stay', '保留时间'],
+  'Status: 24 hours.': ['Status: 24 hours.', '状态：24 小时。'],
+  'Private messages and files: until you delete them. Deleting your own message for everyone also removes it from the vaults of the chat, but not from backups people saved.':
+    [
+      'Private messages and files: until you delete them. Deleting your own message for everyone also removes it from the vaults of the chat, but not from backups people saved.',
+      '私人消息和文件：保留到你删除为止。为所有人删除自己的消息时，也会从聊天各方的保险库中移除，但不会从他人已保存的备份中移除。',
+    ],
+  'Files in groups: when the space of the group is almost full, the oldest are removed after a 24-hour notice.':
+    [
+      'Files in groups: when the space of the group is almost full, the oldest are removed after a 24-hour notice.',
+      '群组文件：当群组空间即将用尽时，会提前 24 小时通知，然后移除最旧的文件。',
+    ],
+  'Posts: until you delete them. The server keeps private backup copies for safety, so deleted data can stay in them for some time.':
+    [
+      'Posts: until you delete them. The server keeps private backup copies for safety, so deleted data can stay in them for some time.',
+      '帖子：保留到你删除为止。为了安全，服务器会保留私有备份副本，因此已删除的数据可能会在其中保留一段时间。',
+    ],
+  'Sign-in: about 400 days, or until you sign out.': [
+    'Sign-in: about 400 days, or until you sign out.',
+    '登录：约 400 天，或直到你退出登录。',
+  ],
+  'We count visits with a random marker that is not linked to your account, wallet or device. The server removes it after 30 days; your browser keeps it for up to a year.':
+    [
+      'We count visits with a random marker that is not linked to your account, wallet or device. The server removes it after 30 days; your browser keeps it for up to a year.',
+      '我们使用随机标记统计访问量，该标记不与你的账户、钱包或设备关联。服务器会在 30 天后移除它；你的浏览器最多保留一年。',
+    ],
+  'Other services': ['Other services', '其他服务'],
+  'GIFs come from KLIPY and some videos from their own sites. They load only if you allow it, and those services then receive your IP address.':
+    [
+      'GIFs come from KLIPY and some videos from their own sites. They load only if you allow it, and those services then receive your IP address.',
+      'GIF 来自 KLIPY，部分视频来自其原网站。只有在你允许后才会加载，届时这些服务会收到你的 IP 地址。',
+    ],
+  'Notifications are delivered by Apple, Google or your browser maker. They do not receive the text of your private messages; your device opens it to show a preview.':
+    [
+      'Notifications are delivered by Apple, Google or your browser maker. They do not receive the text of your private messages; your device opens it to show a preview.',
+      '通知由 Apple、Google 或你的浏览器厂商传递。它们不会收到私人消息的文本；由你的设备打开消息并显示预览。',
+    ],
+  'Your wallet app has its own privacy policy.': [
+    'Your wallet app has its own privacy policy.',
+    '你的钱包应用有自己的隐私政策。',
+  ],
+  'Your account': ['Your account', '你的账户'],
+  'You can delete messages and posts, clear your vault, save a backup and revoke devices.':
+    [
+      'You can delete messages and posts, clear your vault, save a backup and revoke devices.',
+      '你可以删除消息和帖子、清空保险库、保存备份以及撤销设备。',
+    ],
+  'There is no option to delete the whole account yet.': [
+    'There is no option to delete the whole account yet.',
+    '目前还没有删除整个账户的选项。',
+  ],
+  'If this policy changes, the new text appears here.': [
+    'If this policy changes, the new text appears here.',
+    '如果本政策发生变化，新内容会显示在这里。',
+  ],
+  'Terms of use': ['Terms of use', '使用条款'],
+  'Who can use it': ['Who can use it', '谁可以使用'],
+  'You must be at least 18 years old.': [
+    'You must be at least 18 years old.',
+    '你必须年满 18 岁。',
+  ],
+  'By using 0xDMme, you agree to these terms.': [
+    'By using 0xDMme, you agree to these terms.',
+    '使用 0xDMme 即表示你同意这些条款。',
+  ],
+  'Your responsibility': ['Your responsibility', '你的责任'],
+  'You are responsible for what you publish and send.': [
+    'You are responsible for what you publish and send.',
+    '你对自己发布和发送的内容负责。',
+  ],
+  'Keep your wallet and recovery code safe. We never ask for your seed phrase or private key.':
+    [
+      'Keep your wallet and recovery code safe. We never ask for your seed phrase or private key.',
+      '请妥善保管钱包和恢复码。我们绝不会索取你的助记词或私钥。',
+    ],
+  'What you publish stays yours. By publishing it, you let us store it and show it in the app.':
+    [
+      'What you publish stays yours. By publishing it, you let us store it and show it in the app.',
+      '你发布的内容仍归你所有。发布即表示你允许我们存储并在应用中展示它。',
+    ],
+  'What is not allowed': ['What is not allowed', '禁止的内容'],
+  'Illegal content, and any sexual content involving minors.': [
+    'Illegal content, and any sexual content involving minors.',
+    '非法内容，以及任何涉及未成年人的色情内容。',
+  ],
+  'Scams, malware, spam and attacks on the service.': [
+    'Scams, malware, spam and attacks on the service.',
+    '诈骗、恶意软件、垃圾信息以及对服务的攻击。',
+  ],
+  'Threats, harassment, exposing private data and pretending to be someone else.':
+    [
+      'Threats, harassment, exposing private data and pretending to be someone else.',
+      '威胁、骚扰、泄露私人数据以及冒充他人。',
+    ],
+  'Sexually explicit content outside communities marked NSFW, and intimate images shared without consent.':
+    [
+      'Sexually explicit content outside communities marked NSFW, and intimate images shared without consent.',
+      '在未标记 NSFW 的社区中发布露骨色情内容，以及未经同意分享私密图像。',
+    ],
+  'Community owners and moderators take care of their communities.': [
+    'Community owners and moderators take care of their communities.',
+    '社区所有者和管理员负责管理各自的社区。',
+  ],
+  'We may remove public content or limit accounts that break these terms.': [
+    'We may remove public content or limit accounts that break these terms.',
+    '我们可能会移除违反这些条款的公开内容，或限制相关账户。',
+  ],
+  'We cannot read private chats, so in them you decide: accept, block or leave.':
+    [
+      'We cannot read private chats, so in them you decide: accept, block or leave.',
+      '我们无法阅读私聊，因此由你决定：接受、屏蔽或离开。',
+    ],
+  Crypto: ['Crypto', '加密货币'],
+  'Nothing in the app is financial advice.': [
+    'Nothing in the app is financial advice.',
+    '应用中的任何内容都不构成财务建议。',
+  ],
+  'We do not hold your money and cannot reverse a transaction. Check links, contracts and people before you act.':
+    [
+      'We do not hold your money and cannot reverse a transaction. Check links, contracts and people before you act.',
+      '我们不保管你的资金，也无法撤销交易。操作前请核实链接、合约和对方身份。',
+    ],
+  'The service': ['The service', '服务'],
+  'The app is offered as it is. It can change, fail or stop, so keep your own backup of what matters.':
+    [
+      'The app is offered as it is. It can change, fail or stop, so keep your own backup of what matters.',
+      '应用按现状提供，可能会变更、出错或停止，因此请自行备份重要内容。',
+    ],
+  'If these terms change, the new text appears here.': [
+    'If these terms change, the new text appears here.',
+    '如果这些条款发生变化，新内容会显示在这里。',
+  ],
+  'Use the app on another device': [
+    'Use the app on another device',
+    '在另一台设备上使用应用',
+  ],
+  'Sign in with the same wallet and enter your recovery code, or link it with the QR code in Settings, Connected devices.':
+    [
+      'Sign in with the same wallet and enter your recovery code, or link it with the QR code in Settings, Connected devices.',
+      '使用同一个钱包登录并输入恢复码，或在“设置”的“已连接设备”中用二维码关联。',
+    ],
+  'I lost a device': ['I lost a device', '我丢失了设备'],
+  'On another device, open Settings, Connected devices, and revoke the lost one. Revoking does not erase what it already received.':
+    [
+      'On another device, open Settings, Connected devices, and revoke the lost one. Revoking does not erase what it already received.',
+      '在另一台设备上打开“设置”中的“已连接设备”，撤销丢失的设备。撤销不会清除它已收到的内容。',
+    ],
+  'I lost my recovery code': ['I lost my recovery code', '我丢失了恢复码'],
+  'If a device is still connected, open Settings, Connected devices, and replace the code there now.':
+    [
+      'If a device is still connected, open Settings, Connected devices, and replace the code there now.',
+      '如果还有一台设备保持连接，请立即在“设置”的“已连接设备”中更换恢复码。',
+    ],
+  'I am afraid of losing my wallet': [
+    'I am afraid of losing my wallet',
+    '我担心丢失钱包',
+  ],
+  'Add a backup wallet in Settings, Privacy and Security. It also signs in to your account.':
+    [
+      'Add a backup wallet in Settings, Privacy and Security. It also signs in to your account.',
+      '在“设置”的“隐私与安全”中添加备用钱包。它也可以登录你的账户。',
+    ],
+  'Keep my own copy': ['Keep my own copy', '保存自己的副本'],
+  'Save a backup file in Settings, Vault and backup.': [
+    'Save a backup file in Settings, Vault and backup.',
+    '在“设置”的“保险库与备份”中保存备份文件。',
+  ],
+  'Report or block someone': ['Report or block someone', '举报或屏蔽某人'],
+  'Open the "⋯" menu of a post or profile to report or block. In a private chat, the same menu blocks the contact.':
+    [
+      'Open the "⋯" menu of a post or profile to report or block. In a private chat, the same menu blocks the contact.',
+      '打开帖子或资料的“⋯”菜单即可举报或屏蔽。在私聊中，同一菜单可屏蔽联系人。',
+    ],
+  'Open-source licenses': ['Open-source licenses', '开源许可证'],
+  'Open-source licenses · 0xDMme': [
+    'Open-source licenses · 0xDMme',
+    '开源许可证 · 0xDMme',
+  ],
+  '0xDMme includes work by other people. These are their licenses.': [
+    '0xDMme includes work by other people. These are their licenses.',
+    '0xDMme 包含其他人的作品。以下是它们的许可证。',
+  ],
+  'Original sources': ['Original sources', '原始源代码'],
+  'We use these parts without changes. Their original sources and notices are here:':
+    [
+      'We use these parts without changes. Their original sources and notices are here:',
+      '我们未经修改地使用这些组件。它们的原始源代码和声明在此：',
+    ],
   'Report a problem': ['Report a problem', '举报问题'],
   Reports: ['Reports', '举报'],
   'Search by @name': ['Search by @name', '按 @名称搜索'],

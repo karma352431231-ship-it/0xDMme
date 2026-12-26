@@ -1,5 +1,5 @@
 import { t } from '../../shared/i18n/index.ts';
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-0xDMme-Proprietary
 export type Reference = 'allow' | 'reject';
 export interface ImageCase {
   id: string;

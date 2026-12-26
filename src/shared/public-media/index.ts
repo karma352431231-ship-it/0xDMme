@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-0xDMme-Proprietary
 import { AccountError, uuid, object, keys } from '../account/index.ts';
 import { communityMediaResult } from '../community-media/index.ts';
 import { postMediaKindsSet, postMediaMaximum } from '../post-media/index.ts';

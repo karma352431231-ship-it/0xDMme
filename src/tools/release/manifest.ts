@@ -51,7 +51,7 @@ export function assetPath(value: string): boolean {
   )
     return true;
   if (
-    /^\/(?:index|wallet|recovery|phantom-probe|matrix-crypto-18\.9\.0-sources)\.html$/u.test(
+    /^\/(?:index|wallet|recovery|phantom-probe|licenses|matrix-crypto-18\.9\.0-sources)\.html$/u.test(
       name,
     )
   )
@@ -62,7 +62,7 @@ export function assetPath(value: string): boolean {
     )
   )
     return true;
-  return /^\/(?:(?:app|i18n-catalog|emoji-catalog|language-start|source-document|phantom-probe|recovery-return|attachment-worker|voice-worklet)-[a-f0-9]{16}\.(?:js|css)|emoji-[a-f0-9]{16}\.json\.gz|source-[a-f0-9]{16}\.tar\.gz|matrix-crypto-18\.9\.0-source-[a-f0-9]{16}-\d{2}\.bin|libsodium-0\.8\.4-sources-[a-f0-9]{16}\.tar\.xz)$/u.test(
+  return /^\/(?:(?:app|i18n-catalog|emoji-catalog|language-start|source-document|phantom-probe|recovery-return|attachment-worker|voice-worklet)-[a-f0-9]{16}\.(?:js|css)|emoji-[a-f0-9]{16}\.json\.gz|matrix-crypto-18\.9\.0-source-[a-f0-9]{16}-\d{2}\.bin|libsodium-0\.8\.4-sources-[a-f0-9]{16}\.tar\.xz)$/u.test(
     name,
   );
 }

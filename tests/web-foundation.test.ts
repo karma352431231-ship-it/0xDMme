@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { request } from 'node:http';
-import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
-import { promisify } from 'node:util';
 import { cacheableRequest } from '../src/shared/pwa-policy/index.ts';
 import { readWebConfiguration } from '../src/server/web-configuration/index.ts';
 import {
@@ -33,136 +31,67 @@ await test('the packaged emoji picker imports the shared real catalog', async ()
   );
 });
 
-await test('main source package and application bundle load above 2 MiB', async (t) => {
-  const directory = await mkdtemp(resolve(tmpdir(), '0xdmme-source-size-'));
+await test('the application bundle may exceed 2 MiB, other assets may not', async (t) => {
+  const directory = await mkdtemp(resolve(tmpdir(), '0xdmme-asset-size-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
-  const source = '/source-0123456789abcdef.tar.gz';
-  const bytes = Buffer.alloc(2 * 1024 * 1024 + 1, 0x61);
-  const manifest = [
-    { path: '/index.html', type: 'text/html' },
-    { path: '/sw.js', type: 'text/javascript' },
-    { path: source, type: 'application/gzip' },
-  ];
-  await writeFile(resolve(directory, 'assets.json'), JSON.stringify(manifest));
+  const load = async (path: string, bytes: Uint8Array) => {
+    await writeFile(
+      resolve(directory, 'assets.json'),
+      JSON.stringify([
+        { path: '/index.html', type: 'text/html' },
+        { path: '/sw.js', type: 'text/javascript' },
+        { path, type: 'text/javascript' },
+      ]),
+    );
+    await writeFile(resolve(directory, path.slice(1)), bytes);
+    return loadWebAssets(pathToFileURL(directory + '/'));
+  };
   await writeFile(resolve(directory, 'index.html'), '0xDMme');
   await writeFile(resolve(directory, 'sw.js'), '');
-  await writeFile(resolve(directory, source.slice(1)), bytes);
-  const root = pathToFileURL(directory + '/');
-  const assets = await loadWebAssets(root);
-  assert.deepEqual(assets.get(source)?.content, bytes);
-  manifest[2] = { path: '/app-0123456789abcdef.js', type: 'text/javascript' };
-  await writeFile(resolve(directory, 'assets.json'), JSON.stringify(manifest));
-  const application = resolve(directory, 'app-0123456789abcdef.js');
-  await writeFile(application, bytes);
+  const application = '/app-0123456789abcdef.js';
+  const bytes = Buffer.alloc(2 * 1024 * 1024 + 1, 0x61);
   assert.equal(
-    (await loadWebAssets(root)).get('/app-0123456789abcdef.js')?.content.length,
+    (await load(application, bytes)).get(application)?.content.length,
     bytes.length,
   );
-  await writeFile(application, Buffer.alloc(3 * 1024 * 1024 + 1, 0x61));
-  await assert.rejects(loadWebAssets(root), /Asset exceeds the limit/u);
+  await assert.rejects(
+    load(application, Buffer.alloc(3 * 1024 * 1024 + 1, 0x61)),
+    /Asset exceeds the limit/u,
+  );
+  await assert.rejects(
+    load('/source-0123456789abcdef.tar.gz', bytes),
+    /Asset exceeds the limit/u,
+  );
 });
 
-await test('public sources include build instructions and licenses and exclude backend and private data', async () => {
+await test('the site offers third-party licenses and sources, never the authored source', async () => {
   const assets = await loadWebAssets();
-  const sourcePath = [...assets.keys()].find((path) =>
-    path.endsWith('.tar.gz'),
+  const text = (path: string) =>
+    Buffer.from(assets.get(path)?.content ?? []).toString();
+  assert.ok(
+    ![...assets.keys()].some(
+      (path) => path.endsWith('.tar.gz') && path.startsWith('/source-'),
+    ),
   );
-  assert.ok(sourcePath);
-  assert.match(
-    Buffer.from(assets.get('/')?.content ?? []).toString(),
-    /Source code and licenses/u,
-  );
-  const { stdout } = await promisify(execFile)(
-    'tar',
-    ['-tzf', resolve('dist/web', sourcePath.slice(1))],
-    { timeout: 10_000, maxBuffer: 200_000 },
-  );
-  const paths = stdout.trim().split('\n');
-  for (const required of [
-    'src/client/communities/controller.ts',
-    'src/shared/communities/index.ts',
-    'src/shared/community-posts/index.ts',
-    'src/shared/community-discovery/index.ts',
-    'src/client/public-profile/controller.ts',
-    'src/shared/public-profile/index.ts',
-    'src/shared/public-avatar/index.ts',
-    'src/shared/image-inspection/index.ts',
-    'src/client/representatives/controller.ts',
-    'src/client/wallet-statements/index.ts',
-    'src/client/account/login-notice.ts',
-    'src/client/phantom-native/statement.ts',
-    'src/shared/representatives/statements.ts',
-    'src/shared/wallet-recovery/statement.ts',
-    'src/shared/representatives/index.ts',
-    'src/client/daily/index.ts',
-    'src/client/emoji/index.ts',
-    'src/client/emoji/catalog.ts',
-    'src/client/emoji/artwork.ts',
-    'src/client/language/index.ts',
-    'src/client/language-record/index.ts',
-    'src/shared/i18n/catalog.ts',
-    'src/tools/frontend-emoji.ts',
-    'src/tools/frontend-emoji-locales.ts',
-    'src/tools/frontend-localization.ts',
-    'vendor/emoji/annotations-en.json',
-    'vendor/emoji/annotations-zh.json',
-    'vendor/emoji/annotationsDerived-en.json',
-    'vendor/emoji/annotationsDerived-zh.json',
-    'vendor/emoji/README.md',
-    'vendor/emoji/LICENSE-GRAPHICS.txt',
-    'vendor/emoji/LICENSE-UNICODE.txt',
-    'src/client/daily-text/index.ts',
-    'src/client/message-actions/index.ts',
-    'src/client/message-search/index.ts',
-    'src/client/message-status/index.ts',
-    'src/client/notification-sound/index.ts',
-    'src/client/message-live/index.ts',
-    'src/client/voice-audio/index.ts',
-    'src/client/voice-recording/worklet.ts',
-    'src/client/voice-playback/index.ts',
-    'src/shared/voice/index.ts',
-    'src/shared/daily/index.ts',
-    'package-lock.json',
-    'src/tools/build-web.ts',
-    'src/tools/frontend-source.ts',
-    'src/tools/frontend-vendor-source.ts',
-    'src/tools/frontend-matrix-source.ts',
-    'src/client/messages/index-sync.ts',
-    'src/client/message-controls/index.ts',
-    'node_modules/@matrix-org/matrix-sdk-crypto-wasm/LICENSE',
-    'node_modules/@matrix-org/matrix-sdk-crypto-wasm/pkg/matrix_sdk_crypto_wasm_bg.js',
-    'vendor/matrix-crypto-18.9.0/README.md',
-    'src/client/account/index.ts',
-    'src/client/app/wallet.html',
-    'src/client/phantom-native/index.ts',
-    'src/shared/wallet-approval/index.ts',
-    'src/client/app/phantom-probe.html',
-    'LICENSE-GPL-3.0.txt',
-    'docs/FRONTEND_SOURCES.md',
-    'vendor/libsodium-0.8.4/README.md',
-    'node_modules/@wallet-standard/app/LICENSE',
-    'node_modules/libsodium-wrappers/LICENSE',
-    'node_modules/libsodium/LICENSE',
-    'node_modules/qr/src/index.ts',
-    'node_modules/qr/src/decode.ts',
-    'node_modules/qr/LICENSE-MIT',
-    'src/client/device-qr/index.ts',
-    'src/client/wallet-recovery/index.ts',
-    'src/client/recovery-return/page.ts',
-    'src/shared/wallet-recovery/index.ts',
-    'src/client/app/recovery.html',
-    'node_modules/ethers/src.ts/crypto/signature.ts',
-    'node_modules/ethers/LICENSE.md',
-    'node_modules/ethers/node_modules/@noble/curves/src/secp256k1.ts',
+  const licenses = text('/licenses.html');
+  for (const component of [
+    '@matrix-org/matrix-sdk-crypto-wasm 18.9.0',
+    '@noble/curves ',
+    '@scure/base ',
+    '@wallet-standard/app ',
+    'ethers ',
+    'libsodium ',
+    'libsodium-wrappers ',
+    'qr ',
+    'Twemoji ',
+    'Figtree',
+    'MetaMask mark',
   ])
-    assert.ok(paths.includes(required), `Fonte necessária: ${required}`);
-  for (const path of paths)
-    assert.doesNotMatch(
-      path,
-      /(?:^|\/)(?:\.local|\.git|\.env[^/]*|\.\.|server)(?:\/|$)|^\//u,
-    );
-  const worker = Buffer.from(assets.get('/sw.js')?.content ?? []).toString();
-  assert.ok(!worker.includes(sourcePath));
+    assert.ok(licenses.includes(`<strong>${component}`), component);
+  for (const [, path] of licenses.matchAll(/<li><a href="([^"]+)"/gu))
+    assert.ok(assets.has(path!), `Offered source is missing: ${path}`);
+  const worker = text('/sw.js');
+  assert.ok(!worker.includes('/licenses.html'));
   verifyEmojiSources(assets, worker);
   const preferredPath = [...assets.keys()].find((path) =>
     path.endsWith('.tar.xz'),
@@ -187,8 +116,8 @@ function verifyEmojiSources(
   );
   assert.ok(worker.includes(emojiPath));
   assert.match(
-    Buffer.from(assets.get('/')?.content ?? []).toString(),
-    /Emoji artwork and licenses/u,
+    Buffer.from(assets.get('/licenses.html')?.content ?? []).toString(),
+    /\/emoji-d7a2c1166a29ac85\.json\.gz/u,
   );
 }
 function verifyMatrixSources(

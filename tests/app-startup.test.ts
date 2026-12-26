@@ -54,6 +54,7 @@ const featureExports: Record<string, string[]> = {
   'margin-scroll': ['startMarginScroll'],
   'focus-modality': ['startFocusModality'],
   'phone-viewport': ['startPhoneViewport'],
+  'app-information': ['appInformationMarkup'],
   'account-settings': ['AccountSettingsController'],
   daily: ['Daily'],
   stickers: ['setStickerPrivacy'],

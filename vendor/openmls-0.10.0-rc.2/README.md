@@ -43,7 +43,8 @@ license without a review.
 
 ## Licenses
 
-- The binding in `crates/openmls-messaging` is GPL-3.0-only.
+- The binding in `crates/openmls-messaging` is part of the closed-source app
+  (see [LICENSES.md](../../LICENSES.md)).
 - `hpke-rs`, `hpke-rs-crypto` and `hpke-rs-rust-crypto` are MPL-2.0. They are
   used unmodified, their sources are in the archive, and they carry no
   "Incompatible With Secondary Licenses" notice.

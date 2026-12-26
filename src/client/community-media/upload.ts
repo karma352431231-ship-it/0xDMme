@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-0xDMme-Proprietary
 import { AccountError, encode, object } from '../../shared/account/index.ts';
 import { bytesHash, integer } from '../../shared/vault/index.ts';
 import {

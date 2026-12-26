@@ -38,8 +38,7 @@ function assetEntry(entry: unknown): { path: string; type: string } {
 }
 
 function checkAssetSize(path: string, size: number): void {
-  // Corresponding source downloads grow with the app and are not PWA assets.
-  if (/^\/source-[a-f0-9]{16}\.tar\.gz$/u.test(path)) return;
+  // Third-party source downloads are not PWA assets.
   if (/^\/openmls-[a-z0-9.-]+-sources-[a-f0-9]{16}\.tar\.gz$/u.test(path))
     return;
   const maximum = assetSizeLimit(path);

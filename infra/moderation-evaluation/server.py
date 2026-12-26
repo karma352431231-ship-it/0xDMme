@@ -18,7 +18,7 @@ from gallery import CalibrationGallery, GalleryExpired, GalleryFull, MAX_PREVIEW
 MODEL_HASH = '3c59deeabdc2d29295bf8e3ac7abc5aa6c90fa1d76f4c9df198b903e815d170e'
 MAX_BYTES = 8 * 1024 * 1024
 TYPES = ('image/png', 'image/jpeg', 'image/webp')
-ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/client.js': ('client.js', 'text/javascript; charset=utf-8'), '/style.css': ('style.css', 'text/css; charset=utf-8'), '/source.tar.gz': ('source.tar.gz', 'application/gzip')}
+ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'), '/client.js': ('client.js', 'text/javascript; charset=utf-8'), '/style.css': ('style.css', 'text/css; charset=utf-8')}
 
 
 class EvaluationServer(HTTPServer):

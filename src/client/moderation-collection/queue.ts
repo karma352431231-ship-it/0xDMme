@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-0xDMme-Proprietary
 const maxBytes = 8 * 1024 * 1024;
 export class ImageQueue {
   private files: File[] = [];

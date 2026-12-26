@@ -2,8 +2,11 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
-import { frontendMatrixSources } from './frontend-matrix-source.ts';
-import { frontendSource } from './frontend-source.ts';
+import { frontendLicenses, licensesPage } from './frontend-licenses.ts';
+import {
+  frontendMatrixSources,
+  matrixSourcePage,
+} from './frontend-matrix-source.ts';
 import { localizationPlugin } from './frontend-localization.ts';
 import { emojiAsset, frontendEmoji } from './frontend-emoji.ts';
 import { protectionAssets } from './openmls/assets.ts';
@@ -150,11 +153,6 @@ export async function frontendAssets(
     'js',
     await bundle(entries.recovery, {}, catalogUrl),
   );
-  const sources = hashedAsset(
-    'source',
-    'tar.gz',
-    await frontendSource(fileURLToPath(root), inputs),
-  );
   asset(vendorSourceAsset, await frontendVendorSource(fileURLToPath(root)));
   for (const [name, bytes] of await frontendMatrixSources(fileURLToPath(root), {
     script: languageScript,
@@ -172,13 +170,23 @@ export async function frontendAssets(
   );
   const protection = await protectionAssets(root, entries.defines);
   for (const [name, bytes] of protection.files) asset(name, bytes);
+  asset(
+    licensesPage,
+    await frontendLicenses(fileURLToPath(root), inputs, {
+      script: languageScript,
+      style: sourceStyle,
+      sources: [
+        { name: 'Matrix Crypto 18.9.0', href: `/${matrixSourcePage}` },
+        ...protection.sources,
+        { name: 'libsodium 0.8.4', href: `/${vendorSourceAsset}` },
+        { name: 'Twemoji 17.0.3', href: `/${emojiAsset}` },
+      ],
+    }),
+  );
   const html = (
     await readFile(new URL('src/client/app/index.html', root), 'utf8')
   )
     .replace('{{SCRIPT}}', script)
-    .replace('{{SOURCES}}', sources)
-    .replace('<!-- message-protection-links -->', protection.links)
-    .replace('{{EMOJI_SOURCES}}', `/${emojiAsset}`)
     .replace('{{I18N_CATALOG}}', catalogUrl)
     .replace('<link rel="modulepreload" href="{{EMOJI_CATALOG}}" />', '')
     .replace('{{STYLE}}', style);
@@ -188,8 +196,7 @@ export async function frontendAssets(
     Buffer.from(
       (await readFile(new URL('src/client/app/recovery.html', root), 'utf8'))
         .replace('{{SCRIPT}}', recoveryScript)
-        .replace('{{STYLE}}', style)
-        .replace('{{SOURCES}}', sources),
+        .replace('{{STYLE}}', style),
     ),
   );
   asset(
@@ -202,8 +209,7 @@ export async function frontendAssets(
         )
       )
         .replace('{{SCRIPT}}', nativeProbe)
-        .replace('{{STYLE}}', style)
-        .replace('{{SOURCES}}', sources),
+        .replace('{{STYLE}}', style),
     ),
   );
   asset(
@@ -211,7 +217,6 @@ export async function frontendAssets(
     Buffer.from(
       (await readFile(new URL('src/client/app/wallet.html', root), 'utf8'))
         .replace('{{SCRIPT}}', script)
-        .replace('{{SOURCES}}', sources)
         .replace('{{STYLE}}', style),
     ),
   );

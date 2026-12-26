@@ -1,3 +1,4 @@
+import { appInformationMarkup } from '../app-information/index.ts';
 import { appAddress, navigateApp } from '../app-navigation/index.ts';
 import { menuIconMarkup } from '../menu-icons/index.ts';
 import { t } from '../../shared/i18n/index.ts';
@@ -239,7 +240,9 @@ const profileContent = t('html.148d3089e900', [
   settingsSection({
     id: 'app',
     title: t('About the app'),
-    content: t('html.33d7dbf67efc', [settingsGlyph('refresh')]),
+    content:
+      t('html.33d7dbf67efc', [settingsGlyph('refresh')]) +
+      appInformationMarkup(),
   }),
   menuIconMarkup('group'),
 ]);

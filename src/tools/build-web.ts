@@ -95,6 +95,7 @@ const paths = [...files.keys()]
       !name.endsWith('.txt') &&
       !name.startsWith('matrix-crypto-18.9.0-source') &&
       name !== 'wallet.html' &&
+      name !== 'licenses.html' &&
       name !== 'recovery.html' &&
       !name.startsWith('phantom-probe'),
   )

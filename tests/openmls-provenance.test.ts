@@ -17,10 +17,13 @@ const lockfile = await readFile(new URL(`${openMlsCrate}Cargo.lock`, root), {
 });
 
 await test('the message protection library ships reviewed bytes, notices and sources without local paths', async () => {
-  const { files, links } = await openMlsAssets(root);
+  const { files, sources } = await openMlsAssets(root);
   for (const name of files.keys())
     if (!name.startsWith('openmls-pilot'))
-      assert.ok(links.includes(`href="/${name}"`), name);
+      assert.ok(
+        sources.some(({ href }) => href === `/${name}`),
+        name,
+      );
   const module = Buffer.from(files.get('openmls-pilot.wasm')!);
   for (const folder of ['/Users/', '/home/', '/private/'])
     assert.equal(module.includes(folder), false);

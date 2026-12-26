@@ -158,7 +158,7 @@ def prepare(revision, branch):
         if digest(source / 'package-lock.json') != digest(ROOT / 'package-lock.json'):
             raise RuntimeError('Development lockfile differs from exported commit.')
         # Real directories are necessary: esbuild must report node_modules/... inputs
-        # so frontendSource includes every bundled vendor source/license. Hardlinks
+        # so the licenses page covers every bundled package. Hardlinks
         # reuse immutable installed files without reinstalling/building on the VPS.
         shutil.copytree(ROOT / 'node_modules', source / 'node_modules',
                         copy_function=os.link, symlinks=True)
@@ -166,10 +166,9 @@ def prepare(revision, branch):
             environment={'OPENMLS_RECOVERY_TEST': '1'})
         require_message_protection(source / 'dist/web')
         runtime.stage(source, Path.home() / '.npm/_cacache')
-        public_source = next((source / 'dist/web').glob('source-*.tar.gz'))
-        with tarfile.open(public_source) as archive:
-            if not any(n.startswith('node_modules/@scure/base/') for n in archive.getnames()):
-                raise RuntimeError('Corresponding vendor sources absent; deployment refused.')
+        # The site names every bundled package with its license.
+        if '@scure/base' not in (source / 'dist/web/licenses.html').read_text():
+            raise RuntimeError('Third-party licenses absent; deployment refused.')
         files = {}
         for base in ['src', 'infra', 'dist']:
             for path in (source / base).rglob('*'):

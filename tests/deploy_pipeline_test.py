@@ -602,17 +602,10 @@ print('restored')
                 with tarfile.open(archive_path) as archive:
                     names = archive.getnames()
                     self.assertTrue(all(n == 'dist' or n.startswith('dist/') for n in names))
-                    source = next(n for n in names if '/source-' in n and n.endswith('.tar.gz'))
-                    with tarfile.open(fileobj=io.BytesIO(archive.extractfile(source).read())) as corresponding:
-                        entries = corresponding.getnames()
-                        self.assertTrue(any(n.startswith('node_modules/qr/src/') for n in entries))
-                        self.assertTrue(any(n.startswith('node_modules/@scure/base/') for n in entries))
-                        self.assertTrue(any(n.startswith('node_modules/@wallet-standard/app/') for n in entries))
-                        self.assertTrue(any(n.startswith('node_modules/@matrix-org/matrix-sdk-crypto-wasm/') for n in entries))
-                        self.assertIn('src/client/emoji/index.ts', entries)
-                        self.assertIn('src/tools/frontend-emoji.ts', entries)
-                        self.assertIn('vendor/emoji/LICENSE-GRAPHICS.txt', entries)
-                        self.assertFalse(any(n.startswith(('.local/', 'src/server/', '.git/')) for n in entries))
+                    self.assertFalse(any('/source-' in n and n.endswith('.tar.gz') for n in names))
+                    licenses = archive.extractfile('dist/web/licenses.html').read().decode()
+                    for package in ['qr ', '@scure/base ', '@wallet-standard/app ', '@matrix-org/matrix-sdk-crypto-wasm ', 'Twemoji ']:
+                        self.assertIn('<strong>' + package, licenses)
                     emoji = 'dist/web/emoji-d7a2c1166a29ac85.json.gz'
                     self.assertIn(emoji, names)
                     self.assertLessEqual(archive.getmember(emoji).size, 2 * 1024 * 1024)

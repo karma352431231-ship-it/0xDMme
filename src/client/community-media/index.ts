@@ -1,5 +1,5 @@
 import { t, translatedError } from '../../shared/i18n/index.ts';
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-0xDMme-Proprietary
 import { base64, keys, object } from '../../shared/account/index.ts';
 import {
   communityMediaPartBytes,
