@@ -9,6 +9,7 @@ import {
   stickerDisplay,
   stickerFigure,
 } from '../stickers/index.ts';
+import { settingsGlyphElement } from '../settings-ui/index.ts';
 import { communityElement as el } from './elements.ts';
 import { manageButton, manageSection } from './manage-section.ts';
 
@@ -88,17 +89,19 @@ export function communityStickerPanel(access: PackAccess): {
 } {
   const node = el('section', '', 'community-stickers'),
     head = el('div', '', 'community-stickers-head'),
-    grid = el('div', '', 'community-sticker-grid');
+    wall = el('div', '', 'community-sticker-wall');
   let opened = false;
   const view: PackView = new PackView(access, (pack) => {
     head.replaceChildren(...packHead(pack, access.community, view));
-    grid.replaceChildren(
+    wall.hidden = !pack.stickers.length;
+    wall.replaceChildren(
       ...pack.stickers.flatMap((id) => figure(id, access.signal) ?? []),
     );
     if (!pack.stickers.length)
       view.status.textContent = t('This community has no stickers yet.');
   });
-  node.append(head, view.status, grid);
+  wall.hidden = true;
+  node.append(head, view.status, wall);
   return {
     node,
     open: () => {
@@ -108,24 +111,45 @@ export function communityStickerPanel(access: PackAccess): {
     },
   };
 }
+/** What the pack is on the left, the one thing this reader can do on the right. */
 function packHead(
   pack: CommunityStickerPack,
   community: string,
   view: PackView,
 ): HTMLElement[] {
+  const title = el('div', '', 'community-stickers-title'),
+    total = pack.stickers.length;
+  title.append(el('strong', t('Sticker pack')));
+  if (total)
+    title.append(
+      el('span', total === 1 ? t('1 sticker') : t('{0} stickers', [total])),
+    );
   if (pack.manages) {
-    const manage = el('a', t('Manage stickers'));
+    const manage = el('a', '', 'set-btn');
     manage.href = `#communities?id=${community}&view=manage`;
-    return [manage];
+    manage.append(
+      settingsGlyphElement('pencil'),
+      el('span', t('Manage stickers')),
+    );
+    return [title, manage];
   }
-  if (!pack.stickers.length && !pack.added) return [];
-  if (!pack.following)
-    return [el('p', t('Follow the community to add its stickers.'))];
-  const button = action(pack.added ? t('Remove pack') : t('Add pack'), () => {
-    void view.run('sticker-add', () => Promise.resolve({ added: !pack.added }));
-  });
-  button.classList.toggle('primary', !pack.added);
-  return [button];
+  if (!total && !pack.added) return [];
+  if (!pack.following) {
+    title.append(el('span', t('Follow the community to add its stickers.')));
+    return [title];
+  }
+  return [
+    title,
+    manageButton(
+      pack.added ? t('Remove pack') : t('Add pack'),
+      () => {
+        void view.run('sticker-add', () =>
+          Promise.resolve({ added: !pack.added }),
+        );
+      },
+      pack.added ? { icon: 'trash' } : { icon: 'plus', tone: 'primary' },
+    ),
+  ];
 }
 
 /** Owners and moderators add and remove the community's stickers. */

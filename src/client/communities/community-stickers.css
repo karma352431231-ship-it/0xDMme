@@ -1,19 +1,132 @@
 /* A community's sticker pack (26/12/2026): its page tab and its editor. */
+#app-shell .community-stickers {
+  /* Room to scroll the last stickers clear of the floating button. */
+  padding: 16px 16px 120px;
+}
 .community-stickers-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 12px 0;
+  gap: 12px;
+  min-height: 36px;
+  margin: 0 0 16px;
 }
 .community-stickers-head:empty,
 .community-sticker-status:empty {
   display: none;
 }
-.community-stickers-head p {
+.community-stickers-title {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.community-stickers-title strong {
+  font-size: 16px;
+}
+.community-stickers-title span {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+#app-shell .community-stickers-head .set-btn {
+  flex: none;
+  text-decoration: none;
+}
+.community-sticker-status {
   margin: 0;
   color: var(--text-muted);
   font-size: 14px;
 }
+/*
+ * The wall (26/12/2026): stickers stuck side by side, each cut out with a
+ * white edge that follows its shape and turned a little, never in the same
+ * order in two rows. Fewer stickers are drawn larger.
+ */
+.community-sticker-wall {
+  --sticker-size: 136px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px 14px;
+  padding: 28px 12px;
+  border-radius: 20px;
+  background: var(--surface-2);
+}
+.community-sticker-wall:has(> :nth-child(5)) {
+  --sticker-size: 124px;
+}
+.community-sticker-wall:has(> :only-child) {
+  --sticker-size: 240px;
+}
+#app-shell .community-sticker-wall .chat-sticker {
+  display: block;
+  width: var(--sticker-size);
+  height: var(--sticker-size);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  filter: drop-shadow(3px 0 var(--sticker-edge))
+    drop-shadow(-3px 0 var(--sticker-edge))
+    drop-shadow(0 3px var(--sticker-edge))
+    drop-shadow(0 -3px var(--sticker-edge)) drop-shadow(0 4px 6px var(--shadow));
+  rotate: var(--sticker-turn, -4deg);
+  transition:
+    rotate 0.18s,
+    scale 0.18s;
+}
+#app-shell .community-sticker-wall .chat-sticker:nth-child(7n + 2) {
+  --sticker-turn: 5deg;
+}
+#app-shell .community-sticker-wall .chat-sticker:nth-child(7n + 3) {
+  --sticker-turn: -2deg;
+}
+#app-shell .community-sticker-wall .chat-sticker:nth-child(7n + 4) {
+  --sticker-turn: 7deg;
+}
+#app-shell .community-sticker-wall .chat-sticker:nth-child(7n + 5) {
+  --sticker-turn: -6deg;
+}
+#app-shell .community-sticker-wall .chat-sticker:nth-child(7n + 6) {
+  --sticker-turn: 3deg;
+}
+#app-shell .community-sticker-wall .chat-sticker:nth-child(7n) {
+  --sticker-turn: -8deg;
+}
+#app-shell .community-sticker-wall .chat-sticker:is(:hover, :focus-visible) {
+  z-index: 1;
+  rotate: 0deg;
+  scale: 1.12;
+}
+#app-shell
+  .community-sticker-wall
+  .chat-sticker
+  :is(.chat-sticker-art, img, video) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border-radius: 14%;
+  object-fit: contain;
+}
+@media (max-width: 700px) {
+  .community-sticker-wall {
+    --sticker-size: 92px;
+    padding: 24px 8px;
+  }
+  .community-sticker-wall:has(> :nth-child(5)) {
+    --sticker-size: 88px;
+  }
+  .community-sticker-wall:has(> :only-child) {
+    --sticker-size: 200px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app-shell .community-sticker-wall .chat-sticker {
+    transition: none;
+  }
+}
+/* The editor in the community settings keeps a plain grid. */
 .community-sticker-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
@@ -46,6 +159,7 @@
   position: relative;
   place-items: center;
   aspect-ratio: 1;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 12px;
   color: var(--text-muted);
@@ -57,6 +171,7 @@
   right: 4px;
   width: 26px;
   height: 26px;
+  min-height: 0;
   margin: 0;
   padding: 0;
   border: 0;

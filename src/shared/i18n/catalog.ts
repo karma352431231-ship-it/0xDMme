@@ -11214,6 +11214,8 @@ export const catalog: Record<string, readonly [string, string]> = {
     'No one you follow is here yet.',
     '你关注的人还没有在这里。',
   ],
+  '1 sticker': ['1 sticker', '1 个贴纸'],
+  '{0} stickers': ['{0} stickers', '{0} 个贴纸'],
   'Manage stickers': ['Manage stickers', '管理贴纸'],
   'Sticker pack': ['Sticker pack', '贴纸包'],
   'Add sticker': ['Add sticker', '添加贴纸'],
